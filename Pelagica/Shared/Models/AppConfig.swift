@@ -16,11 +16,9 @@ struct SectionItemsConfig: Decodable {
     var limit: Int?
     var isFavorite: Bool?
     var isUnplayed: Bool?
-    /// Old server configs still send this. Such rows are dropped.
-    var isInKefinTweaksWatchlist: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case sortBy, types, genres, tags, sortOrder, limit, isFavorite, isUnplayed, isInKefinTweaksWatchlist
+        case sortBy, types, genres, tags, sortOrder, limit, isFavorite, isUnplayed
         case libraryID = "libraryId"
     }
 }

@@ -156,7 +156,6 @@ final class HomeModel: ObservableObject {
             return await fetchRecentlyAddedRows(section: section, client: client)
 
         case .items(let section):
-            guard section.items?.isInKefinTweaksWatchlist != true else { return [] }
             let items = await fetchItems(config: section.items, client: client, fallbackLimit: 20)
             let fields = section.detailFields
             let useThumb = section.useThumbImage ?? false
