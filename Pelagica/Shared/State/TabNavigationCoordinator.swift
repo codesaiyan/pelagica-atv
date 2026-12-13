@@ -53,9 +53,6 @@ final class TabNavigationCoordinator: ObservableObject {
         case .person(let id):
             push(PersonDetailRoute(id: id, name: nil))
 
-        case .seerr(let type, let tmdbID):
-            push(SeerrItemRoute(tmdbID: tmdbID, mediaType: type))
-
         case .library(let id):
             let library = await fetchItem(id, appState: appState) ?? BaseItemDto(id: id)
             selectedTab = .library

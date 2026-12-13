@@ -20,24 +20,20 @@ final class PersonDetailModel: ObservableObject {
     @Published private(set) var person: BaseItemDto?
     @Published private(set) var filmography: [BaseItemDto] = []
     @Published private(set) var isLoadingFilmography = true
-    @Published private(set) var seerrCredits: [SeerrMediaItem] = []
 
     private var appState: AppState?
-    private var seerrStore: SeerrStore?
 
     init(route: PersonDetailRoute) {
         self.route = route
     }
 
-    func bind(appState: AppState, seerrStore: SeerrStore) {
+    func bind(appState: AppState) {
         self.appState = appState
-        self.seerrStore = seerrStore
     }
 
     func load() async {
         await loadPerson()
         await loadFilmography()
-        await loadSeerrCredits()
     }
 
     // MARK: - Derived state
@@ -123,10 +119,5 @@ final class PersonDetailModel: ObservableObject {
         } catch {
             filmography = []
         }
-    }
-
-    private func loadSeerrCredits() async {
-        guard let seerrStore, let tmdbID = person?.providerIDs?["Tmdb"], !tmdbID.isEmpty else { return }
-        seerrCredits = await seerrStore.items { try await $0.combinedCredits(personTmdbID: tmdbID) }
     }
 }

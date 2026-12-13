@@ -14,8 +14,6 @@ If you aren't signed in yet, the link opens once you are.
 | `pelagica://item/{itemId}` | Detail page of a movie, series, season, episode, … |
 | `pelagica://play/{itemId}` | Starts playback, resuming where you left off. Folders such as series open their detail page instead |
 | `pelagica://person/{personId}` | Detail page of an actor, director, … |
-| `pelagica://seerr/movie/{tmdbId}` | Seerr page of a movie |
-| `pelagica://seerr/tv/{tmdbId}` | Seerr page of a TV show |
 
 IDs are Jellyfin item IDs, as shown in the Jellyfin web URL (`…/details?id={itemId}`).
 

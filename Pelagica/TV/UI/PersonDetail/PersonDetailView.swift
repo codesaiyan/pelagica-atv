@@ -8,7 +8,6 @@ import SwiftUI
 
 struct PersonDetailView: View {
     @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var seerrStore: SeerrStore
 
     @StateObject private var model: PersonDetailModel
     @State private var isShowingBiography = false
@@ -34,11 +33,6 @@ struct PersonDetailView: View {
                         .focusSection()
 
                     filmographySection
-
-                    if !model.seerrCredits.isEmpty {
-                        SeerrItemsRow(title: i18n.t("item:known_for"), items: model.seerrCredits)
-                            .padding(.horizontal, -90)
-                    }
                 }
                 .padding(.horizontal, 90)
                 .padding(.vertical, 60)
@@ -50,7 +44,7 @@ struct PersonDetailView: View {
         }
         .background(PelagicaBackground())
         .task {
-            model.bind(appState: appState, seerrStore: seerrStore)
+            model.bind(appState: appState)
             await model.load()
         }
         .sheet(isPresented: $isShowingBiography) {
@@ -178,5 +172,4 @@ struct PersonDetailView: View {
 #Preview {
     PersonDetailView(route: PersonDetailRoute(id: "preview", name: "Preview Person"))
         .environmentObject(AppState())
-        .environmentObject(SeerrStore())
 }

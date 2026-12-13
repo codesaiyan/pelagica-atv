@@ -10,7 +10,6 @@ struct HomeTabView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
     @EnvironmentObject private var configStore: AppConfigStore
-    @EnvironmentObject private var seerrStore: SeerrStore
 
     @StateObject private var model = HomeModel()
 
@@ -84,9 +83,8 @@ struct HomeTabView: View {
             }
         }
         .onDisappear { navigationCoordinator.homePath = NavigationPath() }
-        // Reloads when Seerr is logged in or out from Settings, so its rows appear or disappear
-        .task(id: seerrStore.isLoggedIn) {
-            model.bind(appState: appState, configStore: configStore, seerrStore: seerrStore)
+        .task {
+            model.bind(appState: appState, configStore: configStore)
             await model.loadHome()
         }
         .onChange(of: appState.watchStateVersion) {
@@ -178,14 +176,6 @@ struct HomeTabView: View {
                 HomeStudiosMoreCard()
                     .frame(width: 420)
             }
-
-        case .seerr(let items):
-            HomeSectionRow(title: row.title) {
-                ForEach(items) { item in
-                    SeerrItemCard(item: item)
-                        .frame(width: 280)
-                }
-            }
         }
     }
 }
@@ -194,5 +184,4 @@ struct HomeTabView: View {
     HomeTabView()
         .environmentObject(AppState())
         .environmentObject(AppConfigStore())
-        .environmentObject(SeerrStore())
 }

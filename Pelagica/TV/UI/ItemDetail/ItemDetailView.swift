@@ -9,7 +9,6 @@ import SwiftUI
 struct ItemDetailView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var configStore: AppConfigStore
-    @EnvironmentObject private var seerrStore: SeerrStore
     @Environment(\.openURL) private var openURL
 
     @StateObject private var model: ItemDetailModel
@@ -75,10 +74,6 @@ struct ItemDetailView: View {
                     if !model.similarItems.isEmpty {
                         ItemDetailSimilarSection(items: model.similarItems, namespace: similarNamespace)
                     }
-
-                    if !model.seerrRecommendations.isEmpty {
-                        SeerrItemsRow(title: i18n.t("item:recommendations"), items: model.seerrRecommendations)
-                    }
                 }
                 .padding(.bottom, 60)
             }
@@ -86,7 +81,7 @@ struct ItemDetailView: View {
         .ignoresSafeArea()
         .background(PelagicaBackground())
         .task {
-            model.bind(appState: appState, configStore: configStore, seerrStore: seerrStore)
+            model.bind(appState: appState, configStore: configStore)
             await model.load()
         }
         .onDisappear {
@@ -118,8 +113,7 @@ struct ItemDetailView: View {
             onPlayTrailer: playTrailer,
             onToggleFavorite: model.toggleFavorite,
             onTogglePlayed: model.toggleItemPlayed,
-            playlistCandidate: $playlistCandidate,
-            seerrRoute: model.seerrRoute
+            playlistCandidate: $playlistCandidate
         )
     }
 
@@ -134,5 +128,4 @@ struct ItemDetailView: View {
     ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
         .environmentObject(AppState())
         .environmentObject(AppConfigStore())
-        .environmentObject(SeerrStore())
 }

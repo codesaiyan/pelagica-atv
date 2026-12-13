@@ -20,8 +20,5 @@ extension View {
             .navigationDestination(for: PersonDetailRoute.self) { route in
                 PersonDetailView(route: route)
             }
-            .navigationDestination(for: SeerrItemRoute.self) { route in
-                SeerrItemDetailView(route: route)
-            }
     }
 }

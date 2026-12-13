@@ -12,22 +12,19 @@ import JellyfinAPI
 final class SearchModel: ObservableObject {
     @Published var query = ""
     @Published private(set) var results: [BaseItemDto] = []
-    @Published private(set) var seerrResults: [SeerrMediaItem] = []
     @Published private(set) var errorMessage: String?
     @Published private(set) var isLoading = false
 
     private let resultsCount = 25
 
     private var appState: AppState?
-    private var seerrStore: SeerrStore?
 
-    func bind(appState: AppState, seerrStore: SeerrStore) {
+    func bind(appState: AppState) {
         self.appState = appState
-        self.seerrStore = seerrStore
     }
 
     var hasNoResults: Bool {
-        results.isEmpty && seerrResults.isEmpty
+        results.isEmpty
     }
 
     /// Runs the current query after a short debounce. Call from `.task(id: query)` so typing cancels it.
@@ -36,21 +33,10 @@ final class SearchModel: ObservableObject {
         guard !Task.isCancelled else { return }
 
         results = []
-        seerrResults = []
         errorMessage = nil
         isLoading = true
-        async let seerrSearch: Void = searchSeerr()
         await searchJellyfin()
-        await seerrSearch
         isLoading = false
-    }
-
-    private func searchSeerr() async {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty, let seerrStore else { return }
-        let items = await seerrStore.items { try await $0.search(query: query) }
-        guard !Task.isCancelled else { return }
-        seerrResults = items.filter { $0.status != .available }
     }
 
     private func searchJellyfin() async {

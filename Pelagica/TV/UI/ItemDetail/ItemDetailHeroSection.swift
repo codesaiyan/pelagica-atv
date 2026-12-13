@@ -24,7 +24,6 @@ struct ItemDetailHeroSection: View {
     let onToggleFavorite: () -> Void
     let onTogglePlayed: () -> Void
     @Binding var playlistCandidate: BaseItemDto?
-    var seerrRoute: SeerrItemRoute?
 
     var body: some View {
         ZStack(alignment: .center) {
@@ -221,13 +220,6 @@ struct ItemDetailHeroSection: View {
             if item.canAddToPlaylist {
                 AddToPlaylistButton(item: item, candidate: $playlistCandidate)
                     .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
-            }
-
-            if let seerrRoute {
-                NavigationLink(value: seerrRoute) {
-                    Label(i18n.t("seerr:seerr_button_label"), systemImage: "arrow.down.circle")
-                }
-                .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }
         }
         .padding(.top, 10)

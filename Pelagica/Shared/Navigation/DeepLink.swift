@@ -13,7 +13,6 @@ enum DeepLink: Hashable {
     case play(id: String)
     case person(id: String)
     case library(id: String)
-    case seerr(SeerrMediaType, tmdbID: Int)
 
     static let scheme = "pelagica"
 
@@ -43,10 +42,6 @@ enum DeepLink: Hashable {
             self = .person(id: first!)
         case ("library", 1):
             self = .library(id: first!)
-        case ("seerr", 2):
-            guard let type = SeerrMediaType(rawValue: parts[0].lowercased()),
-                  let tmdbID = Int(parts[1]) else { return nil }
-            self = .seerr(type, tmdbID: tmdbID)
         default:
             return nil
         }

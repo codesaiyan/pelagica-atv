@@ -17,7 +17,6 @@ final class ItemDetailModel: ObservableObject {
     @Published private(set) var isTogglingPlayed = false
     @Published private(set) var similarItems: [BaseItemDto] = []
     @Published private(set) var collectionItems: [String: [BaseItemDto]] = [:]
-    @Published private(set) var seerrRecommendations: [SeerrMediaItem] = []
 
     @Published private(set) var seasons: [BaseItemDto] = []
     @Published var selectedSeasonID: String?
@@ -32,17 +31,15 @@ final class ItemDetailModel: ObservableObject {
 
     private var appState: AppState?
     private var configStore: AppConfigStore?
-    private var seerrStore: SeerrStore?
 
     init(item: BaseItemDto) {
         self.item = item
         isFavorite = item.userData?.isFavorite ?? false
     }
 
-    func bind(appState: AppState, configStore: AppConfigStore, seerrStore: SeerrStore) {
+    func bind(appState: AppState, configStore: AppConfigStore) {
         self.appState = appState
         self.configStore = configStore
-        self.seerrStore = seerrStore
     }
 
     private var client: JellyfinClient? { appState?.client }
@@ -57,7 +54,6 @@ final class ItemDetailModel: ObservableObject {
         }
         await loadLocalTrailers()
         await loadSimilarItems()
-        await loadSeerrRecommendations()
         if item.type == .series {
             await loadNextEpisode()
             await loadSeasons()
@@ -91,20 +87,6 @@ final class ItemDetailModel: ObservableObject {
     }
 
     // MARK: - Derived state
-
-    var seerrRoute: SeerrItemRoute? {
-        guard seerrStore?.isLoggedIn == true, let mediaType = seerrMediaType,
-              let tmdbID = item.providerIDs?["Tmdb"].flatMap(Int.init) else { return nil }
-        return SeerrItemRoute(tmdbID: tmdbID, mediaType: mediaType, title: item.name)
-    }
-
-    private var seerrMediaType: SeerrMediaType? {
-        switch item.type {
-        case .movie: .movie
-        case .series: .tv
-        default: nil
-        }
-    }
 
     var playLabel: String {
         if item.type == .series {
@@ -332,13 +314,6 @@ final class ItemDetailModel: ObservableObject {
             similarItems = result.items ?? []
         } catch {
             similarItems = []
-        }
-    }
-
-    private func loadSeerrRecommendations() async {
-        guard let route = seerrRoute, let seerrStore else { return }
-        seerrRecommendations = await seerrStore.items {
-            try await $0.recommendations(mediaType: route.mediaType, tmdbID: route.tmdbID)
         }
     }
 

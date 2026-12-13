@@ -50,9 +50,6 @@ final class AppState: ObservableObject {
     @Published private(set) var reauthServer: DiscoveredServer?
     @Published private(set) var watchStateVersion = 0
     @Published var pendingDeepLink: DeepLink?
-
-    /// Logs in to Seerr after a password sign-in
-    private(set) var pendingSeerrLogin: Task<Void, Never>?
     
     let remoteControl = RemoteControlService()
 
@@ -167,16 +164,7 @@ final class AppState: ObservableObject {
     func signIn(server: DiscoveredServer, username: String, password: String) async throws {
         let newClient = JellyfinClient(configuration: makeConfiguration(url: server.url))
         let result = try await newClient.signIn(username: username, password: password)
-        let profile = try completeSignIn(client: newClient, result: result, server: server)
-
-        pendingSeerrLogin = Task {
-            // Best effort: Seerr not being set up or reachable shouldn't affect the Jellyfin sign-in
-            let config = await PelagicaPluginAPI.fetchConfig(serverURL: server.url)
-            guard let seerrURL = config.seerrURL, !seerrURL.isEmpty,
-                  let session = try? await SeerrAPI.login(seerrURL: seerrURL, username: username, password: password)
-            else { return }
-            SeerrSessionStore.save(session, for: profile.id)
-        }
+        _ = try completeSignIn(client: newClient, result: result, server: server)
     }
     
     func initiateQuickConnect(server: DiscoveredServer) async throws -> QuickConnectInitResult? {
@@ -292,7 +280,6 @@ final class AppState: ObservableObject {
     
     private func forget(_ profile: Profile) {
         keychain.deleteToken(forAccount: profile.id.uuidString)
-        SeerrSessionStore.delete(for: profile.id)
         profiles.removeAll { $0.id == profile.id }
         persistProfiles()
     }

@@ -8,7 +8,6 @@ import SwiftUI
 struct SearchTabView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
-    @EnvironmentObject private var seerrStore: SeerrStore
     
     @Namespace private var namespace
     @FocusState private var isGridFocused: Bool
@@ -41,7 +40,6 @@ struct SearchTabView: View {
                                 .focusSection()
                         } else {
                             if !model.results.isEmpty {
-                                // a lazy grid here would keep the Seerr section below unrendered while off screen
                                 AdaptiveGridLayout(minimumItemWidth: 280) {
                                     ForEach(model.results.indices, id: \.self) { index in
                                         ItemCard(item: model.results[index])
@@ -50,10 +48,6 @@ struct SearchTabView: View {
                                 }
                                 .focusScope(namespace)
                                 .focusSection()
-                            }
-
-                            if !model.seerrResults.isEmpty {
-                                seerrSection
                             }
                         }
                     }
@@ -70,25 +64,9 @@ struct SearchTabView: View {
             navigationCoordinator.pendingSearchQuery = nil
         }
         .task(id: model.query) {
-            model.bind(appState: appState, seerrStore: seerrStore)
+            model.bind(appState: appState)
             await model.search()
         }
-    }
-
-    private var seerrSection: some View {
-        VStack(alignment: .leading, spacing: 32) {
-            Text(i18n.t("search:group_seerr"))
-                .font(.system(size: 36, weight: .semibold))
-                .foregroundStyle(.white)
-
-            AdaptiveGridLayout(minimumItemWidth: 280) {
-                ForEach(model.seerrResults) { item in
-                    SeerrItemCard(item: item)
-                }
-            }
-        }
-        .padding(.top, model.results.isEmpty ? 0 : 40)
-        .focusSection()
     }
 
     private var emptyState: some View {
@@ -112,5 +90,4 @@ struct SearchTabView: View {
 
 #Preview {
     SearchTabView()
-        .environmentObject(SeerrStore())
 }

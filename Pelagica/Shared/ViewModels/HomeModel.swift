@@ -18,12 +18,10 @@ final class HomeModel: ObservableObject {
 
     private var appState: AppState?
     private var configStore: AppConfigStore?
-    private var seerrStore: SeerrStore?
 
-    func bind(appState: AppState, configStore: AppConfigStore, seerrStore: SeerrStore) {
+    func bind(appState: AppState, configStore: AppConfigStore) {
         self.appState = appState
         self.configStore = configStore
-        self.seerrStore = seerrStore
     }
 
     private var config: AppConfig {
@@ -208,27 +206,8 @@ final class HomeModel: ObservableObject {
                 )
             )]
 
-        case .seerrDiscover(let section):
-            let variant = section.variant
-            guard let seerrStore else { return [] }
-            let items = await seerrStore.items { try await $0.discover(variant) }
-            guard !items.isEmpty else { return [] }
-            return [HomeRow(
-                title: section.title.orDefault(Self.seerrDiscoverTitle(variant)),
-                items: [],
-                kind: .seerr(items)
-            )]
-
         case .mediaBar, .unsupported:
             return []
-        }
-    }
-
-    nonisolated private static func seerrDiscoverTitle(_ variant: SeerrDiscoverVariant) -> String {
-        switch variant {
-        case .trending: i18n.t("home:seerr_trending")
-        case .popularMovies: i18n.t("home:seerr_popular_movies")
-        case .popularSeries: i18n.t("home:seerr_popular_series")
         }
     }
 
@@ -470,7 +449,7 @@ final class HomeModel: ObservableObject {
             return .landscape
         case .items(let section):
             return section.useThumbImage == true ? .landscape : .poster
-        case .recentlyAdded, .streamystatsRecommended, .seerrDiscover, .mediaBar, .unsupported:
+        case .recentlyAdded, .streamystatsRecommended, .mediaBar, .unsupported:
             return .poster
         }
     }
@@ -493,8 +472,6 @@ final class HomeModel: ObservableObject {
             return section.title.orDefault(i18n.t("studios"))
         case .streamystatsRecommended(let section):
             return section.title.orDefault(i18n.t("home:recommended_for_you"))
-        case .seerrDiscover(let section):
-            return section.title.orDefault(seerrDiscoverTitle(section.variant))
         case .recentlyAdded, .mediaBar, .unsupported:
             return nil
         }
@@ -627,7 +604,6 @@ enum HomeRowKind {
     case genres([GenreEntry])
     case studios([StudioEntry])
     case recommended([StreamystatsRecommendation], showSimilarity: Bool)
-    case seerr([SeerrMediaItem])
 }
 
 struct HomeRow: Identifiable {
@@ -641,7 +617,6 @@ struct HomeRow: Identifiable {
         case .genres(let genres): return genres.isEmpty
         case .studios(let studios): return studios.isEmpty
         case .recommended(let recommendations, _): return recommendations.isEmpty
-        case .seerr(let items): return items.isEmpty
         default: return items.isEmpty
         }
     }

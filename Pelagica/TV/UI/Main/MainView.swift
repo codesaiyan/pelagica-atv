@@ -9,7 +9,6 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var configStore = AppConfigStore()
-    @StateObject private var seerrStore = SeerrStore()
     @StateObject private var subtitleStyleStore = SubtitleStyleStore()
     @StateObject private var navigationCoordinator = TabNavigationCoordinator()
     @Environment(\.scenePhase) private var scenePhase
@@ -17,7 +16,7 @@ struct MainView: View {
 
     var body: some View {
         Group {
-            if configStore.isLoading || !seerrStore.isReady {
+            if configStore.isLoading {
                 PageLoadingView(text: i18n.t("loading"))
             } else {
                 TabView(selection: $navigationCoordinator.selectedTab) {
@@ -51,14 +50,12 @@ struct MainView: View {
         }
         .background(PelagicaBackground())
         .environmentObject(configStore)
-        .environmentObject(seerrStore)
         .environmentObject(navigationCoordinator)
         .environmentObject(subtitleStyleStore)
         .task {
             guard let client = appState.client else { return }
             Task { await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id) }
             await configStore.load(client: client)
-            await configureSeerr()
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active, let client = appState.client else { return }
@@ -67,18 +64,8 @@ struct MainView: View {
             }
             Task {
                 await configStore.load(client: client)
-                await configureSeerr()
             }
         }
-    }
-
-    private func configureSeerr() async {
-        await seerrStore.configure(
-            seerrURL: configStore.config.seerrURL,
-            profileID: appState.activeProfile?.id,
-            jellyfin: appState.client,
-            pendingLogin: appState.pendingSeerrLogin
-        )
     }
 }
 
