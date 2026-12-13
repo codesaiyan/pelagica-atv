@@ -55,13 +55,18 @@ struct HomeMediaBar: View {
                 .ignoresSafeArea(edges: [.top, .horizontal])
             
             VStack(alignment: .leading, spacing: 24) {
-                titleBlock
-                metadataRow
-                genresText
-                overviewText
+                // Only the text follows the item id. The buttons keep their identity, so focus
+                // stays on the next arrow when the bar advances.
+                VStack(alignment: .leading, spacing: 24) {
+                    titleBlock
+                    metadataRow
+                    genresText
+                    overviewText
+                }
+                .id(currentItem?.id)
+
                 buttonsRow
             }
-            .id(currentItem?.id)
             .frame(maxWidth: 900, alignment: .leading)
             .padding(.horizontal, 90)
             .padding(.bottom, 90)
