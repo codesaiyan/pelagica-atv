@@ -14,18 +14,21 @@ struct HomeMediaBar: View {
     let showFavoriteButton: Bool
     var onButtonFocused: () -> Void = {}
 
-    /// How long each item stays on screen before going to the next one. Zoom is over that duration
-    private static let slideDuration: Double = 25
+    /// How long each item stays on screen before going to the next one. Zoom and the dot
+    /// progress are over that duration.
+    private static let slideDuration: Double = 8
     private static let backdropZoom: CGFloat = 1.08
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var index = 0
+    /// 0 to 1 over `slideDuration`. Fills the active dot.
+    @State private var progress: CGFloat = 1
     @StateObject private var model = MediaBarModel()
     @State private var isScrolledIntoView = true
     @State private var isOnScreen = false
 
     private enum FocusableButton: Hashable {
-        case play, favorite, next
+        case play, favorite
     }
 
     @Namespace private var namespace
@@ -55,7 +58,7 @@ struct HomeMediaBar: View {
             
             VStack(alignment: .leading, spacing: 24) {
                 // Only the text follows the item id. The buttons keep their identity, so focus
-                // stays on the next arrow when the bar advances.
+                // stays on the same button when the bar moves to another item.
                 VStack(alignment: .leading, spacing: 24) {
                     titleBlock
                     metadataRow
@@ -65,6 +68,7 @@ struct HomeMediaBar: View {
                 .id(currentItem?.id)
 
                 buttonsRow
+                paginationDots
             }
             .frame(maxWidth: 900, alignment: .leading)
             .padding(.horizontal, 90)
@@ -77,16 +81,30 @@ struct HomeMediaBar: View {
             await model.show(currentItem)
         }
         .task(id: AutoAdvanceKey(itemID: currentItem?.id, isActive: shouldAutoAdvance)) {
-            guard shouldAutoAdvance else { return }
+            guard shouldAutoAdvance else {
+                setProgress(1, animated: false)
+                return
+            }
+            setProgress(0, animated: false)
+            withAnimation(.linear(duration: Self.slideDuration)) { progress = 1 }
             try? await Task.sleep(for: .seconds(Self.slideDuration))
             guard !Task.isCancelled else { return }
-            advance()
+            showNext()
         }
         .onScrollVisibilityChange(threshold: 0.5) { isScrolledIntoView = $0 }
         .onAppear { isOnScreen = true }
         .onDisappear { isOnScreen = false }
         .onChange(of: focusedButton) { _, newValue in
             if newValue != nil { onButtonFocused() }
+        }
+        // A swipe on the remote's touch surface arrives here as a left or right move
+        // command, because no button to the side of the focused one takes it.
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: showPrevious()
+            case .right: showNext()
+            default: break
+            }
         }
     }
 
@@ -223,21 +241,53 @@ struct HomeMediaBar: View {
                 .focused($focusedButton, equals: .favorite)
             }
 
-            if items.count > 1 {
-                Button(action: advance) {
-                    Image(systemName: "chevron.right")
-                }
-                .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
-                .focused($focusedButton, equals: .next)
-            }
         }
         .focusScope(namespace)
     }
 
-    private func advance() {
-        guard !items.isEmpty else { return }
+    private var paginationDots: some View {
+        HStack(spacing: 10) {
+            ForEach(items.indices, id: \.self) { position in
+                if position == index {
+                    Capsule()
+                        .fill(.white.opacity(0.35))
+                        .frame(width: 24, height: 8)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(.white)
+                                .frame(width: 24 * progress, height: 8)
+                        }
+                } else {
+                    Capsule()
+                        .fill(.white.opacity(0.35))
+                        .frame(width: 8, height: 8)
+                }
+            }
+        }
+        .frame(height: 8)
+        .animation(.easeInOut(duration: 0.3), value: index)
+    }
+
+    /// The dot progress must not animate when the bar jumps to another item.
+    private func setProgress(_ value: CGFloat, animated: Bool) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) { progress = value }
+    }
+
+    private func showNext() {
+        guard items.count > 1 else { return }
+        setProgress(0, animated: false)
         withAnimation(.easeInOut(duration: 0.4)) {
             index = (index + 1) % items.count
+        }
+    }
+
+    private func showPrevious() {
+        guard items.count > 1 else { return }
+        setProgress(0, animated: false)
+        withAnimation(.easeInOut(duration: 0.4)) {
+            index = (index - 1 + items.count) % items.count
         }
     }
 
