@@ -27,7 +27,6 @@ final class TabNavigationCoordinator: ObservableObject {
 
     @Published var pendingSearchQuery: String?
     @Published var playbackTarget: PlaybackTarget?
-    @Published var isShowingSettings = false
 
     func openLibrary(_ library: BaseItemDto) {
         selectedTab = .library
@@ -37,8 +36,6 @@ final class TabNavigationCoordinator: ObservableObject {
     // MARK: - Deep links
 
     func open(_ link: DeepLink, appState: AppState) async {
-        isShowingSettings = false
-
         switch link {
         case .tab(let tab):
             select(tab)
@@ -63,11 +60,7 @@ final class TabNavigationCoordinator: ObservableObject {
             let library = await fetchItem(id, appState: appState) ?? BaseItemDto(id: id)
             selectedTab = .library
             var path = NavigationPath()
-            #if os(tvOS)
             path.append(library)
-            #else
-            path.append(LibraryRoute(library: library))
-            #endif
             libraryPath = path
 
         case .play(let id):
@@ -84,15 +77,7 @@ final class TabNavigationCoordinator: ObservableObject {
     }
 
     private func select(_ tab: MainTab) {
-        #if os(tvOS)
         selectedTab = tab
-        #else
-        if tab == .settings {
-            isShowingSettings = true
-        } else {
-            selectedTab = tab
-        }
-        #endif
     }
 
     /// Opens the route on top of the Library tab's root when it's selected, otherwise on Home.

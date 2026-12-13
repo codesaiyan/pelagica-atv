@@ -7,9 +7,6 @@ import Combine
 import Foundation
 import Get
 import JellyfinAPI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 struct DiscoveredServer: Hashable {
     let name: String
@@ -100,21 +97,11 @@ final class AppState: ObservableObject {
     }
     
     private var deviceName: String {
-#if canImport(UIKit)
-        UIDevice.current.name
-#else
         "Apple TV"
-#endif
     }
     
     private var clientName: String {
-#if os(tvOS)
         "Pelagica tvOS"
-#elseif os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad ? "Pelagica iPadOS" : "Pelagica iOS"
-#else
-        "Pelagica"
-#endif
     }
 
     private func makeConfiguration(url: URL, accessToken: String? = nil) -> JellyfinClient.Configuration {

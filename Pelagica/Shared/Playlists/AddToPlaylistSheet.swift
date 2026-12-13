@@ -8,7 +8,6 @@ import SwiftUI
 
 struct AddToPlaylistSheet: View {
     @EnvironmentObject private var appState: AppState
-    @Environment(\.dismiss) private var dismiss
 
     @StateObject private var model: AddToPlaylistModel
     @State private var isNamingPlaylist = false
@@ -58,14 +57,6 @@ struct AddToPlaylistSheet: View {
                 }
             }
             .navigationTitle(i18n.t("item:add_to_playlist"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(i18n.t("close")) { dismiss() }
-                }
-            }
-            #endif
             .alert(i18n.t("item:create_playlist"), isPresented: $isNamingPlaylist) {
                 TextField(i18n.t("item:playlist_name"), text: $newName)
                 Button(i18n.t("create")) { model.create(name: newName) }

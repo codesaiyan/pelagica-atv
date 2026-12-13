@@ -4,9 +4,7 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct PelagicaHeader: View {
     var body: some View {
@@ -228,9 +226,7 @@ struct PelagicaField: View {
     @Binding var text: String
     var isSecure = false
     var label = ""
-    #if canImport(UIKit)
     var contentType: UITextContentType?
-    #endif
     var onCommit: () -> Void = {}
 
     @FocusState private var isFocused: Bool
@@ -277,16 +273,12 @@ struct PelagicaField: View {
         if isSecure {
             SecureField(label, text: $text, onCommit: onCommit)
                 .focused($isFocused)
-                #if canImport(UIKit)
                 .textContentType(contentType)
-                #endif
         } else {
             TextField(label, text: $text, onCommit: onCommit)
                 .focused($isFocused)
                 .autocorrectionDisabled()
-                #if canImport(UIKit)
                 .textContentType(contentType)
-                #endif
         }
     }
 }

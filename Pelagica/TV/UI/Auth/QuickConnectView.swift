@@ -4,9 +4,7 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct QuickConnectView: View {
     @EnvironmentObject private var appState: AppState
@@ -63,15 +61,11 @@ struct QuickConnectView: View {
             await model.start(appState: appState)
         }
         .onAppear {
-#if canImport(UIKit)
             UIApplication.shared.isIdleTimerDisabled = true
-#endif
         }
         .onDisappear {
             model.stop()
-#if canImport(UIKit)
             UIApplication.shared.isIdleTimerDisabled = false
-#endif
         }
     }
 }

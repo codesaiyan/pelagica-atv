@@ -1,6 +1,6 @@
 # Deep Links
 
-Pelagica registers the `pelagica://` URL scheme on iOS and tvOS.
+Pelagica registers the `pelagica://` URL scheme on tvOS.
 If you aren't signed in yet, the link opens once you are.
 
 | Link | Opens |
@@ -10,7 +10,7 @@ If you aren't signed in yet, the link opens once you are.
 | `pelagica://library/{libraryId}` | A library's items |
 | `pelagica://search` | Search tab |
 | `pelagica://search?q={query}` | Search with the query filled in |
-| `pelagica://settings` | Settings (a sheet on iOS, a tab on tvOS) |
+| `pelagica://settings` | Settings tab |
 | `pelagica://item/{itemId}` | Detail page of a movie, series, season, episode, … |
 | `pelagica://play/{itemId}` | Starts playback, resuming where you left off. Folders such as series open their detail page instead |
 | `pelagica://person/{personId}` | Detail page of an actor, director, … |
@@ -25,4 +25,4 @@ IDs are Jellyfin item IDs, as shown in the Jellyfin web URL (`…/details?id={it
 xcrun simctl openurl booted "pelagica://search?q=matrix"
 ```
 
-If both an iPhone and an Apple TV simulator are running, `booted` picks just one of them. Pass the device's UDID (from `xcrun simctl list devices booted`) instead.
+If more than one simulator is running, `booted` picks just one of them. Pass the device's UDID (from `xcrun simctl list devices booted`) instead.
