@@ -187,25 +187,6 @@ final class HomeModel: ObservableObject {
                 kind: .studios(Array(studios.prefix(section.limit.orDefaultLimit(20))))
             )]
 
-        case .streamystatsRecommended(let section):
-            guard let userID = appState?.currentUser?.id, let streamystatsURL = config.streamystatsURL, !streamystatsURL.isEmpty else { return [] }
-            let recommendations = await StreamystatsAPI.fetchRecommendations(
-                streamystatsURL: streamystatsURL,
-                type: section.recommendationType,
-                limit: section.limit.orDefaultLimit(20),
-                client: client,
-                userID: userID
-            )
-            guard !recommendations.isEmpty else { return [] }
-            return [HomeRow(
-                title: section.title.orDefault(i18n.t("home:recommended_for_you")),
-                items: [],
-                kind: .recommended(
-                    recommendations,
-                    showSimilarity: section.showSimilarity ?? true
-                )
-            )]
-
         case .mediaBar, .unsupported:
             return []
         }
@@ -449,7 +430,7 @@ final class HomeModel: ObservableObject {
             return .landscape
         case .items(let section):
             return section.useThumbImage == true ? .landscape : .poster
-        case .recentlyAdded, .streamystatsRecommended, .mediaBar, .unsupported:
+        case .recentlyAdded, .mediaBar, .unsupported:
             return .poster
         }
     }
@@ -470,8 +451,6 @@ final class HomeModel: ObservableObject {
             return section.title.orDefault(i18n.t("genres"))
         case .studios(let section):
             return section.title.orDefault(i18n.t("studios"))
-        case .streamystatsRecommended(let section):
-            return section.title.orDefault(i18n.t("home:recommended_for_you"))
         case .recentlyAdded, .mediaBar, .unsupported:
             return nil
         }
@@ -603,7 +582,6 @@ enum HomeRowKind {
     case library
     case genres([GenreEntry])
     case studios([StudioEntry])
-    case recommended([StreamystatsRecommendation], showSimilarity: Bool)
 }
 
 struct HomeRow: Identifiable {
@@ -616,7 +594,6 @@ struct HomeRow: Identifiable {
         switch kind {
         case .genres(let genres): return genres.isEmpty
         case .studios(let studios): return studios.isEmpty
-        case .recommended(let recommendations, _): return recommendations.isEmpty
         default: return items.isEmpty
         }
     }

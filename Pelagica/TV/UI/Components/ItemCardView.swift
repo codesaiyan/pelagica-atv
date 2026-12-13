@@ -17,8 +17,6 @@ struct ItemCard: View {
     var useThumb: Bool = false
     /// Plays the items local trailer in the card after it has been focused for a moment
     var autoPlayTrailer: Bool = false
-    /// Streamystats similarity score (0–1)
-    var similarity: Double?
 
     private let cornerRadius: CGFloat = 16
     private var posterAspectRatio: CGFloat {
@@ -45,9 +43,6 @@ struct ItemCard: View {
                     if autoPlayTrailer {
                         TrailerPreview(item: item, isActive: isFocused)
                     }
-                }
-                .overlay(alignment: .topLeading) {
-                    if let similarity { similarityBadge(similarity) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
@@ -114,22 +109,6 @@ struct ItemCard: View {
         .frame(width: size.width, height: size.height)
     }
     
-    private func similarityBadge(_ similarity: Double) -> some View {
-        let color: Color = similarity >= 0.6 ? .green : similarity >= 0.3 ? .yellow : .red
-        return HStack(spacing: 6) {
-            Image(systemName: "chart.line.uptrend.xyaxis")
-            Text("\(Int((similarity * 100).rounded()))%")
-        }
-        .font(.system(size: 18, weight: .semibold))
-        .foregroundStyle(color)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(.black.opacity(0.7), in: Capsule())
-        .padding(12)
-        .contentTransition(.identity)
-        .transaction { $0.animation = nil }
-    }
-
     private func updateMeasuredWidth(_ width: CGFloat) {
         guard width > 0 else { return }
         if let measuredWidth, abs(measuredWidth - width) < 1 { return }

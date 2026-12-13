@@ -125,18 +125,6 @@ struct HomeTabView: View {
                 }
             }
 
-        case .recommended(let recommendations, let showSimilarity):
-            HomeSectionRow(title: row.title) {
-                ForEach(recommendations.indices, id: \.self) { index in
-                    let recommendation = recommendations[index]
-                    ItemCard(
-                        item: recommendation.item,
-                        similarity: showSimilarity ? recommendation.similarity : nil
-                    )
-                    .frame(width: 280)
-                }
-            }
-
         case .continueStyle(let titleLine, let detailLines, let useSeriesImage):
             HomeSectionRow(title: row.title) {
                 ForEach(row.items.indices, id: \.self) { index in
