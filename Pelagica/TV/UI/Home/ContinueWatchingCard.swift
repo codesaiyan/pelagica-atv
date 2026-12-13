@@ -18,11 +18,10 @@ struct ContinueWatchingCard: View {
     private let aspectRatio: CGFloat = 16.0 / 9.0
 
     @State private var measuredWidth: CGFloat?
-    @State private var playbackTarget: PlaybackTarget?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Button(action: startPlayback) {
+            NavigationLink(value: ItemDetailRoute(item: item)) {
                 GeometryReader { proxy in
                     thumbBody(size: proxy.size)
                         .onAppear { updateMeasuredWidth(proxy.size.width) }
@@ -50,16 +49,6 @@ struct ContinueWatchingCard: View {
                 }
             }
         }
-        .fullScreenCover(item: $playbackTarget) { target in
-            VideoPlayerView(target: target)
-                .ignoresSafeArea()
-        }
-    }
-
-    private func startPlayback() {
-        guard item.id != nil else { return }
-        let startTicks = item.userData?.playbackPositionTicks ?? 0
-        playbackTarget = PlaybackTarget(item: item, startTicks: startTicks)
     }
 
     @ViewBuilder
