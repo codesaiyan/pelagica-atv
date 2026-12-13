@@ -49,10 +49,19 @@ git clone https://github.com/PelagicaApp/pelagica-atv.git
 cd pelagica-atv
 ```
 
-3. Open `Pelagica.xcodeproj` in Xcode. Swift Package Manager will automatically resolve the [jellyfin-sdk-swift](https://github.com/jellyfin/jellyfin-sdk-swift) dependency on first build.
-4. Select the `Pelagica` scheme and an Apple TV simulator or a physical Apple TV as the run destination.
-5. If deploying to a physical Apple TV, select your own team under the target's _Signing & Capabilities_ tab so Xcode can code-sign the build.
-6. Build and run (`Cmd+R`).
+3. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and generate the project. The Xcode project is not in the repository; `project.yml` is the source of truth:
+
+```bash
+brew install xcodegen
+./tools/generate-project.sh
+```
+
+4. Open the generated `Pelagica.xcodeproj` in Xcode. Swift Package Manager will resolve the [jellyfin-sdk-swift](https://github.com/jellyfin/jellyfin-sdk-swift) dependency on first build.
+5. Select the `Pelagica` scheme and an Apple TV simulator or a physical Apple TV as the run destination.
+6. If deploying to a physical Apple TV, select your own team under the target's _Signing & Capabilities_ tab so Xcode can code-sign the build.
+7. Build and run (`Cmd+R`).
+
+Re-run `./tools/generate-project.sh` after you change sources, `project.yml`, or `Package.resolved`.
 
 ## Discord
 

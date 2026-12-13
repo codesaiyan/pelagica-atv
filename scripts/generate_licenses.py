@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RESOLVED = os.path.join(ROOT, "Pelagica.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+RESOLVED = os.path.join(ROOT, "Package.resolved")
 OUTPUT = os.path.join(ROOT, "Pelagica/Shared/Resources/licenses.json")
 
 LICENSE_NAMES = [
