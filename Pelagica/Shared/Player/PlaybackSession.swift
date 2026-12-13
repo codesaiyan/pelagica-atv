@@ -9,11 +9,11 @@ import Get
 import JellyfinAPI
 import UIKit
 
-/// Resolves streams with the server, drives the VLC controller, picks tracks and reports progress.
-/// Each platform's player view renders its own controls on top of this.
+/// Resolves streams with the server, drives the player engine, picks tracks and reports progress.
+/// The player view renders its own controls on top of this.
 @MainActor
 final class PlaybackSession: ObservableObject {
-    let controller = VLCPlayerController()
+    let controller = PlayerEngineController()
 
     @Published private(set) var currentItem: BaseItemDto
     @Published private(set) var isLoaded = false
@@ -43,7 +43,6 @@ final class PlaybackSession: ObservableObject {
     private var currentMediaSource: MediaSourceInfo?
 
     private var appState: AppState?
-    private var subtitleStyleStore: SubtitleStyleStore?
 
     init(item: BaseItemDto, startTicks: Int = 0, queue: [BaseItemDto] = [], queueIndex: Int = 0) {
         currentItem = item
@@ -54,9 +53,8 @@ final class PlaybackSession: ObservableObject {
         self.startTicks = startTicks
     }
 
-    func bind(appState: AppState, subtitleStyleStore: SubtitleStyleStore) {
+    func bind(appState: AppState) {
         self.appState = appState
-        self.subtitleStyleStore = subtitleStyleStore
         appState.remoteControl.register(self)
         controller.onProgress = { [weak self] in self?.reportProgress(seconds: $0, isPaused: $1) }
         controller.onPlaybackEnded = { [weak self] in self?.handlePlaybackEnded() }
@@ -144,7 +142,7 @@ final class PlaybackSession: ObservableObject {
         }
     }
 
-    /// VLC can decode almost anything, so a direct-play failure usually means a broken file or an unreachable static stream.
+    /// The engine can decode almost anything, so a direct-play failure usually means a broken file or an unreachable static stream.
     /// Give the server one chance to transcode before giving up.
     private func handlePlaybackFailed() {
         guard !isTranscoded, !didFallBackToTranscode else {
@@ -253,7 +251,7 @@ final class PlaybackSession: ObservableObject {
         stream.isTextSubtitleStream == false
     }
 
-    private func subtitleSelection(for stream: MediaStream?) -> VLCPlayerController.SubtitleSelection {
+    private func subtitleSelection(for stream: MediaStream?) -> PlayerEngineController.SubtitleSelection {
         guard let stream else { return .off }
         if stream.index == burnedInSubtitleStreamIndex {
             return .off
@@ -450,11 +448,9 @@ final class PlaybackSession: ObservableObject {
                 url: url,
                 startSeconds: Double(ticks) / 10_000_000,
                 knownDurationSeconds: currentItem.runTimeTicks.map { Double($0) / 10_000_000 },
-                displayAspectRatio: displayAspectRatio(for: mediaStreams),
                 mediaStreams: method == .transcode ? [] : mediaStreams,
                 audioStream: method == .transcode ? nil : audioStreams.first { $0.index == selectedAudioStreamIndex },
-                subtitle: subtitleSelection(for: selectedSubtitle),
-                subtitleStyle: subtitleStyleStore?.style ?? .default
+                subtitle: subtitleSelection(for: selectedSubtitle)
             )
             controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentItem.overview)
             isLoaded = true
@@ -463,19 +459,6 @@ final class PlaybackSession: ObservableObject {
             print("Pelagica playback: PlaybackInfo request failed for item \(itemID): \(error)")
             didFailToResolve = true
         }
-    }
-
-    private func displayAspectRatio(for mediaStreams: [MediaStream]) -> String? {
-        guard
-            let video = mediaStreams.first(where: { $0.type == .video }),
-            video.isAnamorphic == true,
-            let parts = video.aspectRatio?.split(separator: ":"),
-            parts.count == 2,
-            let numerator = Double(parts[0]),
-            let denominator = Double(parts[1]),
-            numerator > 0, denominator > 0
-        else { return nil }
-        return "\(Int((numerator / denominator * 1000).rounded())):1000"
     }
 
     private func fetchSkippableSegments() async {

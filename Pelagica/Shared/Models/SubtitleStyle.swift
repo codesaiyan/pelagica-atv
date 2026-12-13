@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 struct SubtitleStyle: Codable, Hashable {
     enum TextSize: String, Codable, CaseIterable {
@@ -47,57 +48,51 @@ struct SubtitleStyle: Codable, Hashable {
         background = (try? container.decode(Background.self, forKey: .background)) ?? .none
     }
 
-    // MARK: - VLC
+    // MARK: - Rendering
 
-    var vlcOptions: [String] {
-        var options = [
-            "--freetype-font=\(font.familyName)",
-            "--freetype-rel-fontsize=\(textSize.relativeFontSize)",
-            "--freetype-color=\(textColor.rgb)",
-            "--freetype-outline-color=0",
-            "--freetype-shadow-color=0",
-            "--freetype-shadow-angle=-90",
-            "--freetype-background-color=0",
-        ]
-        if isBold {
-            options.append("--freetype-bold")
+    var pointSize: CGFloat {
+        switch textSize {
+        case .smaller: 34
+        case .small: 40
+        case .normal: 46
+        case .large: 54
+        case .larger: 62
+        case .extraLarge: 72
         }
+    }
 
-        switch edge {
-        case .none:
-            options += ["--freetype-outline-thickness=0", "--freetype-shadow-opacity=0"]
-        case .outline:
-            options += ["--freetype-outline-thickness=4", "--freetype-outline-opacity=255", "--freetype-shadow-opacity=0"]
-        case .dropShadow:
-            options += ["--freetype-outline-thickness=0", "--freetype-shadow-opacity=220", "--freetype-shadow-distance=0.06"]
-        case .outlineAndShadow:
-            options += [
-                "--freetype-outline-thickness=2", "--freetype-outline-opacity=200",
-                "--freetype-shadow-opacity=160", "--freetype-shadow-distance=0.04",
-            ]
-        }
+    var color: Color {
+        let rgb = textColor.rgb
+        return Color(
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255
+        )
+    }
 
+    var backgroundColor: Color {
         switch background {
-        case .none: options.append("--freetype-background-opacity=0")
-        case .translucent: options.append("--freetype-background-opacity=150")
-        case .opaque: options.append("--freetype-background-opacity=255")
+        case .none: .clear
+        case .translucent: .black.opacity(0.55)
+        case .opaque: .black
         }
-        return options
+    }
+
+    var shadowColor: Color {
+        edge == .none ? .clear : .black.opacity(0.85)
+    }
+
+    var shadowRadius: CGFloat {
+        switch edge {
+        case .none: 0
+        case .outline: 2
+        case .dropShadow: 5
+        case .outlineAndShadow: 3
+        }
     }
 }
 
 extension SubtitleStyle.TextSize {
-    var relativeFontSize: Int {
-        switch self {
-        case .smaller: 22
-        case .small: 19
-        case .normal: 16
-        case .large: 13
-        case .larger: 11
-        case .extraLarge: 9
-        }
-    }
-
     var label: String {
         switch self {
         case .smaller: i18n.t("settings:subtitle_size_smaller")

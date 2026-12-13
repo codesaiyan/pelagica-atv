@@ -19,7 +19,7 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
-		<!-- Studio logo cache expiry (StudioLogos) and VLCKit reading media/cache files inside the app container -->
+		<!-- Studio logo cache expiry (StudioLogos) and the playback engine reading media/cache files inside the app container -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
@@ -28,7 +28,7 @@
 				<string>C617.1</string>
 			</array>
 		</dict>
-		<!-- VLCKit measures elapsed time for playback timing -->
+		<!-- The playback engine measures elapsed time for playback timing -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
@@ -37,7 +37,7 @@
 				<string>35F9.1</string>
 			</array>
 		</dict>
-		<!-- VLCKit checks available space before writing cache files -->
+		<!-- The playback engine checks available space before writing cache files -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>

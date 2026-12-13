@@ -19,7 +19,7 @@ enum SkipSegmentKind {
 }
 
 struct PlayerControlsOverlay: View {
-    @ObservedObject var controller: VLCPlayerController
+    @ObservedObject var controller: PlayerEngineController
 
     let title: String
     let subtitle: String?

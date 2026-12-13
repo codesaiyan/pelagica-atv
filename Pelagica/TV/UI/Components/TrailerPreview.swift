@@ -3,11 +3,11 @@
 //  Pelagica
 //
 
+import AetherEngine
 import Combine
 import Get
 import JellyfinAPI
 import SwiftUI
-import TVVLCKit
 
 struct TrailerPreview: View {
     @EnvironmentObject private var appState: AppState
@@ -30,20 +30,24 @@ struct TrailerPreview: View {
     }
 
     var body: some View {
-        TrailerPreviewSurface(view: player.videoView)
-            .opacity(player.isRendering ? 1 : 0)
-            .animation(.easeInOut(duration: 0.5), value: player.isRendering)
-            .allowsHitTesting(false)
-            .task(id: PlaybackKey(itemID: item.id, isActive: shouldPlay)) {
-                guard shouldPlay else {
-                    player.stop()
-                    return
-                }
-                try? await Task.sleep(for: .seconds(Self.focusDelay))
-                guard !Task.isCancelled, let url = await trailerURL(), !Task.isCancelled else { return }
-                player.play(url: url)
+        Group {
+            if let engine = player.engine {
+                AetherPlayerSurface(engine: engine)
             }
-            .onDisappear { player.stop() }
+        }
+        .opacity(player.isRendering ? 1 : 0)
+        .animation(.easeInOut(duration: 0.5), value: player.isRendering)
+        .allowsHitTesting(false)
+        .task(id: PlaybackKey(itemID: item.id, isActive: shouldPlay)) {
+            guard shouldPlay else {
+                player.stop()
+                return
+            }
+            try? await Task.sleep(for: .seconds(Self.focusDelay))
+            guard !Task.isCancelled, let url = await trailerURL(), !Task.isCancelled else { return }
+            player.play(url: url)
+        }
+        .onDisappear { player.stop() }
     }
 
     private func trailerURL() async -> URL? {
@@ -58,54 +62,56 @@ struct TrailerPreview: View {
     }
 }
 
-final class TrailerPreviewPlayer: NSObject, ObservableObject {
+@MainActor
+final class TrailerPreviewPlayer: ObservableObject {
     @Published private(set) var isRendering = false
 
-    let videoView = UIView()
-    private var player: VLCMediaPlayer?
+    let engine: AetherEngine?
+    private var observers = Set<AnyCancellable>()
+    private var url: URL?
 
-    override init() {
-        super.init()
-        videoView.backgroundColor = .clear
+    init() {
+        let engine = try? AetherEngine()
+        self.engine = engine
+        // A muted loop behind the home screen should not take the app's audio session.
+        engine?.nativeAudioSessionActivationEnabled = false
+        engine?.volume = 0
+        engine?.$playbackPhase
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] phase in
+                guard let self else { return }
+                switch phase {
+                case .playing:
+                    self.isRendering = true
+                case .ended:
+                    self.replay()
+                default:
+                    break
+                }
+            }
+            .store(in: &observers)
     }
 
     func play(url: URL) {
         stop()
-        let media = VLCMedia(url: url)
-        media.addOption(":no-audio")
-        media.addOption(":input-repeat=65535")
-        media.addOption(":network-caching=\(VLCPlayerController.networkCachingMilliseconds)")
-
-        let player = VLCMediaPlayer()
-        player.drawable = videoView
-        player.delegate = self
-        player.media = media
-        self.player = player
-        player.play()
+        self.url = url
+        guard let engine else { return }
+        Task {
+            _ = try? await engine.load(url: url)
+            engine.play()
+        }
     }
 
     func stop() {
         isRendering = false
-        guard let player else { return }
-        self.player = nil
-        player.delegate = nil
-        player.stop()
+        url = nil
+        engine?.stop()
     }
-}
 
-extension TrailerPreviewPlayer: VLCMediaPlayerDelegate {
-    nonisolated func mediaPlayerTimeChanged(_ aNotification: Notification) {
-        MainActor.assumeIsolated {
-            guard let player = aNotification.object as? VLCMediaPlayer, player === self.player, !isRendering else { return }
-            isRendering = true
-        }
+    /// The engine treats `.ended` as terminal, so a looping preview loads again.
+    private func replay() {
+        guard let url else { return }
+        self.url = nil
+        play(url: url)
     }
-}
-
-private struct TrailerPreviewSurface: UIViewRepresentable {
-    let view: UIView
-
-    func makeUIView(context: Context) -> UIView { view }
-
-    func updateUIView(_ uiView: UIView, context: Context) {}
 }

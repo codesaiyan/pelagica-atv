@@ -86,7 +86,7 @@ struct SubtitleStyleSettings: View {
     }
 }
 
-/// An approximation of how VLC will draw the styles
+/// An approximation of how the player will draw the styles
 private struct SubtitleStylePreview: View {
     let style: SubtitleStyle
 
@@ -101,7 +101,7 @@ private struct SubtitleStylePreview: View {
             )
 
             Text(i18n.t("settings:subtitle_preview_text"))
-                .font(.custom(style.font.familyName, size: frameHeight / CGFloat(style.textSize.relativeFontSize)))
+                .font(.custom(style.font.familyName, size: style.pointSize * 0.33))
                 .fontWeight(style.isBold ? .bold : .regular)
                 .foregroundStyle(Color(rgb: style.textColor.rgb))
                 .modifier(SubtitleEdge(edge: style.edge))

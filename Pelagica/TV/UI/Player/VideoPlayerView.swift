@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import AetherEngine
 import JellyfinAPI
 import SwiftUI
 
@@ -21,7 +22,12 @@ struct VideoPlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VLCVideoSurface(view: session.controller.videoView)
+            if let engine = session.controller.engine {
+                AetherPlayerSurface(engine: engine)
+                    .ignoresSafeArea()
+            }
+
+            SubtitleOverlay(controller: session.controller, style: subtitleStyleStore.style)
                 .ignoresSafeArea()
 
             if session.didFailToResolve {
@@ -58,13 +64,13 @@ struct VideoPlayerView: View {
             }
         }
         .remoteMessageOverlay()
-        .onAppear { session.bind(appState: appState, subtitleStyleStore: subtitleStyleStore) }
+        .onAppear { session.bind(appState: appState) }
         .onDisappear { session.end() }
         .onChange(of: session.isFinished) { _, isFinished in
             if isFinished { dismiss() }
         }
         .task(id: session.currentItem.id) {
-            session.bind(appState: appState, subtitleStyleStore: subtitleStyleStore)
+            session.bind(appState: appState)
             await session.loadCurrentItem()
         }
         .task(id: session.currentMediaSourceID) {

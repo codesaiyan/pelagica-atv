@@ -7,11 +7,10 @@ import JellyfinAPI
 import SwiftUI
 
 struct PlaybackInfoPanel: View {
-    let controller: VLCPlayerController
+    let controller: PlayerEngineController
     let details: PlaybackInfoDetails
 
-    @State private var current: VLCPlayerController.Diagnostics?
-    @State private var previous: VLCPlayerController.Diagnostics?
+    @State private var current: PlayerEngineController.Diagnostics?
 
     private static let refreshInterval: Duration = .seconds(1)
 
@@ -37,7 +36,6 @@ struct PlaybackInfoPanel: View {
         .fixedSize()
         .task {
             while !Task.isCancelled {
-                previous = current
                 current = controller.diagnostics()
                 try? await Task.sleep(for: Self.refreshInterval)
             }
@@ -124,7 +122,7 @@ struct PlaybackInfoPanel: View {
         var sections: [Section] = []
         if let audio = details.audioStream { sections.append(audioSection(audio)) }
         sections.append(subtitleSection)
-        sections.append(vlcSection)
+        sections.append(engineSection)
         return sections
     }
 
@@ -151,37 +149,19 @@ struct PlaybackInfoPanel: View {
         ])
     }
 
-    private var vlcSection: Section {
+    private var engineSection: Section {
         guard let current else {
-            return Section(title: "VLC", rows: [Row(label: "State", value: "–")])
+            return Section(title: "Engine", rows: [Row(label: "State", value: "–")])
         }
-        let elapsed = previous.map { current.date.timeIntervalSince($0.date) } ?? 0
-        // The byte counter is a 32-bit int in VLCKit and wraps on long sessions, so a negative delta is skipped.
-        let readRate: String = {
-            guard let previous, elapsed > 0, current.readBytes >= previous.readBytes else { return "–" }
-            return Self.bitrate(Int(Double(current.readBytes - previous.readBytes) * 8 / elapsed))
-        }()
-        let fps: String = {
-            guard let previous, elapsed > 0, current.displayedPictures >= previous.displayedPictures else { return "–" }
-            return "\(Self.number(Double(current.displayedPictures - previous.displayedPictures) / elapsed)) fps"
-        }()
-        let output = current.videoSize == .zero
-            ? "–"
-            : "\(Int(current.videoSize.width))×\(Int(current.videoSize.height))" + (current.hasVideoOut ? "" : " (no vout)")
-
-        return Section(title: "VLC", rows: [
-            Row(label: "State", value: current.state + (current.rate != 1 ? " @ \(Self.number(Double(current.rate)))×" : "")),
+        let buffered = current.bufferedSeconds - controller.currentSeconds
+        return Section(title: "Engine", rows: [
+            Row(label: "State", value: current.state),
+            Row(label: "Phase", value: current.phase),
+            Row(label: "Route", value: current.route),
+            Row(label: "Range", value: current.format),
             Row(label: "Position", value: "\(ScrubberBar.format(controller.currentSeconds)) / \(ScrubberBar.format(controller.durationSeconds))"),
-            Row(label: "Video out", value: output),
-            Row(label: "Aspect", value: controller.aspectRatioOverride.map { "forced \($0)" } ?? "auto"),
-            Row(label: "Display", value: fps),
-            Row(label: "Network", value: readRate),
-            Row(label: "Read", value: ByteCountFormatter.string(fromByteCount: Int64(current.readBytes), countStyle: .file)),
-            Row(label: "Cache", value: "\(VLCPlayerController.networkCachingMilliseconds) ms"),
-            Row(label: "Frames", value: "\(current.displayedPictures) shown, \(current.lostPictures) dropped"),
-            Row(label: "Audio bufs", value: "\(current.playedAudioBuffers) played, \(current.lostAudioBuffers) lost"),
-            Row(label: "Demux", value: "\(current.demuxCorrupted) corrupt, \(current.demuxDiscontinuities) discont."),
-            Row(label: "Track IDs", value: "audio \(current.audioTrackID), sub \(current.subtitleTrackID)"),
+            Row(label: "Buffered", value: buffered > 0 ? "+\(ScrubberBar.format(buffered))" : "–"),
+            Row(label: "Audio path", value: current.audioDecoder ?? "–"),
         ])
     }
 
