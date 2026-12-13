@@ -5,22 +5,21 @@
 
 import Get
 import JellyfinAPI
+import os
+
+private let log = Logger(subsystem: "app.pelagica.atv.Pelagica", category: "items")
 
 enum ItemActions {
     static func setFavorite(_ isFavorite: Bool, itemID: String, client: JellyfinClient, userID: String?) async throws {
-        _ = try await client.send(Paths.updateItemUserData(
-            itemID: itemID,
-            userID: userID,
-            UpdateUserItemDataDto(isFavorite: isFavorite)
-        ))
-    }
-
-    static func setWatchlist(_ isWatchlist: Bool, itemID: String, client: JellyfinClient, userID: String?) async throws {
-        _ = try await client.send(Paths.updateItemUserData(
-            itemID: itemID,
-            userID: userID,
-            UpdateUserItemDataDto(isLikes: isWatchlist)
-        ))
+        do {
+            _ = try await client.send(isFavorite
+                ? Paths.markFavoriteItem(itemID: itemID, userID: userID)
+                : Paths.unmarkFavoriteItem(itemID: itemID, userID: userID)
+            )
+        } catch {
+            log.error("setFavorite item=\(itemID, privacy: .public) user=\(userID ?? "nil", privacy: .public) error=\(String(describing: error), privacy: .public)")
+            throw error
+        }
     }
 
     static func setPlayed(_ isPlayed: Bool, itemID: String, client: JellyfinClient, userID: String?) async throws -> UserItemDataDto {

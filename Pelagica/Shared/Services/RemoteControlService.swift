@@ -18,16 +18,22 @@ final class RemoteControlService: ObservableObject {
 
     @Published var message: Message?
 
+    /// Called when this user's item data changes on the server, from any client.
+    var onUserDataChanged: (() -> Void)?
+
     private weak var activePlayback: PlaybackSession?
     private var socket: JellyfinSocket.Session?
     private var listenTask: Task<Void, Never>?
+    private var userDataTask: Task<Void, Never>?
+    private var currentUserID: String?
 
     private static let defaultMessageDuration: Duration = .seconds(5)
 
     // MARK: - Connection
 
-    func connect(client: JellyfinClient) {
+    func connect(client: JellyfinClient, userID: String? = nil) {
         disconnect()
+        currentUserID = userID
         let socket = client.socket(
             supportsMediaControl: true,
             supportedCommands: [.displayMessage]
@@ -49,6 +55,8 @@ final class RemoteControlService: ObservableObject {
     func disconnect() {
         listenTask?.cancel()
         listenTask = nil
+        userDataTask?.cancel()
+        userDataTask = nil
         socket?.disconnect()
         socket = nil
         message = nil
@@ -79,6 +87,15 @@ final class RemoteControlService: ObservableObject {
         case let .generalCommandMessage(message):
             if message.data?.name == .displayMessage {
                 showMessage(message.data?.arguments ?? [:])
+            }
+        case let .userDataChangedMessage(message):
+            guard message.data?.userID == currentUserID else { return }
+            // Bursts arrive during playback, so wait for them to settle.
+            userDataTask?.cancel()
+            userDataTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self?.onUserDataChanged?()
             }
         default:
             break

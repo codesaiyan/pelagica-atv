@@ -11,8 +11,6 @@ struct ItemDetailHeroSection: View {
     @EnvironmentObject private var configStore: AppConfigStore
 
     let item: BaseItemDto
-    let isWatchlist: Bool
-    let isTogglingWatchlist: Bool
     let isFavorite: Bool
     let isTogglingFavorite: Bool
     let isPlayed: Bool
@@ -23,7 +21,6 @@ struct ItemDetailHeroSection: View {
     var isPlayButtonFocused: FocusState<Bool>.Binding
     let onPlay: () -> Void
     let onPlayTrailer: () -> Void
-    let onToggleWatchlist: () -> Void
     let onToggleFavorite: () -> Void
     let onTogglePlayed: () -> Void
     @Binding var playlistCandidate: BaseItemDto?
@@ -204,14 +201,6 @@ struct ItemDetailHeroSection: View {
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }
 
-            if showsWatchlistButton {
-                Button(action: onToggleWatchlist) {
-                    Label(isWatchlist ? i18n.t("item:remove_from_watchlist") : i18n.t("item:add_to_watchlist"), systemImage: isWatchlist ? "bookmark.fill" : "bookmark")
-                }
-                .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
-                .disabled(isTogglingWatchlist)
-            }
-
             if showsFavoriteButton {
                 Button(action: onToggleFavorite) {
                     Label(isFavorite ? i18n.t("item:unfavorite") : i18n.t("item:favorite"), systemImage: isFavorite ? "heart.fill" : "heart")
@@ -246,10 +235,6 @@ struct ItemDetailHeroSection: View {
 
     private var isMovieOrSeries: Bool {
         item.type == .movie || item.type == .series
-    }
-
-    private var showsWatchlistButton: Bool {
-        isMovieOrSeries && configStore.config.itemPage?.showWatchlistButton == true
     }
 
     private var showsFavoriteButton: Bool {

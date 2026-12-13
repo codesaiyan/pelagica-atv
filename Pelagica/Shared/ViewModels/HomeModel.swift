@@ -14,7 +14,6 @@ final class HomeModel: ObservableObject {
     @Published private(set) var isLoadingConfig = true
     @Published private(set) var mediaBarItems: [BaseItemDto] = []
     @Published private(set) var mediaBarShowFavoriteButton = false
-    @Published private(set) var mediaBarShowWatchlistButton = false
     @Published private(set) var hasMediaBarSection = false
 
     private var appState: AppState?
@@ -47,7 +46,6 @@ final class HomeModel: ObservableObject {
         }.first
         hasMediaBarSection = mediaBarSection != nil
         mediaBarShowFavoriteButton = mediaBarSection?.showFavoriteButton ?? false
-        mediaBarShowWatchlistButton = mediaBarSection?.showWatchlistButton ?? false
 
         let sections = allSections.filter { section in
             if case .mediaBar = section { return false }
@@ -120,6 +118,9 @@ final class HomeModel: ObservableObject {
         switch section {
         case .continueWatching, .nextUp, .resume:
             return true
+        case .items(let section):
+            // Favorites change from the detail page, so the row must reload too.
+            return section.items?.isFavorite == true
         default:
             return false
         }
@@ -155,6 +156,7 @@ final class HomeModel: ObservableObject {
             return await fetchRecentlyAddedRows(section: section, client: client)
 
         case .items(let section):
+            guard section.items?.isInKefinTweaksWatchlist != true else { return [] }
             let items = await fetchItems(config: section.items, client: client, fallbackLimit: 20)
             let fields = section.detailFields
             let useThumb = section.useThumbImage ?? false
@@ -307,7 +309,6 @@ final class HomeModel: ObservableObject {
 
         var filters: [ItemFilter] = []
         if config?.isUnplayed == true { filters.append(.isUnplayed) }
-        if config?.isInKefinTweaksWatchlist == true { filters.append(.likes) }
 
         do {
             let result = try await client.send(Paths.getItems(parameters: .init(

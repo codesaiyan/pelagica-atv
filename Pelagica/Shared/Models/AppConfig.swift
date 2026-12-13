@@ -15,8 +15,9 @@ struct SectionItemsConfig: Decodable {
     var sortOrder: JellyfinAPI.SortOrder?
     var limit: Int?
     var isFavorite: Bool?
-    var isInKefinTweaksWatchlist: Bool?
     var isUnplayed: Bool?
+    /// Old server configs still send this. Such rows are dropped.
+    var isInKefinTweaksWatchlist: Bool?
 
     enum CodingKeys: String, CodingKey {
         case sortBy, types, genres, tags, sortOrder, limit, isFavorite, isUnplayed, isInKefinTweaksWatchlist
@@ -80,14 +81,12 @@ struct ItemPageSettings: Decodable {
     var collectionSort: CollectionSortOption?
     var detailBadges: [DetailBadge]?
     var favoriteButton: [String]?
-    var showWatchlistButton: Bool?
 }
 
 struct MediaBarSection: Decodable {
     var title: String?
     var items: SectionItemsConfig?
     var showFavoriteButton: Bool?
-    var showWatchlistButton: Bool?
 }
 
 struct RecentlyAddedSection: Decodable {
@@ -243,8 +242,7 @@ extension AppConfig {
     static let fallback = AppConfig(homeScreenSections: [
         .mediaBar(MediaBarSection(
             items: SectionItemsConfig(sortBy: [.random], types: [.movie, .series]),
-            showFavoriteButton: true,
-            showWatchlistButton: true
+            showFavoriteButton: true
         )),
         .continueWatching(ContinueWatchingSection(
             title: "Continue Watching",
@@ -255,10 +253,6 @@ extension AppConfig {
         .items(ItemsSection(
             title: "Favorites",
             items: SectionItemsConfig(limit: 10, isFavorite: true)
-        )),
-        .items(ItemsSection(
-            title: "Watchlist",
-            items: SectionItemsConfig(limit: 10, isInKefinTweaksWatchlist: true)
         )),
         .items(ItemsSection(
             title: "Top Rated Anime",

@@ -106,8 +106,6 @@ struct ItemDetailView: View {
     private var heroSection: some View {
         ItemDetailHeroSection(
             item: model.item,
-            isWatchlist: model.isWatchlist,
-            isTogglingWatchlist: model.isTogglingWatchlist,
             isFavorite: model.isFavorite,
             isTogglingFavorite: model.isTogglingFavorite,
             isPlayed: model.isPlayed,
@@ -118,7 +116,6 @@ struct ItemDetailView: View {
             isPlayButtonFocused: $isPlayButtonFocused,
             onPlay: model.play,
             onPlayTrailer: playTrailer,
-            onToggleWatchlist: model.toggleWatchlist,
             onToggleFavorite: model.toggleFavorite,
             onTogglePlayed: model.toggleItemPlayed,
             playlistCandidate: $playlistCandidate,

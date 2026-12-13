@@ -341,7 +341,10 @@ final class AppState: ObservableObject {
         activeProfile = profile
         isAddingProfile = false
         reauthServer = nil
-        remoteControl.connect(client: newClient)
+        remoteControl.onUserDataChanged = { [weak self] in
+            self?.notifyWatchStateChanged()
+        }
+        remoteControl.connect(client: newClient, userID: profile.userID)
     }
     
     private func persistProfiles() {

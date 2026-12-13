@@ -35,7 +35,6 @@ struct HomeTabView: View {
                                                 HomeMediaBar(
                                                     items: model.mediaBarItems,
                                                     showFavoriteButton: model.mediaBarShowFavoriteButton,
-                                                    showWatchlistButton: model.mediaBarShowWatchlistButton,
                                                     onButtonFocused: {
                                                         withAnimation {
                                                             scrollProxy.scrollTo(Self.topScrollAnchor, anchor: .top)

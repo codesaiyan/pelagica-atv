@@ -12,7 +12,6 @@ struct HomeMediaBar: View {
 
     let items: [BaseItemDto]
     let showFavoriteButton: Bool
-    let showWatchlistButton: Bool
     var onButtonFocused: () -> Void = {}
 
     /// How long each item stays on screen before going to the next one. Zoom is over that duration
@@ -26,7 +25,7 @@ struct HomeMediaBar: View {
     @State private var isOnScreen = false
 
     private enum FocusableButton: Hashable {
-        case play, favorite, watchlist, next
+        case play, favorite, next
     }
 
     @Namespace private var namespace
@@ -224,15 +223,6 @@ struct HomeMediaBar: View {
                 .focused($focusedButton, equals: .favorite)
             }
 
-            if showWatchlistButton {
-                Button(action: model.toggleWatchlist) {
-                    Label(model.isWatchlist ? i18n.t("item:remove_from_watchlist") : i18n.t("item:add_to_watchlist"), systemImage: model.isWatchlist ? "bookmark.fill" : "bookmark")
-                }
-                .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
-                .disabled(model.isTogglingWatchlist)
-                .focused($focusedButton, equals: .watchlist)
-            }
-
             if items.count > 1 {
                 Button(action: advance) {
                     Image(systemName: "chevron.right")
@@ -301,8 +291,7 @@ private struct SlowZoomImage: View {
         Color.black.ignoresSafeArea()
         HomeMediaBar(
             items: [BaseItemDto(name: "Preview Item", overview: "A short preview overview.")],
-            showFavoriteButton: true,
-            showWatchlistButton: true
+            showFavoriteButton: true
         )
     }
     .environmentObject(AppState())

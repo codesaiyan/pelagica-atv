@@ -12,8 +12,6 @@ import JellyfinAPI
 final class ItemDetailModel: ObservableObject {
     @Published private(set) var item: BaseItemDto
     @Published private(set) var nextEpisode: BaseItemDto?
-    @Published private(set) var isWatchlist: Bool
-    @Published private(set) var isTogglingWatchlist = false
     @Published private(set) var isFavorite: Bool
     @Published private(set) var isTogglingFavorite = false
     @Published private(set) var isTogglingPlayed = false
@@ -38,7 +36,6 @@ final class ItemDetailModel: ObservableObject {
 
     init(item: BaseItemDto) {
         self.item = item
-        isWatchlist = item.userData?.isLikes ?? false
         isFavorite = item.userData?.isFavorite ?? false
     }
 
@@ -131,10 +128,6 @@ final class ItemDetailModel: ObservableObject {
         item.type == .movie || item.type == .series
     }
 
-    var showsWatchlistButton: Bool {
-        isMovieOrSeries && configStore?.config.itemPage?.showWatchlistButton == true
-    }
-
     var showsFavoriteButton: Bool {
         guard isMovieOrSeries || item.type == .boxSet else { return false }
         guard let allowedTypes = configStore?.config.itemPage?.favoriteButton, let type = item.type else { return true }
@@ -198,22 +191,6 @@ final class ItemDetailModel: ObservableObject {
         playbackTarget = PlaybackTarget(item: target, startTicks: startTicks)
     }
 
-    func toggleWatchlist() {
-        guard let client, let id = item.id, !isTogglingWatchlist else { return }
-        let newValue = !isWatchlist
-        isWatchlist = newValue
-        isTogglingWatchlist = true
-
-        Task {
-            defer { isTogglingWatchlist = false }
-            do {
-                try await ItemActions.setWatchlist(newValue, itemID: id, client: client, userID: userID)
-            } catch {
-                isWatchlist = !newValue
-            }
-        }
-    }
-
     func toggleFavorite() {
         guard let client, let id = item.id, !isTogglingFavorite else { return }
         let newValue = !isFavorite
@@ -224,6 +201,8 @@ final class ItemDetailModel: ObservableObject {
             defer { isTogglingFavorite = false }
             do {
                 try await ItemActions.setFavorite(newValue, itemID: id, client: client, userID: userID)
+                item.userData?.isFavorite = newValue
+                appState?.notifyWatchStateChanged()
             } catch {
                 isFavorite = !newValue
             }
@@ -278,7 +257,6 @@ final class ItemDetailModel: ObservableObject {
         do {
             let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
             item = full
-            isWatchlist = full.userData?.isLikes ?? false
             isFavorite = full.userData?.isFavorite ?? false
         } catch {
             // The stub data passed in from the grid is enough to render the page.
