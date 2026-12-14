@@ -31,6 +31,11 @@ struct MainView: View {
                     .tabItem { Label(Strings.Settings.title, systemImage: "gearshape.fill") }
                     .tag(MainTab.settings)
             }
+            // Menu goes to Home from another tab. On Home no handler is installed, because an
+            // installed one swallows the press and the app would never close.
+            .onExitCommand(perform: navigationCoordinator.selectedTab == .home
+                ? nil
+                : { navigationCoordinator.selectedTab = .home })
             .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
                 VideoPlayerView(target: target)
                     .ignoresSafeArea()

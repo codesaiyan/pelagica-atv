@@ -28,7 +28,6 @@ enum CollectionSortOption {
 }
 
 struct MediaBarSection {
-    var title: String?
     var showFavoriteButton: Bool?
 }
 
@@ -37,30 +36,11 @@ struct ContinueWatchingSection {
     var titleLine: ContinueWatchingTitleLine?
     var detailLine: [ContinueWatchingDetailLine]?
     var limit: Int?
-    var useSeriesImage: Bool?
-}
-
-struct NextUpSection {
-    var title: String?
-    var titleLine: ContinueWatchingTitleLine?
-    var detailLine: [ContinueWatchingDetailLine]?
-    var limit: Int?
-    var useSeriesImage: Bool?
-}
-
-struct ResumeSection {
-    var title: String?
-    var titleLine: ContinueWatchingTitleLine?
-    var detailLine: [ContinueWatchingDetailLine]?
-    var limit: Int?
-    var useSeriesImage: Bool?
 }
 
 enum HomeScreenSection {
     case mediaBar(MediaBarSection)
     case continueWatching(ContinueWatchingSection)
-    case nextUp(NextUpSection)
-    case resume(ResumeSection)
     /// One row per library on the server.
     case libraryRows
 }

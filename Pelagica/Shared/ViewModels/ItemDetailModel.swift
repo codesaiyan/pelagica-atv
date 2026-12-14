@@ -36,6 +36,11 @@ final class ItemDetailModel: ObservableObject {
 
     private var appState: AppState?
 
+    private var shelfIdentity: (server: String, user: String)? {
+        guard let url = appState?.activeProfile?.serverURL, let user = appState?.currentUser?.id else { return nil }
+        return (url.absoluteString, user)
+    }
+
     init(item: BaseItemDto) {
         self.item = item
         isFavorite = item.userData?.isFavorite ?? false
@@ -116,10 +121,11 @@ final class ItemDetailModel: ObservableObject {
         DetailBadges.defaultBadges.compactMap { DetailBadges.value(for: item, type: $0) }
     }
 
-    var hasMoreBoxSetItems: Bool {
-        guard let boxSetTotalCount else { return false }
-        return boxSetItems.count < boxSetTotalCount
-    }
+    /// A full page means there may be more. The server is not asked to count the set: that count
+    /// runs over every title on each page, and the page shows no number.
+    private var lastBoxSetPageWasFull = false
+
+    var hasMoreBoxSetItems: Bool { lastBoxSetPageWasFull }
 
     var nextBoxSetItem: BaseItemDto? {
         let playable = CollectionSorting.sort(boxSetItems, by: .premiereDateAsc).filter { $0.isFolder != true }
@@ -253,10 +259,19 @@ final class ItemDetailModel: ObservableObject {
 
     private func loadFullItem() async {
         guard let client, let id = item.id else { return }
+        // The full item from the last visit draws at once; the request below replaces it.
+        if let identity = shelfIdentity,
+           let cached = await ShelfCache.loadJSONAsync(BaseItemDto.self, key: "item-\(id)", server: identity.server, user: identity.user) {
+            item = cached
+            isFavorite = cached.userData?.isFavorite ?? false
+        }
         do {
             let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
             item = full
             isFavorite = full.userData?.isFavorite ?? false
+            if let identity = shelfIdentity {
+                ShelfCache.saveJSON(full, key: "item-\(id)", server: identity.server, user: identity.user)
+            }
         } catch {
             // The stub data passed in from the grid is enough to render the page.
         }
@@ -287,10 +302,14 @@ final class ItemDetailModel: ObservableObject {
     func loadEpisodes(seasonID: String) async {
         guard let client, let seriesID = item.id else { return }
         do {
+            // The episode cards draw the poster only.
             let result = try await client.send(Paths.getEpisodes(seriesID: seriesID, parameters: .init(
                 userID: userID,
                 fields: [.overview],
                 seasonID: seasonID,
+                enableImages: true,
+                imageTypeLimit: 1,
+                enableImageTypes: [.primary],
                 enableUserData: true,
             ))).value
             episodes = result.items ?? []
@@ -311,14 +330,21 @@ final class ItemDetailModel: ObservableObject {
         isLoadingMoreBoxSetItems = true
         defer { isLoadingMoreBoxSetItems = false }
         do {
-            let result = try await client.send(Paths.getItems(parameters: .init(
+            var parameters = Paths.GetItemsParameters(
                 userID: userID,
                 startIndex: boxSetItems.count,
                 limit: Self.boxSetPageSize,
                 parentID: boxSetID,
-                enableUserData: true
-            ))).value
-            boxSetItems.append(contentsOf: result.items ?? [])
+                enableUserData: false
+            )
+            parameters.enableTotalRecordCount = false
+            // The cards draw the poster only.
+            parameters.imageTypeLimit = 1
+            parameters.enableImageTypes = [.primary]
+            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let page = result.items ?? []
+            boxSetItems.append(contentsOf: page)
+            lastBoxSetPageWasFull = page.count >= Self.boxSetPageSize
             boxSetTotalCount = result.totalRecordCount ?? boxSetItems.count
         } catch {
             // The box set row just won't show if its items fail to load.
@@ -354,7 +380,9 @@ final class ItemDetailModel: ObservableObject {
                     locationTypes: [LocationType.fileSystem],
                     limit: 20,
                     parentID: coll.id,
-                    enableUserData: false
+                    enableUserData: false,
+                    imageTypeLimit: 1,
+                    enableImageTypes: [.primary]
                 ))).value
                 guard let items = result.items else { continue }
                 if items.isEmpty { continue }

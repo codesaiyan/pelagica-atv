@@ -29,7 +29,6 @@ enum Strings {
 
     enum Home {
         static let continueWatching = "Continue Watching"
-        static let nextUp = "Next Up"
         static let play = "Watch Now"
         static func progressWatched(_ percent: Any) -> String {
             "\(percent)% watched"

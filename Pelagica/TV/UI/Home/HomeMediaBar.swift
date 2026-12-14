@@ -111,9 +111,13 @@ struct HomeMediaBar: View {
     // MARK: - Backdrop
 
     private var backdrop: some View {
-        AsyncImage(url: backdropURL) { phase in
+        CachedAsyncImage(url: backdropURL) { phase in
             if let image = phase.image {
                 SlowZoomImage(image: image, zoom: Self.backdropZoom, duration: Self.slideDuration)
+            } else {
+                // Never draw nothing here. An empty view is pruned from the hierarchy, and its
+                // load task is never run, so the picture could never arrive.
+                Color.clear
             }
         }
     }
@@ -147,7 +151,7 @@ struct HomeMediaBar: View {
     @ViewBuilder
     private var titleBlock: some View {
         if let logoURL {
-            AsyncImage(url: logoURL) { phase in
+            CachedAsyncImage(url: logoURL) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit()
                 } else {

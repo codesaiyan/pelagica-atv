@@ -24,6 +24,8 @@ final class PlayerEngineController: ObservableObject {
     @Published private(set) var isBuffering = true
     /// Cues of the selected subtitle track that are on screen for the current frame.
     @Published private(set) var subtitleCues: [SubtitleCue] = []
+    /// Longest cue in the current track, so a cue lookup never walks the whole track.
+    private var maxCueSpan: TimeInterval = 0
 
     var onProgress: ((TimeInterval, Bool) -> Void)?
     var onPlaybackEnded: (() -> Void)?
@@ -69,7 +71,8 @@ final class PlayerEngineController: ObservableObject {
     private var pendingSubtitle: SubtitleSelection = .unchanged
     private var didApplyInitialTracks = false
     private var didReachEnd = false
-    private var lastProgressReport: TimeInterval = -.infinity
+    /// 0 means no report yet, so the first one is the two-second one.
+    private var lastProgressReport: TimeInterval = 0
     /// Bumped on every `load`/`stop` so a late engine callback doesn't act on the previous item
     private var loadGeneration = 0
     private var loadedURL: URL?
@@ -91,7 +94,9 @@ final class PlayerEngineController: ObservableObject {
         knownDurationSeconds: TimeInterval?,
         mediaStreams: [MediaStream],
         audioStream: MediaStream?,
-        subtitle: SubtitleSelection
+        subtitle: SubtitleSelection,
+        /// False for a transcode: the engine's probe cap starves some server remuxes.
+        capsProbe: Bool = true
     ) {
         embeddedAudioStreams = mediaStreams.filter { $0.type == .audio && $0.isExternal != true }
         embeddedSubtitleStreams = mediaStreams.filter { $0.type == .subtitle && $0.isExternal != true }
@@ -103,6 +108,8 @@ final class PlayerEngineController: ObservableObject {
         durationSeconds = knownDurationSeconds ?? 0
         currentSeconds = startSeconds
         subtitleCues = []
+        maxCueSpan = 0
+        lastProgressReport = 0
         setBuffering(true)
         loadedURL = url
 
@@ -122,7 +129,21 @@ final class PlayerEngineController: ObservableObject {
                 try await engine.load(
                     url: url,
                     startPosition: startSeconds,
-                    options: LoadOptions(matchContentEnabled: true)
+                    options: LoadOptions(
+                        matchContentEnabled: true,
+                        // A remote file with a heavy tail (cover art, sparse subtitles) otherwise
+                        // holds the first frame back to the 50 MB / 60 s defaults.
+                        probesize: capsProbe ? 16 * 1024 * 1024 : nil,
+                        maxAnalyzeDuration: capsProbe ? 10_000_000 : nil,
+                        // The engine picks this track in its one probe, so no switch follows.
+                        preferredAudioLanguages: audioStream?.language.map { [$0] } ?? [],
+                        // About one minute of read-ahead (15 segments of ~4 s).
+                        forwardBufferSegments: 15,
+                        // Leaving the player keeps what this session fetched, so Resume plays
+                        // from disk instead of asking the server again.
+                        retainsSessionCacheAfterStop: true
+                    ),
+                    audioSourceStreamIndex: audioStream?.index.map(Int32.init)
                 )
                 guard let self, self.loadGeneration == generation else { return }
                 engine.play()
@@ -179,6 +200,12 @@ final class PlayerEngineController: ObservableObject {
         let clamped = max(0, durationSeconds > 0 ? min(seconds, durationSeconds - 1) : seconds)
         currentSeconds = clamped
         publishTimeline()
+        // A seek reports at once, so the server learns the new position even if the next tick is
+        // ten seconds away. One report per second at most, so a held skip key is not a flood.
+        if abs(clamped - lastProgressReport) >= 1 {
+            lastProgressReport = clamped
+            onProgress?(clamped, !isPlaying)
+        }
         guard let engine else { return }
         Task { await engine.seek(to: clamped) }
     }
@@ -289,20 +316,18 @@ final class PlayerEngineController: ObservableObject {
 
     private func observeEngine() {
         guard let engine else { return }
+        // No `receive(on:)`: the engine and its clock are main-actor, so every publisher below
+        // already arrives here. A hop per tick only delays it by a runloop turn.
         engine.$state
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.handleStateChange($0) }
             .store(in: &observers)
         engine.$playbackPhase
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.handlePhaseChange($0) }
             .store(in: &observers)
         engine.clock.$currentTime
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.handleTimeChange($0) }
             .store(in: &observers)
         engine.$duration
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] duration in
                 guard let self, duration > 0, duration != self.durationSeconds else { return }
                 self.durationSeconds = duration
@@ -310,7 +335,6 @@ final class PlayerEngineController: ObservableObject {
             }
             .store(in: &observers)
         engine.clock.$sourceTime
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] time in
                 guard let self, time != self.sourceSeconds else { return }
                 self.sourceSeconds = time
@@ -318,18 +342,58 @@ final class PlayerEngineController: ObservableObject {
             }
             .store(in: &observers)
         engine.$subtitleCues
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshSubtitleCues() }
+            .sink { [weak self] _ in
+                // A new track: its longest cue has to be measured again.
+                self?.maxCueSpan = 0
+                self?.refreshSubtitleCues()
+            }
             .store(in: &observers)
     }
 
+    /// Every cue on screen at `sourceSeconds`.
+    ///
+    /// The clock ticks about ten times a second, so a scan of the whole track here would run at
+    /// that rate for every title with subtitles. The cues are sorted by start time, so the first
+    /// cue that starts after now is found by binary search and only the cues that can still be on
+    /// screen are walked back. The walk is bounded by the longest cue in the track, measured once
+    /// per track.
     private func refreshSubtitleCues() {
         guard let engine else {
-            subtitleCues = []
+            if !subtitleCues.isEmpty { subtitleCues = [] }
             return
         }
+        let all = engine.subtitleCues
+        guard !all.isEmpty else {
+            if !subtitleCues.isEmpty { subtitleCues = [] }
+            return
+        }
+        if maxCueSpan == 0 {
+            maxCueSpan = all.reduce(0) { max($0, $1.endTime - $1.startTime) }
+        }
+
         let time = sourceSeconds
-        subtitleCues = engine.subtitleCues.filter { $0.startTime <= time && time < $0.endTime }
+        var low = 0
+        var high = all.count
+        while low < high {
+            let middle = (low + high) / 2
+            if all[middle].startTime > time {
+                high = middle
+            } else {
+                low = middle + 1
+            }
+        }
+        var active: [SubtitleCue] = []
+        var index = low - 1
+        while index >= 0, all[index].startTime >= time - maxCueSpan {
+            if all[index].endTime >= time {
+                active.append(all[index])
+            }
+            index -= 1
+        }
+        let result = Array(active.reversed())
+        // Publishing the same cues again redraws the overlay for nothing.
+        guard result.map(\.id) != subtitleCues.map(\.id) else { return }
+        subtitleCues = result
     }
 
     private func setPlaying(_ value: Bool) {
@@ -394,7 +458,12 @@ final class PlayerEngineController: ObservableObject {
         if !isScrubbing {
             currentSeconds = seconds
         }
-        if abs(currentSeconds - lastProgressReport) >= 10 {
+        // The first report comes two seconds in, so a short look still reaches the server. After
+        // that it is every ten seconds. A pause reports on its own, from the state change.
+        let isDue = lastProgressReport == 0
+            ? currentSeconds >= 2
+            : currentSeconds - lastProgressReport >= 10
+        if isDue {
             lastProgressReport = currentSeconds
             onProgress?(currentSeconds, !isPlaying)
             publishTimeline()

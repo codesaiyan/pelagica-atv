@@ -164,7 +164,7 @@ private struct EpisodeCard: View {
         ZStack(alignment: .topTrailing) {
             Color.white.opacity(0.06)
 
-            AsyncImage(url: imageURL) { phase in
+            CachedAsyncImage(url: imageURL) { phase in
                 ZStack {
                     SkeletonView()
                         .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
@@ -267,7 +267,7 @@ private struct EpisodeCard: View {
         return client.url(with: request, queryAPIKey: true)
     }
 
-    private func isFailure(_ phase: AsyncImagePhase) -> Bool {
+    private func isFailure(_ phase: CachedImagePhase) -> Bool {
         if case .failure = phase { return true }
         return false
     }

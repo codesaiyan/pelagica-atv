@@ -8,11 +8,11 @@ import SwiftUI
 
 struct ContinueWatchingCard: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigation: TabNavigationCoordinator
     @Environment(\.displayScale) private var displayScale
     let item: BaseItemDto
     let titleText: String
     let detailText: String
-    var useSeriesImage = false
 
     private let cornerRadius: CGFloat = 12
     private let aspectRatio: CGFloat = 16.0 / 9.0
@@ -21,7 +21,7 @@ struct ContinueWatchingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            NavigationLink(value: ItemDetailRoute(item: item)) {
+            FocusableCard(action: { navigation.openItem(item) }) { isFocused in
                 GeometryReader { proxy in
                     thumbBody(size: proxy.size)
                         .onAppear { updateMeasuredWidth(proxy.size.width) }
@@ -32,8 +32,8 @@ struct ContinueWatchingCard: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+                .overlay { MediaFocusRing(cornerRadius: cornerRadius, isFocused: isFocused) }
             }
-            .buttonStyle(.card)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(titleText)
@@ -56,7 +56,7 @@ struct ContinueWatchingCard: View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.06)
 
-            AsyncImage(url: imageURL) { phase in
+            CachedAsyncImage(url: imageURL) { phase in
                 if let image = phase.image {
                     image
                         .resizable()
@@ -102,7 +102,8 @@ struct ContinueWatchingCard: View {
         let pixelWidth = Int((measuredWidth * displayScale).rounded())
         let pixelHeight = Int((measuredWidth * displayScale / aspectRatio).rounded())
 
-        let source = (useSeriesImage ? ItemImages.seriesLandscape(item) : nil) ?? ItemImages.landscape(item)
+        // Backdrop only, the item's or its show's. No still, no thumb, no poster.
+        let source = ItemImages.backdropLandscape(item)
         return ItemImages.url(source, client: client, width: pixelWidth, height: pixelHeight)
     }
 }

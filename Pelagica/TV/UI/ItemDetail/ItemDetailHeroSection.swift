@@ -55,7 +55,7 @@ struct ItemDetailHeroSection: View {
     // MARK: - Backdrop
 
     private var backdrop: some View {
-        AsyncImage(url: backdropURL) { phase in
+        CachedAsyncImage(url: backdropURL) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             }
@@ -83,7 +83,7 @@ struct ItemDetailHeroSection: View {
         ZStack {
             Color.white.opacity(0.06)
 
-            AsyncImage(url: posterURL) { phase in
+            CachedAsyncImage(url: posterURL) { phase in
                 ZStack {
                     SkeletonView()
                         .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
@@ -115,7 +115,7 @@ struct ItemDetailHeroSection: View {
     @ViewBuilder
     private var titleBlock: some View {
         if let logoURL {
-            AsyncImage(url: logoURL) { phase in
+            CachedAsyncImage(url: logoURL) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit()
                 } else {
@@ -233,7 +233,7 @@ struct ItemDetailHeroSection: View {
 
     // MARK: - Images
 
-    private func isFailure(_ phase: AsyncImagePhase) -> Bool {
+    private func isFailure(_ phase: CachedImagePhase) -> Bool {
         if case .failure = phase { return true }
         return false
     }

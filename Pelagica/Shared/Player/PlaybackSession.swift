@@ -38,6 +38,9 @@ final class PlaybackSession: ObservableObject {
     private var playMethod: PlayMethod = .directPlay
     private var burnedInSubtitleStreamIndex: Int?
     private var activeItemID: String?
+    /// Next episode's PlaybackInfo, asked for near the end so the swap needs no request.
+    private var warmedNextEpisode: (itemID: String, info: PlaybackInfoResponse)?
+    private var isWarmingNextEpisode = false
     private var currentPlaySessionID: String?
     /// Last position sent for the item that plays, so a stop off a cold clock keeps the resume point.
     private var lastReportedSeconds: TimeInterval = 0
@@ -77,6 +80,7 @@ final class PlaybackSession: ObservableObject {
         introRange = nil
         outroRange = nil
         lastReportedSeconds = 0
+        warmedNextEpisode = nil
         selectedSubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
         controller.setNowPlayingArtwork(nil)
@@ -185,9 +189,17 @@ final class PlaybackSession: ObservableObject {
         else { return nil }
 
         do {
+            // Only the id, the runtime and the poster tag are used here, so no overview and one
+            // image type.
             let result = try await client.send(Paths.getEpisodes(
                 seriesID: seriesID,
-                parameters: .init(userID: userID, fields: [.overview], adjacentTo: episodeID, enableUserData: true)
+                parameters: .init(
+                    userID: userID,
+                    adjacentTo: episodeID,
+                    imageTypeLimit: 1,
+                    enableImageTypes: [.primary],
+                    enableUserData: true
+                )
             )).value
             guard
                 let items = result.items,
@@ -321,8 +333,18 @@ final class PlaybackSession: ObservableObject {
         }
 
         let allowDirect = !didFallBackToTranscode
+        // A warmed answer already exists for a fresh start of the next episode.
+        let warmed = warmedNextEpisode.flatMap { warmed -> PlaybackInfoResponse? in
+            warmed.itemID == itemID && ticks == 0 && mediaSourceID == nil
+                && audioStreamIndex == nil && subtitleStreamIndex == nil && allowDirect
+                ? warmed.info : nil
+        }
         do {
-            let info = try await client.send(Paths.getPostedPlaybackInfo(
+            let info: PlaybackInfoResponse
+            if let warmed {
+                info = warmed
+            } else {
+                info = try await client.send(Paths.getPostedPlaybackInfo(
                 itemID: itemID,
                 parameters: .init(
                     userID: userID,
@@ -351,7 +373,8 @@ final class PlaybackSession: ObservableObject {
                     subtitleStreamIndex: subtitleStreamIndex,
                     userID: userID
                 )
-            )).value
+                )).value
+            }
             guard let mediaSource = info.mediaSources?.first, let mediaSourceID = mediaSource.id else {
                 print("Pelagica playback: no media source in PlaybackInfo response for item \(itemID)")
                 didFailToResolve = true
@@ -441,7 +464,8 @@ final class PlaybackSession: ObservableObject {
                 knownDurationSeconds: currentItem.runTimeTicks.map { Double($0) / 10_000_000 },
                 mediaStreams: method == .transcode ? [] : mediaStreams,
                 audioStream: method == .transcode ? nil : audioStreams.first { $0.index == selectedAudioStreamIndex },
-                subtitle: subtitleSelection(for: selectedSubtitle)
+                subtitle: subtitleSelection(for: selectedSubtitle),
+                capsProbe: method != .transcode
             )
             controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentItem.overview)
             isLoaded = true
@@ -494,10 +518,9 @@ final class PlaybackSession: ObservableObject {
             parameters: .init(fillWidth: 640, fillHeight: 960, tag: currentItem.imageTags?["Primary"])
         )
         guard let url = client.url(with: request, queryAPIKey: true) else { return }
-        guard
-            let (data, _) = try? await URLSession.shared.data(from: url),
-            let image = UIImage(data: data)
-        else { return }
+        // The image stack, not a fresh download: a poster already on disk and in memory is used as
+        // it is, and the decode happens off the main actor.
+        guard let image = await ImageLoader.load(url) else { return }
         controller.setNowPlayingArtwork(image)
     }
 
@@ -534,6 +557,7 @@ final class PlaybackSession: ObservableObject {
     }
 
     private func reportProgress(seconds: TimeInterval, isPaused: Bool) {
+        warmNextEpisodeIfNeeded(at: seconds)
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         // A position of 0 is the item's own resume point, so a pause before the first tick must not send it.
         guard seconds > 0 else { return }
@@ -551,6 +575,46 @@ final class PlaybackSession: ObservableObject {
         )
         Task {
             _ = try? await client.send(Paths.reportPlaybackProgress(state))
+        }
+    }
+
+    /// Asks for the next episode's PlaybackInfo while this one still plays, so the change costs no
+    /// request and no wait. Episodes only, in the last 90 seconds.
+    private func warmNextEpisodeIfNeeded(at seconds: TimeInterval) {
+        guard !isWarmingNextEpisode, warmedNextEpisode == nil, currentItem.type == .episode,
+              let client,
+              let runtime = currentItem.runTimeTicks.map({ Double($0) / 10_000_000 }), runtime > 0,
+              runtime - seconds <= 90
+        else { return }
+        isWarmingNextEpisode = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.isWarmingNextEpisode = false }
+            guard let next = await self.fetchNextEpisode(), let id = next.id else { return }
+            let info = try? await client.send(Paths.getPostedPlaybackInfo(
+                itemID: id,
+                parameters: .init(
+                    userID: self.userID,
+                    maxStreamingBitrate: Self.maxStreamingBitrate,
+                    startTimeTicks: 0,
+                    enableDirectPlay: true,
+                    enableDirectStream: true,
+                    enableTranscoding: true,
+                    allowVideoStreamCopy: true,
+                    allowAudioStreamCopy: true
+                ),
+                PlaybackInfoDto(
+                    allowAudioStreamCopy: true,
+                    allowVideoStreamCopy: true,
+                    deviceProfile: Self.deviceProfile,
+                    enableDirectPlay: true,
+                    enableDirectStream: true,
+                    enableTranscoding: true,
+                    maxStreamingBitrate: Self.maxStreamingBitrate,
+                    userID: self.userID
+                )
+            )).value
+            if let info { self.warmedNextEpisode = (id, info) }
         }
     }
 

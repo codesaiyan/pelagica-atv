@@ -68,7 +68,19 @@ final class TabNavigationCoordinator: ObservableObject {
         selectedTab = tab
     }
 
-    /// Opens the route on the Home tab. Search is skipped since its search field blocks pushes.
+    /// Opens an item from a card, on the path of the tab the card is drawn in.
+    func openItem(_ item: BaseItemDto) {
+        let route = ItemDetailRoute(item: item)
+        switch selectedTab {
+        case .favorites:
+            favoritesPath.append(route)
+        case .search:
+            searchPath.append(route)
+        default:
+            homePath.append(route)
+        }
+    }
+
     private func push<Route: Hashable>(_ route: Route) {
         var path = NavigationPath()
         path.append(route)

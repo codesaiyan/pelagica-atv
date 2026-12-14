@@ -69,7 +69,7 @@ private struct PersonCard: View {
     }
     
     private var profilePicture: some View {
-        AsyncImage(url: imageURL) { phase in
+        CachedAsyncImage(url: imageURL) { phase in
             ZStack {
                 SkeletonView()
                     .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
@@ -103,7 +103,7 @@ private struct PersonCard: View {
         return client.url(with: request, queryAPIKey: true)
     }
     
-    private func isFailure(_ phase: AsyncImagePhase) -> Bool {
+    private func isFailure(_ phase: CachedImagePhase) -> Bool {
         if case .failure = phase { return true }
         return false
     }

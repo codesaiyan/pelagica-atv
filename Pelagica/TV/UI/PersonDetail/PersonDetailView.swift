@@ -98,7 +98,7 @@ struct PersonDetailView: View {
         ZStack {
             Color.white.opacity(0.06)
 
-            AsyncImage(url: model.portraitURL(width: 640, height: 960)) { phase in
+            CachedAsyncImage(url: model.portraitURL(width: 640, height: 960)) { phase in
                 ZStack {
                     SkeletonView()
                         .opacity(phase.image == nil && !isFailure(phase) && !model.hasNoPortrait ? 1 : 0)
@@ -163,7 +163,7 @@ struct PersonDetailView: View {
         }
     }
 
-    private func isFailure(_ phase: AsyncImagePhase) -> Bool {
+    private func isFailure(_ phase: CachedImagePhase) -> Bool {
         if case .failure = phase { return true }
         return false
     }

@@ -42,6 +42,16 @@ struct QuickConnectInitResult: Hashable {
 final class AppState: ObservableObject {
     @Published private(set) var client: JellyfinClient?
     @Published private(set) var currentUser: UserDto?
+
+    /// The signed-in user, fetched once and kept. A caller that needs the user's settings asks for
+    /// this instead of sending `getCurrentUser` again.
+    @discardableResult
+    func ensureCurrentUser(client: JellyfinClient) async -> UserDto? {
+        if let currentUser { return currentUser }
+        guard let user = try? await client.send(Paths.getCurrentUser).value else { return nil }
+        currentUser = user
+        return user
+    }
     @Published private(set) var serverName: String?
     @Published private(set) var isRestoringSession = true
     @Published private(set) var profiles: [Profile] = []
@@ -111,6 +121,15 @@ final class AppState: ObservableObject {
         "Pelagica tvOS"
     }
 
+    /// Every client shares one cached session, so a repeated screen revalidates instead of
+    /// downloading its answer again.
+    private func makeClient(url: URL, accessToken: String? = nil) -> JellyfinClient {
+        JellyfinClient(
+            configuration: makeConfiguration(url: url, accessToken: accessToken),
+            sessionConfiguration: HTTPCaching.sessionConfiguration
+        )
+    }
+
     private func makeConfiguration(url: URL, accessToken: String? = nil) -> JellyfinClient.Configuration {
         .init(
             url: url,
@@ -166,33 +185,33 @@ final class AppState: ObservableObject {
     }
     
     func fetchServerInfo(url: URL) async throws -> DiscoveredServer {
-        let probeClient = JellyfinClient(configuration: makeConfiguration(url: url))
+        let probeClient = makeClient(url: url)
         let info = try await probeClient.send(Paths.getPublicSystemInfo).value
         return DiscoveredServer(name: info.serverName ?? url.host ?? url.absoluteString, url: url)
     }
     
     func signIn(server: DiscoveredServer, username: String, password: String) async throws {
-        let newClient = JellyfinClient(configuration: makeConfiguration(url: server.url))
+        let newClient = makeClient(url: server.url)
         let result = try await newClient.signIn(username: username, password: password)
         _ = try completeSignIn(client: newClient, result: result, server: server)
     }
     
     func initiateQuickConnect(server: DiscoveredServer) async throws -> QuickConnectInitResult? {
-        let newClient = JellyfinClient(configuration: makeConfiguration(url: server.url))
+        let newClient = makeClient(url: server.url)
         let result = try await newClient.send(Paths.initiateQuickConnect).value
         guard let resultCode = result.code, let resultSecret = result.secret else { return nil }
         return QuickConnectInitResult(code: resultCode, secret: resultSecret)
     }
     
     func checkQuickConnectStatus(server: DiscoveredServer, secret: String) async throws -> Bool {
-        let newClient = JellyfinClient(configuration: makeConfiguration(url: server.url))
+        let newClient = makeClient(url: server.url)
         let result = try await newClient.send(Paths.getQuickConnectState(secret: secret)).value
         guard let isAuthenticated = result.isAuthenticated else { return false }
         return isAuthenticated
     }
     
     func authenticateQuickConnect(server: DiscoveredServer, secret: String) async throws {
-        let newClient = JellyfinClient(configuration: makeConfiguration(url: server.url))
+        let newClient = makeClient(url: server.url)
         let result = try await newClient.signIn(quickConnectSecret: secret)
         try completeSignIn(client: newClient, result: result, server: server)
     }
@@ -209,7 +228,7 @@ final class AppState: ObservableObject {
     func profileImageURL(for profile: Profile) -> URL? {
         guard let tag = profile.imageTag else { return nil }
         let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(userID: profile.userID, tag: tag))
-        return JellyfinClient(configuration: makeConfiguration(url: profile.serverURL)).url(with: request)
+        return makeClient(url: profile.serverURL).url(with: request)
     }
     
     func restoreSession() async {
@@ -231,7 +250,7 @@ final class AppState: ObservableObject {
             return
         }
         
-        let restoredClient = JellyfinClient(configuration: makeConfiguration(url: profile.serverURL, accessToken: token))
+        let restoredClient = makeClient(url: profile.serverURL, accessToken: token)
         
         do {
             let user = try await restoredClient.send(Paths.getCurrentUser).value
@@ -267,6 +286,9 @@ final class AppState: ObservableObject {
     /// Signs the current profile out of its server and forgets it.
     func signOut() {
         guard let profile = activeProfile else { return }
+        // The stored answers and rows carry this user's watched state, so they go with the sign-in.
+        HTTPCaching.clearAll()
+        ShelfCache.clear()
         let signedOutClient = client
         switchProfile()
         forget(profile)
@@ -282,7 +304,7 @@ final class AppState: ObservableObject {
         forget(profile)
         
         guard let token else { return }
-        let staleClient = JellyfinClient(configuration: makeConfiguration(url: profile.serverURL, accessToken: token))
+        let staleClient = makeClient(url: profile.serverURL, accessToken: token)
         Task {
             try? await staleClient.signOut()
         }
@@ -364,7 +386,7 @@ final class AppState: ObservableObject {
             return
         }
         
-        let legacyClient = JellyfinClient(configuration: makeConfiguration(url: url, accessToken: token))
+        let legacyClient = makeClient(url: url, accessToken: token)
         
         do {
             let user = try await legacyClient.send(Paths.getCurrentUser).value

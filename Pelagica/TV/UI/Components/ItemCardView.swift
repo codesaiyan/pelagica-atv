@@ -8,24 +8,21 @@ import SwiftUI
 
 struct ItemCard: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigation: TabNavigationCoordinator
     @Environment(\.displayScale) private var displayScale
     let item: BaseItemDto
     var detailText: (BaseItemDto) -> String = { item in
         item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
     }
-    var useThumb: Bool = false
 
     private let cornerRadius: CGFloat = 16
-    private var posterAspectRatio: CGFloat {
-        useThumb ? 16.0 / 9.0 : 2.0 / 3.0
-    }
+    private let posterAspectRatio: CGFloat = 2.0 / 3.0
 
     @State private var measuredWidth: CGFloat?
-    @FocusState private var isFocused: Bool
     
     var body: some View {
         VStack(alignment: .leading, spacing: 25) {
-            cardLink {
+            FocusableCard(action: { navigation.openItem(item) }) { isFocused in
                 GeometryReader { proxy in
                     posterBody(size: proxy.size)
                         .onAppear { updateMeasuredWidth(proxy.size.width) }
@@ -36,9 +33,8 @@ struct ItemCard: View {
                 .aspectRatio(posterAspectRatio, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+                .overlay { MediaFocusRing(cornerRadius: cornerRadius, isFocused: isFocused) }
             }
-            .buttonStyle(.card)
-            .focused($isFocused)
             
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.name ?? Strings.Common.noTitle)
@@ -55,18 +51,11 @@ struct ItemCard: View {
     }
     
     @ViewBuilder
-    private func cardLink<Label: View>(@ViewBuilder label: () -> Label) -> some View {
-        NavigationLink(value: ItemDetailRoute(item: item)) {
-            label()
-        }
-    }
-
-    @ViewBuilder
     private func posterBody(size: CGSize) -> some View {
         ZStack {
             Color.white.opacity(0.06)
             
-            AsyncImage(url: imageURL) { phase in
+            CachedAsyncImage(url: imageURL) { phase in
                 ZStack {
                     SkeletonView()
                         .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
@@ -99,37 +88,18 @@ struct ItemCard: View {
     }
     
     private var imageURL: URL? {
-        guard let id = item.id, let client = appState.client, let measuredWidth else { return nil }
-        
+        guard let client = appState.client, let measuredWidth else { return nil }
         let pixelWidth = Int((measuredWidth * displayScale).rounded())
         let pixelHeight = Int((measuredWidth * displayScale / posterAspectRatio).rounded())
-
-        let imageType: ImageType
-        let tag: String?
-        if useThumb, let thumbTag = item.imageTags?["Thumb"] {
-            imageType = .thumb
-            tag = thumbTag
-        } else if useThumb, let backdropTag = item.backdropImageTags?.first {
-            imageType = .backdrop
-            tag = backdropTag
-        } else {
-            imageType = .primary
-            tag = item.imageTags?["Primary"]
-        }
-
-        let request = Paths.getItemImage(
-            itemID: id,
-            imageType: imageType.rawValue,
-            parameters: .init(
-                fillWidth: pixelWidth,
-                fillHeight: pixelHeight,
-                tag: tag
-            )
+        return ArtworkURL.card(
+            for: item,
+            client: client,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight
         )
-        return client.url(with: request, queryAPIKey: true)
     }
 
-    private func isFailure(_ phase: AsyncImagePhase) -> Bool {
+    private func isFailure(_ phase: CachedImagePhase) -> Bool {
         if case .failure = phase { return true }
         return false
     }

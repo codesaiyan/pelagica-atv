@@ -15,6 +15,9 @@ final class HomeModel: ObservableObject {
     @Published private(set) var mediaBarItems: [BaseItemDto] = []
     @Published private(set) var mediaBarShowFavoriteButton = false
     @Published private(set) var hasMediaBarSection = false
+    /// Set when a row request fails at the transport level, so the rest are not sent to a server
+    /// that is not answering.
+    @Published private(set) var serverUnreachable = false
 
     private var appState: AppState?
     /// The tab keeps this model alive, so a return to Home refreshes the progress rows only.
@@ -54,6 +57,7 @@ final class HomeModel: ObservableObject {
 
         slots = sections.map { HomeSlot(skeletonKind: Self.skeletonKind(for: $0), title: Self.placeholderTitle(for: $0)) }
         isLoadingConfig = false
+        await applyCachedShelf(sections)
 
         enum LoadResult {
             case rows(index: Int, [HomeRow])
@@ -61,7 +65,7 @@ final class HomeModel: ObservableObject {
         }
 
         await withTaskGroup(of: LoadResult.self) { group in
-            if let mediaBarSection {
+            if mediaBarSection != nil {
                 group.addTask {
                     .mediaBar(await self.fetchMediaBarItems(client: client))
                 }
@@ -84,6 +88,53 @@ final class HomeModel: ObservableObject {
                 }
             }
         }
+
+        saveShelf(sections)
+    }
+
+    // MARK: - Shelf cache
+
+    private var shelfIdentity: (server: String, user: String)? {
+        guard let url = appState?.activeProfile?.serverURL, let user = appState?.currentUser?.id else { return nil }
+        return (url.absoluteString, user)
+    }
+
+    /// Draws the rows of the last visit until the server answers. A slot the network has already
+    /// filled is left alone.
+    private func applyCachedShelf(_ sections: [HomeScreenSection]) async {
+        guard let identity = shelfIdentity else { return }
+        var grouped: [Int: [HomeRow]] = [:]
+        for cached in await ShelfCache.loadAsync(server: identity.server, user: identity.user)
+        where cached.index < sections.count {
+            guard let kind = Self.kind(for: sections[cached.index]) else { continue }
+            grouped[cached.index, default: []].append(HomeRow(
+                title: cached.title,
+                items: cached.items,
+                kind: kind,
+                libraryID: cached.libraryID,
+                collectionType: cached.collectionType
+            ))
+        }
+        for (index, rows) in grouped where index < slots.count && slots[index].rows.isEmpty {
+            slots[index] = HomeSlot(rows: rows, isLoading: false)
+        }
+    }
+
+    private func saveShelf(_ sections: [HomeScreenSection]) {
+        guard let identity = shelfIdentity else { return }
+        var rows: [CachedHomeRow] = []
+        for (index, slot) in slots.enumerated() where index < sections.count {
+            for row in slot.rows {
+                rows.append(CachedHomeRow(
+                    index: index,
+                    title: row.title,
+                    items: row.items,
+                    libraryID: row.libraryID,
+                    collectionType: row.collectionType
+                ))
+            }
+        }
+        ShelfCache.save(rows, server: identity.server, user: identity.user)
     }
 
     func refreshProgressRows() async {
@@ -114,11 +165,13 @@ final class HomeModel: ObservableObject {
                 slots[index].isLoading = false
             }
         }
+
+        saveShelf(sections)
     }
 
     nonisolated private static func showsProgress(_ section: HomeScreenSection) -> Bool {
         switch section {
-        case .continueWatching, .nextUp, .resume:
+        case .continueWatching:
             return true
         default:
             return false
@@ -132,23 +185,7 @@ final class HomeModel: ObservableObject {
             return [HomeRow(
                 title: section.title.orDefault(Strings.Home.continueWatching),
                 items: items,
-                kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
-            )]
-
-        case .nextUp(let section):
-            let items = await fetchNextUp(client: client, limit: section.limit.orDefaultLimit(20))
-            return [HomeRow(
-                title: section.title.orDefault(Strings.Home.nextUp),
-                items: items,
-                kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
-            )]
-            
-        case .resume(let section):
-            let items = await fetchResume(client: client, limit: section.limit.orDefaultLimit(20))
-            return [HomeRow(
-                title: section.title.orDefault(Strings.Common.resume),
-                items: items,
-                kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
+                kind: Self.kind(for: .continueWatching(section)) ?? .poster(detailText: Self.defaultDetailText)
             )]
 
         case .libraryRows:
@@ -156,6 +193,18 @@ final class HomeModel: ObservableObject {
 
         case .mediaBar:
             return []
+        }
+    }
+
+    /// The row style a section draws. The shelf cache rebuilds a stored row with the same style.
+    nonisolated private static func kind(for section: HomeScreenSection) -> HomeRowKind? {
+        switch section {
+        case .continueWatching(let section):
+            return .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine)
+        case .libraryRows:
+            return .poster(detailText: defaultDetailText)
+        case .mediaBar:
+            return nil
         }
     }
 
@@ -173,7 +222,12 @@ final class HomeModel: ObservableObject {
                 isRecursive: true,
                 fields: [.overview, .genres],
                 includeItemTypes: [.movie, .series],
-                enableUserData: true
+                enableUserData: true,
+                // The banner draws the backdrop and the logo, so their tags must come back with
+                // the item. Without this the bar has a title and buttons but no picture.
+                imageTypeLimit: 3,
+                enableImageTypes: [.backdrop, .logo, .primary],
+                enableImages: true
             ))).value
             return result.items ?? []
         } catch {
@@ -185,10 +239,13 @@ final class HomeModel: ObservableObject {
         guard let userID = appState?.currentUser?.id else { return [] }
         async let resume: [BaseItemDto] = {
             do {
+                // The Continue Watching card draws a backdrop only.
                 let result = try await client.send(Paths.getResumeItems(parameters: .init(
                     userID: userID,
                     limit: limit,
                     enableUserData: true,
+                    imageTypeLimit: 1,
+                    enableImageTypes: [.backdrop, .primary],
                     includeItemTypes: [.movie, .episode]
                 ))).value
                 return result.items ?? []
@@ -196,7 +253,7 @@ final class HomeModel: ObservableObject {
                 return []
             }
         }()
-        async let nextUp: [BaseItemDto] = fetchNextUpItems(client: client, userID: userID, limit: limit, enableResumable: nil)
+        async let nextUp: [BaseItemDto] = fetchNextUpItems(client: client, userID: userID, limit: limit)
 
         var seen = Set<String>()
         let merged = (await resume + (await nextUp)).filter { item in
@@ -211,36 +268,15 @@ final class HomeModel: ObservableObject {
         return Array(sorted.prefix(limit))
     }
 
-    private func fetchNextUp(client: JellyfinClient, limit: Int) async -> [BaseItemDto] {
-        guard let userID = appState?.currentUser?.id else { return [] }
-        return await fetchNextUpItems(client: client, userID: userID, limit: limit, enableResumable: false)
-    }
-
-    private func fetchNextUpItems(client: JellyfinClient, userID: String, limit: Int, enableResumable: Bool?) async -> [BaseItemDto] {
+    private func fetchNextUpItems(client: JellyfinClient, userID: String, limit: Int) async -> [BaseItemDto] {
         do {
+            // The Continue Watching card draws a backdrop only.
             let result = try await client.send(Paths.getNextUp(parameters: .init(
                 userID: userID,
                 limit: limit,
-                enableUserData: true,
-                enableResumable: enableResumable
-            ))).value
-            return result.items ?? []
-        } catch {
-            return []
-        }
-    }
-    
-    private func fetchResume(client: JellyfinClient, limit: Int) async -> [BaseItemDto] {
-        guard let userID = appState?.currentUser?.id else { return [] }
-        return await fetchResumeItems(client: client, userID: userID, limit: limit)
-    }
-    
-    private func fetchResumeItems(client: JellyfinClient, userID: String, limit: Int) async -> [BaseItemDto] {
-        do {
-            let result = try await client.send(Paths.getResumeItems(parameters: .init(
-                userID: userID,
-                limit: limit,
-                enableUserData: true,
+                imageTypeLimit: 1,
+                enableImageTypes: [.backdrop, .primary],
+                enableUserData: true
             ))).value
             return result.items ?? []
         } catch {
@@ -272,12 +308,16 @@ final class HomeModel: ObservableObject {
 
     /// Library IDs excluded from the home screen in the user's Jellyfin settings.
     private func hiddenFromHomeLibraryIDs(client: JellyfinClient) async -> Set<String> {
-        let known = appState?.currentUser?.configuration
-        if known == nil {
-            let user = try? await client.send(Paths.getCurrentUser).value
-            return Set((user?.configuration?.myMediaExcludes ?? []) + (user?.configuration?.latestItemsExcludes ?? []))
+        // One `getCurrentUser` per sign-in: the answer is kept in AppState, not asked for again.
+        guard let appState else { return [] }
+        let user: UserDto?
+        if let known = appState.currentUser {
+            user = known
+        } else {
+            user = await appState.ensureCurrentUser(client: client)
         }
-        return Set((known?.myMediaExcludes ?? []) + (known?.latestItemsExcludes ?? []))
+        guard let configuration = user?.configuration else { return [] }
+        return Set((configuration.myMediaExcludes ?? []) + (configuration.latestItemsExcludes ?? []))
     }
 
     /// One row per library, showing its items.
@@ -290,15 +330,44 @@ final class HomeModel: ObservableObject {
             return Self.libraryItemTypes[collectionType] != nil && !id.isEmpty && !name.isEmpty
         }
 
-        return await withTaskGroup(of: (Int, HomeRow?).self) { group in
-            for (index, library) in libraries.enumerated() {
+        // Six at a time. A server with many libraries would otherwise start one request per
+        // library at once, which a slow link or a rate limiter answers with timeouts.
+        var rows = [HomeRow?](repeating: nil, count: libraries.count)
+        var start = 0
+        while start < libraries.count {
+            let end = min(start + Self.rowConcurrency, libraries.count)
+            let reachable = await loadLibraryRows(from: start, to: end, libraries: libraries, userID: userID, client: client, into: &rows)
+            start = end
+            // The server stopped answering. The rest of the batches would only time out too.
+            if !reachable {
+                serverUnreachable = true
+                break
+            }
+        }
+        return rows.compactMap { $0 }
+    }
+
+    private static let rowConcurrency = 6
+
+    /// Returns false when the server stopped answering, so the caller stops asking.
+    private func loadLibraryRows(
+        from start: Int,
+        to end: Int,
+        libraries: [BaseItemDto],
+        userID: String,
+        client: JellyfinClient,
+        into rows: inout [HomeRow?]
+    ) async -> Bool {
+        await withTaskGroup(of: (Int, HomeRow?, Bool).self) { group in
+            for index in start..<end {
+                let library = libraries[index]
                 group.addTask {
                     guard
                         let libraryID = library.id,
                         let name = library.name,
                         let collectionType = library.collectionType,
                         let types = Self.libraryItemTypes[collectionType]
-                    else { return (index, nil) }
+                    else { return (index, nil, true) }
 
                     do {
                         // The server keeps a "latest" list per library, so this reads it
@@ -315,31 +384,36 @@ final class HomeModel: ObservableObject {
                             limit: Self.rowLimit + 1,
                             isGroupItems: false
                         ))).value
-                        guard !items.isEmpty else { return (index, nil) }
+                        guard !items.isEmpty else { return (index, nil, true) }
                         return (index, HomeRow(
                             title: name,
                             items: items,
-                            kind: .poster(detailText: Self.defaultDetailText, useThumb: false),
+                            kind: .poster(detailText: Self.defaultDetailText),
                             libraryID: libraryID,
                             collectionType: collectionType
-                        ))
+                        ), true)
                     } catch {
-                        return (index, nil)
+                        // A transport error means the server is gone; an API error is about this
+                        // one request and the others are still worth sending.
+                        let transport = error is URLError
+                            || error is CancellationError
+                        return (index, nil, !transport)
                     }
                 }
             }
 
-            var rows = [HomeRow?](repeating: nil, count: libraries.count)
-            for await (index, row) in group {
+            var reachable = true
+            for await (index, row, ok) in group {
                 rows[index] = row
+                if !ok { reachable = false }
             }
-            return rows.compactMap { $0 }
+            return reachable
         }
     }
 
     nonisolated private static func skeletonKind(for section: HomeScreenSection) -> HomeSlot.SkeletonKind {
         switch section {
-        case .continueWatching, .nextUp, .resume:
+        case .continueWatching:
             return .landscape
         case .mediaBar, .libraryRows:
             return .poster
@@ -350,10 +424,6 @@ final class HomeModel: ObservableObject {
         switch section {
         case .continueWatching(let section):
             return section.title.orDefault(Strings.Home.continueWatching)
-        case .nextUp(let section):
-            return section.title.orDefault(Strings.Home.nextUp)
-        case .resume(let section):
-            return section.title.orDefault(Strings.Common.resume)
         case .mediaBar, .libraryRows:
             return nil
         }
@@ -444,8 +514,8 @@ private extension Optional where Wrapped == String {
 }
 
 enum HomeRowKind {
-    case poster(detailText: (BaseItemDto) -> String, useThumb: Bool)
-    case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?, useSeriesImage: Bool)
+    case poster(detailText: (BaseItemDto) -> String)
+    case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?)
 }
 
 struct HomeRow: Identifiable {

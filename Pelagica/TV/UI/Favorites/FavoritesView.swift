@@ -27,12 +27,6 @@ struct FavoritesView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
-                        Text(Strings.Favorites.title)
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 60)
-                            .padding(.top, 60)
-
                         if !model.movies.isEmpty {
                             row(
                                 title: Strings.Favorites.movies,
@@ -51,6 +45,7 @@ struct FavoritesView: View {
                             )
                         }
                     }
+                    .padding(.top, 30)
                     .padding(.bottom, 60)
                 }
             }

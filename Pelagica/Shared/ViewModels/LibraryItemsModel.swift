@@ -7,6 +7,7 @@ import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import UIKit
 
 @MainActor
 final class LibraryItemsModel: ObservableObject {
@@ -58,10 +59,11 @@ final class LibraryItemsModel: ObservableObject {
         self.appState = appState
     }
 
-    var hasMore: Bool {
-        guard let totalCount else { return true }
-        return items.count < totalCount
-    }
+    /// A full page means there may be more. The server is not asked to count the library: that
+    /// count runs over every matching item on each page, and no screen shows the number.
+    private var lastPageWasFull = true
+
+    var hasMore: Bool { lastPageWasFull }
 
     /// Changes whenever the filter does, so the view can reload with `.task(id:)`.
     var queryKey: String { watchFilter.rawValue }
@@ -72,8 +74,35 @@ final class LibraryItemsModel: ObservableObject {
         inProgressIDs = nil
         errorMessage = nil
         totalCount = nil
+        // The page from the last visit draws at once; the server answer replaces it below.
+        if !force, let cached = await cachedPage() {
+            items = cached.items
+            totalCount = cached.totalCount
+        }
         isLoadingMore = true
         await loadMore()
+    }
+
+    nonisolated private struct CachedPage: Codable, Sendable {
+        let items: [BaseItemDto]
+        let totalCount: Int?
+    }
+
+    private var shelfIdentity: (server: String, user: String)? {
+        guard let url = appState?.activeProfile?.serverURL, let user = appState?.currentUser?.id else { return nil }
+        return (url.absoluteString, user)
+    }
+
+    private var pageKey: String { "page-\(queryKey)-\(watchFilter.rawValue)" }
+
+    private func cachedPage() async -> CachedPage? {
+        guard let identity = shelfIdentity else { return nil }
+        return await ShelfCache.loadJSONAsync(CachedPage.self, key: pageKey, server: identity.server, user: identity.user)
+    }
+
+    private func savePage() {
+        guard let identity = shelfIdentity, !items.isEmpty else { return }
+        ShelfCache.saveJSON(CachedPage(items: items, totalCount: totalCount), key: pageKey, server: identity.server, user: identity.user)
     }
 
     func loadMoreIfNeeded(current item: BaseItemDto) {
@@ -95,6 +124,7 @@ final class LibraryItemsModel: ObservableObject {
             startIndex: items.count,
             limit: batchSize
         )
+        parameters.enableTotalRecordCount = false
         // The cards show the poster only.
         parameters.imageTypeLimit = 1
         parameters.enableImageTypes = [.primary]
@@ -133,21 +163,43 @@ final class LibraryItemsModel: ObservableObject {
                 guard !ids.isEmpty else {
                     loadedQueryKey = requestedQueryKey
                     totalCount = 0
+                    lastPageWasFull = false
                     return
                 }
                 parameters.ids = ids
             }
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             guard requestedQueryKey == queryKey else { return }
-            items.append(contentsOf: result.items ?? [])
+            let page = result.items ?? []
+            items.append(contentsOf: page)
+            lastPageWasFull = page.count >= batchSize
             loadedQueryKey = requestedQueryKey
             totalCount = result.totalRecordCount ?? items.count
+            if parameters.startIndex == 0 {
+                savePage()
+                warmFirstScreen(client: client)
+            }
         } catch {
             guard !Task.isCancelled else { return }
             if error is CancellationError { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
             errorMessage = Strings.Library.loadItemsError
         }
+    }
+
+    /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
+    /// matches the home rows, which is the size cards ask for.
+    private func warmFirstScreen(client: JellyfinClient) {
+        let width: CGFloat = 280
+        let scale = UIScreen.main.scale
+        let pixelWidth = Int((width * scale).rounded())
+        ArtworkPrefetcher.warm(
+            items: Array(items.prefix(10)),
+            client: client,
+            pixelWidth: pixelWidth,
+            pixelHeight: Int((Double(pixelWidth) / (2.0 / 3.0)).rounded()),
+            isPlayerActive: appState?.remoteControl.isPlaying ?? false
+        )
     }
 
     private func fetchInProgressIDs(client: JellyfinClient) async throws -> [String] {

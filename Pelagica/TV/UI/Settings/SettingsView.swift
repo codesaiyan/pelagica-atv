@@ -9,6 +9,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
     @State private var currentIconName: String? = UIApplication.shared.alternateIconName
+    @State private var cacheBytes = 0
     
     private let icons: [AppIconOption] = [
         AppIconOption(name: nil, assetName: "AppIconDefault", label: Strings.Sidebar.appIconClassic),
@@ -55,6 +56,10 @@ struct SettingsView: View {
                         }
                     }
                     
+                    SettingsSection(title: "Storage") {
+                        cacheSection
+                    }
+
                     configurationNotice
                 
                     SettingsSection(title: Strings.Settings.aboutSectionTitle) {
@@ -67,6 +72,34 @@ struct SettingsView: View {
         }
     }
     
+    // MARK: - Storage
+
+    private var cacheSection: some View {
+        HStack(spacing: 20) {
+            Text(cacheText)
+                .foregroundStyle(.secondary)
+                .font(.system(size: 24))
+
+            Spacer()
+
+            Button("Clear") {
+                HTTPCaching.clearAll()
+                ShelfCache.clear()
+                cacheBytes = 0
+            }
+            .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
+        }
+        .task { cacheBytes = HTTPCaching.diskUsage }
+    }
+
+    private var cacheText: String {
+        let pictures = ImageMemoryCache.shared.residentCount
+        let counters = ImageMemoryCache.shared.counters
+        guard cacheBytes > 0 else { return "No posters or rows kept on this device." }
+        return "\(cacheBytes / 1_000_000) MB of posters and rows on disk, \(pictures) posters in memory. "
+            + "\(counters.hits) drawn from memory, \(counters.misses) fetched, \(counters.evictions) dropped."
+    }
+
     private var appVersionString: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
@@ -234,7 +267,7 @@ private struct ProfileImageView: View {
     let url: URL?
     
     var body: some View {
-        AsyncImage(url: url) { phase in
+        CachedAsyncImage(url: url) { phase in
             switch phase {
             case .success(let image):
                 image

@@ -107,10 +107,14 @@ final class PersonDetailModel: ObservableObject {
         defer { isLoadingFilmography = false }
         guard let client = appState?.client else { return }
         do {
+            // The cards draw the poster only, and none of them shows watched state.
             let result = try await client.send(Paths.getItems(parameters: .init(
                 userID: appState?.currentUser?.id,
                 isRecursive: true,
                 includeItemTypes: [.movie, .series],
+                enableUserData: false,
+                imageTypeLimit: 1,
+                enableImageTypes: [.primary],
                 personIDs: [route.id]
             ))).value
             filmography = result.items ?? []
