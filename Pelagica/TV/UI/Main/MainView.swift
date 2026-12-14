@@ -14,7 +14,7 @@ struct MainView: View {
 
     var body: some View {
         Group {
-            TabView(selection: $navigationCoordinator.selectedTab) {
+            TabView(selection: tabSelection) {
                 HomeTabView()
                     .tabItem { Label(Strings.Home.title, systemImage: "house.fill") }
                     .tag(MainTab.home)
@@ -31,10 +31,10 @@ struct MainView: View {
                     .tabItem { Label(Strings.Settings.title, systemImage: "gearshape.fill") }
                     .tag(MainTab.settings)
             }
-            // Menu is handled only on a tab's root page. On a pushed page the navigation stack
-            // owns it, and any handler installed here would swallow the press and break the pop.
-            // On a root page our handler does nothing on Home, so the app never closes.
-            .onExitCommand(perform: isAtRoot ? { goBackToRoot() } : nil)
+            // Menu is ours at every depth. The tab bar can take focus while a page is still
+            // pushed, and a missing handler there lets Menu fall through to the system, which
+            // quits the app.
+            .onExitCommand(perform: handleExitCommand)
             .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
                 VideoPlayerView(target: target)
                     .ignoresSafeArea()
@@ -60,12 +60,31 @@ struct MainView: View {
         }
     }
 
-    private var isAtRoot: Bool {
+    /// Re-choosing the open tab pops it to its root, so a pushed page never sits under the tab
+    /// bar where Menu has nothing to pop and quits the app.
+    private var tabSelection: Binding<MainTab> {
+        Binding(
+            get: { navigationCoordinator.selectedTab },
+            set: { tab in
+                if tab == navigationCoordinator.selectedTab {
+                    navigationCoordinator.popToRoot(tab)
+                }
+                navigationCoordinator.selectedTab = tab
+            }
+        )
+    }
+
+    /// Menu goes back one step: it pops the open page, else it goes to Home, else it stays put.
+    private func handleExitCommand() {
         switch navigationCoordinator.selectedTab {
-        case .home: return navigationCoordinator.homePath.isEmpty
-        case .favorites: return navigationCoordinator.favoritesPath.isEmpty
-        case .search: return navigationCoordinator.searchPath.isEmpty
-        case .settings: return true
+        case .home:
+            if navigationCoordinator.homePath.isEmpty { goBackToRoot() } else { navigationCoordinator.homePath.removeLast() }
+        case .favorites:
+            if navigationCoordinator.favoritesPath.isEmpty { goBackToRoot() } else { navigationCoordinator.favoritesPath.removeLast() }
+        case .search:
+            if navigationCoordinator.searchPath.isEmpty { navigationCoordinator.selectedTab = .home } else { navigationCoordinator.searchPath.removeLast() }
+        case .settings:
+            goBackToRoot()
         }
     }
 

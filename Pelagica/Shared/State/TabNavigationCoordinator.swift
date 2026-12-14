@@ -68,6 +68,18 @@ final class TabNavigationCoordinator: ObservableObject {
         selectedTab = tab
     }
 
+    /// Choosing the tab that is already open goes back to that tab's root, as a tab bar does.
+    /// Without it a pushed page stays under the tab bar, Menu finds nothing to pop there and the
+    /// app quits.
+    func popToRoot(_ tab: MainTab) {
+        switch tab {
+        case .home: homePath = NavigationPath()
+        case .favorites: favoritesPath = NavigationPath()
+        case .search: searchPath = NavigationPath()
+        case .settings: break
+        }
+    }
+
     /// Opens an item from a card, on the path of the tab the card is drawn in.
     func openItem(_ item: BaseItemDto) {
         let route = ItemDetailRoute(item: item)
