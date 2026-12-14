@@ -71,14 +71,8 @@ struct HomeTabView: View {
             }
             .ignoresSafeArea(edges: model.hasMediaBarSection ? [.top, .horizontal] : [])
             .pelagicaDestinations()
-            .navigationDestination(for: GenreRoute.self) { route in
-                LibraryItemsView(genre: route)
-            }
-            .navigationDestination(for: StudioRoute.self) { route in
-                LibraryItemsView(studio: route)
-            }
-            .navigationDestination(for: StudiosRoute.self) { _ in
-                StudiosView()
+            .navigationDestination(for: HomeSeeAllRoute.self) { route in
+                HomeSeeAllView(route: route)
             }
         }
         .onDisappear { navigationCoordinator.homePath = NavigationPath() }
@@ -92,6 +86,8 @@ struct HomeTabView: View {
     }
 
     private static let topScrollAnchor = "homeTop"
+    /// The row shows this many titles, then a "See All" card.
+    private static let rowDisplayLimit = 10
 
     private func loadingRow(kind: HomeSlot.SkeletonKind, title: String?) -> some View {
         HomeSectionRow(title: title ?? "", isLoadingTitle: title == nil) {
@@ -117,10 +113,18 @@ struct HomeTabView: View {
         switch row.kind {
         case .poster(let detailText, let useThumb, let autoPlayTrailers):
             HomeSectionRow(title: row.title) {
-                ForEach(row.items.indices, id: \.self) { index in
-                    let item = row.items[index]
+                ForEach(row.items.prefix(Self.rowDisplayLimit), id: \.self) { item in
                     ItemCard(item: item, detailText: detailText, useThumb: useThumb, autoPlayTrailer: autoPlayTrailers)
-                        .frame(width: useThumb || item.playsDirectly ? 420 : 280)
+                        .frame(width: useThumb ? 420 : 280)
+                }
+
+                if row.items.count > Self.rowDisplayLimit, let libraryID = row.libraryID, let collectionType = row.collectionType {
+                    HomeSeeAllCard(route: HomeSeeAllRoute(
+                        title: row.title,
+                        libraryID: libraryID,
+                        collectionType: collectionType.rawValue
+                    ))
+                    .frame(width: 280)
                 }
             }
 
@@ -146,23 +150,6 @@ struct HomeTabView: View {
                 }
             }
 
-        case .genres(let genres):
-            HomeSectionRow(title: row.title) {
-                ForEach(genres) { genre in
-                    HomeGenreCard(genre: genre)
-                        .frame(width: 420)
-                }
-            }
-
-        case .studios(let studios):
-            HomeSectionRow(title: row.title) {
-                ForEach(studios) { studio in
-                    HomeStudioCard(studio: studio)
-                        .frame(width: 420)
-                }
-                HomeStudiosMoreCard()
-                    .frame(width: 420)
-            }
         }
     }
 }

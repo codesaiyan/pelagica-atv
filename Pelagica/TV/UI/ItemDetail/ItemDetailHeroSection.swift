@@ -22,7 +22,6 @@ struct ItemDetailHeroSection: View {
     let onPlayTrailer: () -> Void
     let onToggleFavorite: () -> Void
     let onTogglePlayed: () -> Void
-    @Binding var playlistCandidate: BaseItemDto?
 
     var body: some View {
         ZStack(alignment: .center) {
@@ -213,11 +212,6 @@ struct ItemDetailHeroSection: View {
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
                 .disabled(isTogglingPlayed)
-            }
-
-            if item.canAddToPlaylist {
-                AddToPlaylistButton(item: item, candidate: $playlistCandidate)
-                    .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }
         }
         .padding(.top, 10)

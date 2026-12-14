@@ -12,8 +12,6 @@ import JellyfinAPI
 final class LibraryItemsModel: ObservableObject {
     enum Query {
         case library(id: String?, collectionType: CollectionType?)
-        case genre(id: String)
-        case studio(id: String)
     }
 
     enum WatchFilter: String, CaseIterable {
@@ -40,6 +38,10 @@ final class LibraryItemsModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published var sortBy: ItemSortBy = .dateCreated
     @Published var sortOrder: JellyfinAPI.SortOrder = .descending
+    /// Optional filter, so a caller can ask for exactly the same set as another request.
+    var locationTypes: [LocationType]?
+    /// Sends no sort, so the server picks the order.
+    var usesServerOrder = false
     @Published var watchFilter: WatchFilter = .all
 
     private var loadedQueryKey: String?
@@ -91,10 +93,11 @@ final class LibraryItemsModel: ObservableObject {
         guard let client = appState?.client else { return }
         var parameters = Paths.GetItemsParameters(
             userID: appState?.currentUser?.id,
+            locationTypes: locationTypes,
             startIndex: items.count,
             limit: batchSize,
-            sortOrder: [sortOrder],
-            sortBy: [sortBy]
+            sortOrder: usesServerOrder ? nil : [sortOrder],
+            sortBy: usesServerOrder ? nil : [sortBy]
         )
         if let itemFilter = watchFilter.itemFilter {
             parameters.filters = [itemFilter]
@@ -110,26 +113,9 @@ final class LibraryItemsModel: ObservableObject {
             case .tvshows:
                 parameters.isRecursive = true
                 parameters.includeItemTypes = [.series]
-            case .musicvideos:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.musicVideo]
-            case .playlists:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.playlist]
-                parameters.mediaTypes = [.video]
             default:
                 parameters.isRecursive = false
             }
-        case .genre(let id):
-            parameters.isRecursive = true
-            parameters.includeItemTypes = [.movie, .series]
-            parameters.excludeItemTypes = [.collectionFolder]
-            parameters.genreIDs = [id]
-        case .studio(let id):
-            parameters.isRecursive = true
-            parameters.includeItemTypes = [.movie, .series]
-            parameters.excludeItemTypes = [.collectionFolder]
-            parameters.studioIDs = [id]
         }
         do {
             if watchFilter == .inProgress {

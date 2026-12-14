@@ -8,7 +8,6 @@ import SwiftUI
 
 struct ItemCard: View {
     @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
     @Environment(\.displayScale) private var displayScale
     let item: BaseItemDto
     var detailText: (BaseItemDto) -> String = { item in
@@ -20,12 +19,10 @@ struct ItemCard: View {
 
     private let cornerRadius: CGFloat = 16
     private var posterAspectRatio: CGFloat {
-        if item.type == .playlist { return 1 }
-        return useThumb || item.playsDirectly ? 16.0 / 9.0 : 2.0 / 3.0
+        useThumb ? 16.0 / 9.0 : 2.0 / 3.0
     }
 
     @State private var measuredWidth: CGFloat?
-    @State private var playlistCandidate: BaseItemDto?
     @FocusState private var isFocused: Bool
     
     var body: some View {
@@ -49,8 +46,6 @@ struct ItemCard: View {
             }
             .buttonStyle(.card)
             .focused($isFocused)
-            .contextMenu { AddToPlaylistButton(item: item, candidate: $playlistCandidate) }
-            .addToPlaylistSheet($playlistCandidate)
             
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.name ?? i18n.t("no_title"))
@@ -68,19 +63,8 @@ struct ItemCard: View {
     
     @ViewBuilder
     private func cardLink<Label: View>(@ViewBuilder label: () -> Label) -> some View {
-        if item.playsDirectly {
-            Button {
-                navigationCoordinator.playbackTarget = PlaybackTarget(
-                    item: item,
-                    startTicks: item.userData?.playbackPositionTicks ?? 0
-                )
-            } label: {
-                label()
-            }
-        } else {
-            NavigationLink(value: ItemDetailRoute(item: item)) {
-                label()
-            }
+        NavigationLink(value: ItemDetailRoute(item: item)) {
+            label()
         }
     }
 

@@ -27,8 +27,6 @@ final class ItemDetailModel: ObservableObject {
     @Published var playbackTarget: PlaybackTarget?
     @Published private(set) var localTrailers: [BaseItemDto] = []
 
-    private let themeSong = ThemeSongPlayer()
-
     private var appState: AppState?
 
     init(item: BaseItemDto) {
@@ -47,9 +45,6 @@ final class ItemDetailModel: ObservableObject {
 
     func load() async {
         await loadFullItem()
-        if let appState {
-            await themeSong.play(for: item, appState: appState)
-        }
         await loadLocalTrailers()
         await loadSimilarItems()
         if item.type == .series {
@@ -76,10 +71,6 @@ final class ItemDetailModel: ObservableObject {
         if item.type == .boxSet {
             await loadBoxSetItems()
         }
-    }
-
-    func stopThemeSong() {
-        themeSong.stop()
     }
 
     // MARK: - Derived state
@@ -155,13 +146,11 @@ final class ItemDetailModel: ObservableObject {
             return nil
         }
         guard let trailerURL else { return nil }
-        themeSong.stop()
         return trailerURL
     }
 
     func startPlayback(for target: BaseItemDto) {
         guard target.id != nil else { return }
-        themeSong.stop(fade: false)
         let startTicks = target.userData?.playbackPositionTicks ?? 0
         playbackTarget = PlaybackTarget(item: target, startTicks: startTicks)
     }

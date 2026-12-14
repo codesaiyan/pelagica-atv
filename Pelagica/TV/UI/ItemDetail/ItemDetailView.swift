@@ -18,7 +18,6 @@ struct ItemDetailView: View {
     @Namespace private var similarNamespace
     @Namespace private var boxSetNamespace
     @FocusState private var isPlayButtonFocused: Bool
-    @State private var playlistCandidate: BaseItemDto?
 
     init(item: BaseItemDto) {
         _model = StateObject(wrappedValue: ItemDetailModel(item: item))
@@ -42,7 +41,6 @@ struct ItemDetailView: View {
                             episodesNamespace: episodesNamespace,
                             onPlayEpisode: model.startPlayback,
                             onTogglePlayed: model.togglePlayed,
-                            playlistCandidate: $playlistCandidate,
                             onSelectSeason: { await model.loadEpisodes(seasonID: $0) }
                         )
                     }
@@ -83,10 +81,6 @@ struct ItemDetailView: View {
             model.bind(appState: appState)
             await model.load()
         }
-        .onDisappear {
-            model.stopThemeSong()
-        }
-        .addToPlaylistSheet($playlistCandidate)
         .fullScreenCover(item: $model.playbackTarget) { target in
             VideoPlayerView(target: target)
                 .ignoresSafeArea()
@@ -111,8 +105,7 @@ struct ItemDetailView: View {
             onPlay: model.play,
             onPlayTrailer: playTrailer,
             onToggleFavorite: model.toggleFavorite,
-            onTogglePlayed: model.toggleItemPlayed,
-            playlistCandidate: $playlistCandidate
+            onTogglePlayed: model.toggleItemPlayed
         )
     }
 

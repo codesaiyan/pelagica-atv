@@ -14,7 +14,6 @@ struct ItemDetailEpisodesSection: View {
     let episodesNamespace: Namespace.ID
     let onPlayEpisode: (BaseItemDto) -> Void
     let onTogglePlayed: (BaseItemDto) -> Void
-    @Binding var playlistCandidate: BaseItemDto?
     let onSelectSeason: (String) async -> Void
 
     var body: some View {
@@ -67,8 +66,7 @@ struct ItemDetailEpisodesSection: View {
                         isDefaultFocus: episode.id == episodes.first?.id,
                         focusNamespace: episodesNamespace,
                         onPlay: onPlayEpisode,
-                        onTogglePlayed: onTogglePlayed,
-                        playlistCandidate: $playlistCandidate
+                        onTogglePlayed: onTogglePlayed
                     )
                 }
             }
@@ -112,7 +110,6 @@ private struct EpisodeCard: View {
     var focusNamespace: Namespace.ID
     var onPlay: (BaseItemDto) -> Void
     var onTogglePlayed: (BaseItemDto) -> Void
-    @Binding var playlistCandidate: BaseItemDto?
 
     private let cardWidth: CGFloat = 420
     private let cornerRadius: CGFloat = 12
@@ -135,9 +132,7 @@ private struct EpisodeCard: View {
                     } else {
                         Label(i18n.t("item:mark_as_played"), systemImage: "eye")
                     }
-                }
-                AddToPlaylistButton(item: episode, candidate: $playlistCandidate)
-            }
+                }            }
 
             Text(episodeTitle)
                 .font(.system(size: 24, weight: .semibold))

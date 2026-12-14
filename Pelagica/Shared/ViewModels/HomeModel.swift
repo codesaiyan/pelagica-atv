@@ -144,9 +144,6 @@ final class HomeModel: ObservableObject {
                 kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
             )]
 
-        case .recentlyAdded(let section):
-            return await fetchRecentlyAddedRows(section: section, client: client)
-
         case .items(let section):
             let items = await fetchItems(config: section.items, client: client, fallbackLimit: 20)
             let fields = section.detailFields
@@ -166,20 +163,8 @@ final class HomeModel: ObservableObject {
             guard !items.isEmpty else { return [] }
             return [HomeRow(title: section.title.orDefault(i18n.t("home:libraries")), items: items, kind: .library)]
 
-        case .genres(let section):
-            let genres = await fetchGenres(client: client, limit: section.limit.orDefaultLimit(20))
-            guard !genres.isEmpty else { return [] }
-            return [HomeRow(title: section.title.orDefault(i18n.t("genres")), items: [], kind: .genres(genres))]
-
-        case .studios(let section):
-            guard let userID = appState?.currentUser?.id else { return [] }
-            let studios = await StudiosAPI.fetchStudiosByItemCount(client: client, userID: userID)
-            guard !studios.isEmpty else { return [] }
-            return [HomeRow(
-                title: section.title.orDefault(i18n.t("studios")),
-                items: [],
-                kind: .studios(Array(studios.prefix(section.limit.orDefaultLimit(20))))
-            )]
+        case .libraryRows:
+            return await fetchLibraryRows(client: client)
 
         case .mediaBar:
             return []
@@ -188,72 +173,13 @@ final class HomeModel: ObservableObject {
 
     // MARK: - Fetching
 
-    private static let genreItemTypes: [BaseItemKind] = [.movie, .series]
-
-    private func fetchGenres(client: JellyfinClient, limit: Int) async -> [GenreEntry] {
-        guard let userID = appState?.currentUser?.id else { return [] }
-
-        let genres: [BaseItemDto]
-        do {
-            genres = try await client.send(Paths.getGenres(parameters: .init(
-                limit: limit,
-                includeItemTypes: Self.genreItemTypes,
-                userID: userID,
-                sortBy: [.sortName],
-                sortOrder: [.ascending]
-            ))).value.items ?? []
-        } catch {
-            return []
-        }
-
-        let entries = await withTaskGroup(of: GenreEntry?.self) { group in
-            for genre in genres {
-                guard let id = genre.id, let name = genre.name else { continue }
-                group.addTask {
-                    let result = try? await client.send(Paths.getItems(parameters: .init(
-                        userID: userID,
-                        limit: 1,
-                        isRecursive: true,
-                        excludeItemTypes: [.collectionFolder],
-                        includeItemTypes: Self.genreItemTypes,
-                        sortBy: [.random],
-                        genreIDs: [id]
-                    ))).value
-                    let item = result?.items?.first
-                    return GenreEntry(
-                        id: id,
-                        name: name,
-                        artwork: item.flatMap(GenreArtwork.init),
-                        totalItems: result?.totalRecordCount ?? 0
-                    )
-                }
-            }
-
-            var entries: [GenreEntry] = []
-            for await entry in group {
-                if let entry { entries.append(entry) }
-            }
-            return entries
-        }
-
-        return entries
-            .filter { $0.totalItems > 0 }
-            .sorted { lhs, rhs in
-                lhs.totalItems != rhs.totalItems ? lhs.totalItems > rhs.totalItems : lhs.name < rhs.name
-            }
-    }
-
-    private static let supportedLibraryCollectionTypes: Set<CollectionType> = [.movies, .tvshows, .boxsets, .musicvideos, .playlists]
+    private static let supportedLibraryCollectionTypes: Set<CollectionType> = [.movies, .tvshows, .boxsets]
 
     private func fetchLibraries(client: JellyfinClient) async -> [BaseItemDto] {
-        guard let userID = appState?.currentUser?.id else { return [] }
-        do {
-            let result = try await client.send(Paths.getUserViews(parameters: .init(userID: userID))).value
-            return (result.items ?? []).filter { view in
-                view.collectionType.map(Self.supportedLibraryCollectionTypes.contains) ?? false
-            }
-        } catch {
-            return []
+        guard let appState else { return [] }
+        let views = await appState.userViews(client: client) ?? []
+        return views.filter { view in
+            view.collectionType.map(Self.supportedLibraryCollectionTypes.contains) ?? false
         }
     }
 
@@ -292,7 +218,7 @@ final class HomeModel: ObservableObject {
             do {
                 let result = try await client.send(Paths.getResumeItems(parameters: .init(
                     userID: userID,
-                    limit: limit * 2,
+                    limit: limit,
                     fields: [.overview],
                     enableUserData: true,
                     includeItemTypes: [.movie, .episode]
@@ -356,29 +282,44 @@ final class HomeModel: ObservableObject {
         }
     }
 
-    private func fetchRecentlyAddedRows(section: RecentlyAddedSection, client: JellyfinClient) async -> [HomeRow] {
-        guard let userID = appState?.currentUser?.id else { return [] }
+    private static let rowLimit = 50
 
-        let views: [BaseItemDto]
-        do {
-            views = try await client.send(Paths.getUserViews(parameters: .init(userID: userID))).value.items ?? []
-        } catch {
-            return []
+    private static let libraryItemTypes: [CollectionType: [BaseItemKind]] = [
+        .movies: [.movie],
+        .tvshows: [.series],
+        .boxsets: [.boxSet],
+    ]
+
+    /// Libraries the user has left switched on for the home screen.
+    private func homeVisibleViews(client: JellyfinClient) async -> [BaseItemDto] {
+        guard let appState else { return [] }
+        let views = await appState.userViews(client: client) ?? []
+
+        let hidden = await hiddenFromHomeLibraryIDs(client: client)
+        return views.filter { view in
+            guard let id = view.id else { return false }
+            return !hidden.contains(id)
         }
+    }
 
-        let supportedTypes: [CollectionType: [BaseItemKind]] = [
-            .movies: [.movie],
-            .tvshows: [.series],
-            .boxsets: [.boxSet],
-            .musicvideos: [.musicVideo],
-        ]
+    /// Library IDs excluded from the home screen in the user's Jellyfin settings.
+    private func hiddenFromHomeLibraryIDs(client: JellyfinClient) async -> Set<String> {
+        let known = appState?.currentUser?.configuration
+        if known == nil {
+            let user = try? await client.send(Paths.getCurrentUser).value
+            return Set((user?.configuration?.myMediaExcludes ?? []) + (user?.configuration?.latestItemsExcludes ?? []))
+        }
+        return Set((known?.myMediaExcludes ?? []) + (known?.latestItemsExcludes ?? []))
+    }
+
+    /// One row per library, showing its items.
+    private func fetchLibraryRows(client: JellyfinClient) async -> [HomeRow] {
+        guard let userID = appState?.currentUser?.id else { return [] }
+        let views = await homeVisibleViews(client: client)
 
         let libraries = views.filter { view in
-            guard let collectionType = view.collectionType, supportedTypes[collectionType] != nil else { return false }
-            if let libraryIDs = section.libraryIDs, !libraryIDs.isEmpty {
-                return view.id.map(libraryIDs.contains) ?? false
-            }
-            return true
+            guard let collectionType = view.collectionType, let id = view.id, let name = view.name else { return false }
+            return Self.libraryItemTypes[collectionType] != nil && !id.isEmpty && !name.isEmpty
         }
 
         return await withTaskGroup(of: (Int, HomeRow?).self) { group in
@@ -387,23 +328,29 @@ final class HomeModel: ObservableObject {
                     guard
                         let libraryID = library.id,
                         let name = library.name,
-                        let collectionType = library.collectionType
+                        let collectionType = library.collectionType,
+                        let types = Self.libraryItemTypes[collectionType]
                     else { return (index, nil) }
 
                     do {
                         let result = try await client.send(Paths.getItems(parameters: .init(
                             userID: userID,
-                            limit: section.limit.orDefaultLimit(10),
+                            locationTypes: [.fileSystem],
+                            limit: Self.rowLimit,
                             isRecursive: true,
-                            sortOrder: [.descending],
                             parentID: libraryID,
-                            fields: [.overview],
-                            includeItemTypes: supportedTypes[collectionType],
-                            sortBy: [.dateCreated],
+                            fields: [.overview, .genres],
+                            includeItemTypes: types,
                             enableUserData: true
                         ))).value
                         guard let items = result.items, !items.isEmpty else { return (index, nil) }
-                        return (index, HomeRow(title: i18n.t("home:recently_added", ["category": name]), items: items, kind: .poster(detailText: Self.defaultDetailText, useThumb: false, autoPlayTrailers: false)))
+                        return (index, HomeRow(
+                            title: name,
+                            items: items,
+                            kind: .poster(detailText: Self.defaultDetailText, useThumb: false, autoPlayTrailers: false),
+                            libraryID: libraryID,
+                            collectionType: collectionType
+                        ))
                     } catch {
                         return (index, nil)
                     }
@@ -420,11 +367,11 @@ final class HomeModel: ObservableObject {
 
     nonisolated private static func skeletonKind(for section: HomeScreenSection) -> HomeSlot.SkeletonKind {
         switch section {
-        case .continueWatching, .nextUp, .resume, .libraries, .genres, .studios:
+        case .continueWatching, .nextUp, .resume, .libraries:
             return .landscape
         case .items(let section):
             return section.useThumbImage == true ? .landscape : .poster
-        case .recentlyAdded, .mediaBar:
+        case .mediaBar, .libraryRows:
             return .poster
         }
     }
@@ -441,11 +388,7 @@ final class HomeModel: ObservableObject {
             return section.title ?? ""
         case .libraries(let section):
             return section.title.orDefault(i18n.t("home:libraries"))
-        case .genres(let section):
-            return section.title.orDefault(i18n.t("genres"))
-        case .studios(let section):
-            return section.title.orDefault(i18n.t("studios"))
-        case .recentlyAdded, .mediaBar:
+        case .mediaBar, .libraryRows:
             return nil
         }
     }
@@ -574,8 +517,6 @@ enum HomeRowKind {
     case poster(detailText: (BaseItemDto) -> String, useThumb: Bool, autoPlayTrailers: Bool)
     case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?, useSeriesImage: Bool)
     case library
-    case genres([GenreEntry])
-    case studios([StudioEntry])
 }
 
 struct HomeRow: Identifiable {
@@ -583,14 +524,11 @@ struct HomeRow: Identifiable {
     let title: String
     let items: [BaseItemDto]
     let kind: HomeRowKind
+    /// Set for library rows, so "See All" can load the full library.
+    var libraryID: String?
+    var collectionType: CollectionType?
 
-    var isEmpty: Bool {
-        switch kind {
-        case .genres(let genres): return genres.isEmpty
-        case .studios(let studios): return studios.isEmpty
-        default: return items.isEmpty
-        }
-    }
+    var isEmpty: Bool { items.isEmpty }
 }
 
 struct HomeSlot: Identifiable {

@@ -50,6 +50,16 @@ final class AppState: ObservableObject {
     @Published private(set) var reauthServer: DiscoveredServer?
     @Published private(set) var watchStateVersion = 0
     @Published var pendingDeepLink: DeepLink?
+
+    private var cachedUserViews: [BaseItemDto]?
+
+    /// One request per session: libraries change only when the server changes.
+    func userViews(client wantedClient: JellyfinClient) async -> [BaseItemDto]? {
+        if let cachedUserViews { return cachedUserViews }
+        guard let views = try? await wantedClient.send(Paths.getUserViews(parameters: .init(userID: currentUser?.id))).value.items else { return nil }
+        cachedUserViews = views
+        return views
+    }
     
     let remoteControl = RemoteControlService()
 
@@ -324,6 +334,7 @@ final class AppState: ObservableObject {
         
         client = newClient
         currentUser = user
+        cachedUserViews = nil
         serverName = profile.serverName
         activeProfile = profile
         isAddingProfile = false

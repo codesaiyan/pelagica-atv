@@ -11,11 +11,7 @@ extension View {
     func pelagicaDestinations() -> some View {
         self
             .navigationDestination(for: ItemDetailRoute.self) { route in
-                if route.item.type == .playlist {
-                    PlaylistDetailView(playlist: route.item)
-                } else {
-                    ItemDetailView(item: route.item)
-                }
+                ItemDetailView(item: route.item)
             }
             .navigationDestination(for: PersonDetailRoute.self) { route in
                 PersonDetailView(route: route)
