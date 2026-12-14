@@ -8,7 +8,6 @@ import SwiftUI
 
 struct ItemDetailView: View {
     @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var configStore: AppConfigStore
     @Environment(\.openURL) private var openURL
 
     @StateObject private var model: ItemDetailModel
@@ -81,7 +80,7 @@ struct ItemDetailView: View {
         .ignoresSafeArea()
         .background(PelagicaBackground())
         .task {
-            model.bind(appState: appState, configStore: configStore)
+            model.bind(appState: appState)
             await model.load()
         }
         .onDisappear {
@@ -127,5 +126,4 @@ struct ItemDetailView: View {
 #Preview {
     ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
         .environmentObject(AppState())
-        .environmentObject(AppConfigStore())
 }

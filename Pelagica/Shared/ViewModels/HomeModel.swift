@@ -17,15 +17,9 @@ final class HomeModel: ObservableObject {
     @Published private(set) var hasMediaBarSection = false
 
     private var appState: AppState?
-    private var configStore: AppConfigStore?
 
-    func bind(appState: AppState, configStore: AppConfigStore) {
+    func bind(appState: AppState) {
         self.appState = appState
-        self.configStore = configStore
-    }
-
-    private var config: AppConfig {
-        configStore?.config ?? .fallback
     }
 
     // MARK: - Loading
@@ -36,7 +30,7 @@ final class HomeModel: ObservableObject {
             return
         }
 
-        let allSections = config.homeScreenSections ?? []
+        let allSections = HomeLayout.sections
 
         let mediaBarSection = allSections.compactMap { section -> MediaBarSection? in
             guard case .mediaBar(let mediaBar) = section else { return nil }
@@ -87,7 +81,7 @@ final class HomeModel: ObservableObject {
     func refreshProgressRows() async {
         guard let client = appState?.client, !isLoadingConfig else { return }
 
-        let sections = (config.homeScreenSections ?? []).filter { section in
+        let sections = HomeLayout.sections.filter { section in
             if case .mediaBar = section { return false }
             return true
         }
@@ -187,7 +181,7 @@ final class HomeModel: ObservableObject {
                 kind: .studios(Array(studios.prefix(section.limit.orDefaultLimit(20))))
             )]
 
-        case .mediaBar, .unsupported:
+        case .mediaBar:
             return []
         }
     }
@@ -430,7 +424,7 @@ final class HomeModel: ObservableObject {
             return .landscape
         case .items(let section):
             return section.useThumbImage == true ? .landscape : .poster
-        case .recentlyAdded, .mediaBar, .unsupported:
+        case .recentlyAdded, .mediaBar:
             return .poster
         }
     }
@@ -451,7 +445,7 @@ final class HomeModel: ObservableObject {
             return section.title.orDefault(i18n.t("genres"))
         case .studios(let section):
             return section.title.orDefault(i18n.t("studios"))
-        case .recentlyAdded, .mediaBar, .unsupported:
+        case .recentlyAdded, .mediaBar:
             return nil
         }
     }

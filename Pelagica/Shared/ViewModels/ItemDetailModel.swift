@@ -30,16 +30,14 @@ final class ItemDetailModel: ObservableObject {
     private let themeSong = ThemeSongPlayer()
 
     private var appState: AppState?
-    private var configStore: AppConfigStore?
 
     init(item: BaseItemDto) {
         self.item = item
         isFavorite = item.userData?.isFavorite ?? false
     }
 
-    func bind(appState: AppState, configStore: AppConfigStore) {
+    func bind(appState: AppState) {
         self.appState = appState
-        self.configStore = configStore
     }
 
     private var client: JellyfinClient? { appState?.client }
@@ -62,9 +60,7 @@ final class ItemDetailModel: ObservableObject {
             await loadBoxSetItems()
         }
         if item.type == .movie {
-            if configStore?.config.itemPage?.showCollections != false {
-                await loadItemCollections()
-            }
+            await loadItemCollections()
         }
     }
 
@@ -111,9 +107,7 @@ final class ItemDetailModel: ObservableObject {
     }
 
     var showsFavoriteButton: Bool {
-        guard isMovieOrSeries || item.type == .boxSet else { return false }
-        guard let allowedTypes = configStore?.config.itemPage?.favoriteButton, let type = item.type else { return true }
-        return allowedTypes.contains(type.rawValue)
+        isMovieOrSeries || item.type == .boxSet
     }
 
     var showsPlayedButton: Bool {
@@ -121,8 +115,7 @@ final class ItemDetailModel: ObservableObject {
     }
 
     var detailBadges: [DetailBadgeValue] {
-        let types = configStore?.config.itemPage?.detailBadges ?? DetailBadges.defaultBadges
-        return types.compactMap { DetailBadges.value(for: item, type: $0) }
+        DetailBadges.defaultBadges.compactMap { DetailBadges.value(for: item, type: $0) }
     }
 
     var trailerAvailable: Bool {
@@ -294,7 +287,7 @@ final class ItemDetailModel: ObservableObject {
 
     private func loadBoxSetItems() async {
         guard let client, let boxSetID = item.id else { return }
-        let sort = configStore?.config.itemPage?.collectionSort ?? .premiereDateAsc
+        let sort = CollectionSortOption.premiereDateAsc
         do {
             let result = try await client.send(Paths.getItems(parameters: .init(
                 userID: userID,
@@ -319,7 +312,7 @@ final class ItemDetailModel: ObservableObject {
 
     private func loadItemCollections() async {
         guard let client, let itemID = item.id else { return }
-        let sort = configStore?.config.itemPage?.collectionSort ?? .premiereDateAsc
+        let sort = CollectionSortOption.premiereDateAsc
         do {
             let result = try await client.send(Paths.getItemCollections(itemID: itemID)).value
             guard let colls = result.items else { return }

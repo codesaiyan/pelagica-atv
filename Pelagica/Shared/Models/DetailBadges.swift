@@ -11,6 +11,22 @@ enum DetailBadgeIcon {
     case award
 }
 
+enum DetailBadge {
+    case releaseYear
+    case releaseYearAndMonth
+    case releaseDate
+    case communityRating
+    case criticsRating
+    case playDuration
+    case playEnd
+    case seasonCount
+    case episodeCount
+    case ageRating
+    case episodeNumber
+    case duration
+    case videoQuality
+}
+
 struct DetailBadgeValue {
     var text: String
     var icon: DetailBadgeIcon?

@@ -9,7 +9,6 @@ import SwiftUI
 struct HomeTabView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
-    @EnvironmentObject private var configStore: AppConfigStore
 
     @StateObject private var model = HomeModel()
 
@@ -84,7 +83,7 @@ struct HomeTabView: View {
         }
         .onDisappear { navigationCoordinator.homePath = NavigationPath() }
         .task {
-            model.bind(appState: appState, configStore: configStore)
+            model.bind(appState: appState)
             await model.loadHome()
         }
         .onChange(of: appState.watchStateVersion) {
@@ -171,5 +170,4 @@ struct HomeTabView: View {
 #Preview {
     HomeTabView()
         .environmentObject(AppState())
-        .environmentObject(AppConfigStore())
 }

@@ -8,7 +8,6 @@ import SwiftUI
 
 struct ItemDetailHeroSection: View {
     @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var configStore: AppConfigStore
 
     let item: BaseItemDto
     let isFavorite: Bool
@@ -137,8 +136,7 @@ struct ItemDetailHeroSection: View {
     // MARK: - Detail Badges
 
     private var detailBadgesRow: some View {
-        let types = configStore.config.itemPage?.detailBadges ?? DetailBadges.defaultBadges
-        let badges = types.compactMap { DetailBadges.value(for: item, type: $0) }
+        let badges = DetailBadges.defaultBadges.compactMap { DetailBadges.value(for: item, type: $0) }
 
         return Group {
             if !badges.isEmpty {
@@ -230,9 +228,7 @@ struct ItemDetailHeroSection: View {
     }
 
     private var showsFavoriteButton: Bool {
-        guard isMovieOrSeries || item.type == .boxSet else { return false }
-        guard let allowedTypes = configStore.config.itemPage?.favoriteButton, let type = item.type else { return true }
-        return allowedTypes.contains(type.rawValue)
+        isMovieOrSeries || item.type == .boxSet
     }
 
     private var showsPlayedButton: Bool {
