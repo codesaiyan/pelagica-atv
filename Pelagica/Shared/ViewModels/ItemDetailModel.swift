@@ -23,12 +23,16 @@ final class ItemDetailModel: ObservableObject {
     @Published private(set) var episodes: [BaseItemDto] = []
 
     @Published private(set) var boxSetItems: [BaseItemDto] = []
+
+    /// Versions of this item. Empty until the version button is pressed.
+    @Published private(set) var versions: [MediaSourceInfo] = []
+    @Published private(set) var isLoadingVersions = false
+    @Published var selectedVersionID: String?
     private var boxSetTotalCount: Int?
     @Published private(set) var isLoadingMoreBoxSetItems = false
     private static let boxSetPageSize = 48
 
     @Published var playbackTarget: PlaybackTarget?
-    @Published private(set) var localTrailers: [BaseItemDto] = []
 
     private var appState: AppState?
 
@@ -52,7 +56,6 @@ final class ItemDetailModel: ObservableObject {
             await loadBoxSetItems()
             return
         }
-        await loadLocalTrailers()
         await loadSimilarItems()
         if item.type == .series {
             await loadNextEpisode()
@@ -65,7 +68,7 @@ final class ItemDetailModel: ObservableObject {
 
     /// Refreshes progress after the player closes.
     func playbackEnded() async {
-        await loadFullItem()
+        await refreshUserData()
         if item.type == .series {
             await loadNextEpisode()
             if let selectedSeasonID {
@@ -113,10 +116,6 @@ final class ItemDetailModel: ObservableObject {
         DetailBadges.defaultBadges.compactMap { DetailBadges.value(for: item, type: $0) }
     }
 
-    var trailerAvailable: Bool {
-        !localTrailers.isEmpty || trailerURL != nil
-    }
-
     var hasMoreBoxSetItems: Bool {
         guard let boxSetTotalCount else { return false }
         return boxSetItems.count < boxSetTotalCount
@@ -132,10 +131,6 @@ final class ItemDetailModel: ObservableObject {
             ?? playable.first
     }
 
-    private var trailerURL: URL? {
-        item.remoteTrailers?.first?.url.flatMap(URL.init(string:))
-    }
-
     // MARK: - Actions
 
     func play() {
@@ -148,20 +143,43 @@ final class ItemDetailModel: ObservableObject {
         startPlayback(for: target)
     }
 
-    /// Plays a local trailer, or returns the remote trailer's URL for the view to open.
-    func playTrailer() -> URL? {
-        if let firstTrailer = localTrailers.first {
-            startPlayback(for: firstTrailer)
-            return nil
-        }
-        guard let trailerURL else { return nil }
-        return trailerURL
-    }
-
     func startPlayback(for target: BaseItemDto) {
         guard target.id != nil else { return }
         let startTicks = target.userData?.playbackPositionTicks ?? 0
-        playbackTarget = PlaybackTarget(item: target, startTicks: startTicks)
+        let chosen = target.id == item.id ? selectedVersionID : nil
+
+        guard chosen == nil, target.id == item.id else {
+            playbackTarget = PlaybackTarget(item: target, startTicks: startTicks, mediaSourceID: chosen)
+            return
+        }
+
+        // Play pressed without a pick: start the first version the server lists.
+        Task {
+            await loadVersionsIfNeeded()
+            playbackTarget = PlaybackTarget(
+                item: target,
+                startTicks: startTicks,
+                mediaSourceID: versions.first?.id
+            )
+        }
+    }
+
+    /// Fetches the item's versions once, on the first press of the version button.
+    func loadVersionsIfNeeded() async {
+        guard versions.isEmpty, !isLoadingVersions, let client, let id = item.id else { return }
+        isLoadingVersions = true
+        defer { isLoadingVersions = false }
+        do {
+            let result = try await client.send(Paths.getItems(parameters: .init(
+                userID: userID,
+                fields: [.mediaSources],
+                ids: [id]
+            ))).value
+            versions = (result.items?.first?.mediaSources ?? []).filter { $0.id != nil }
+            if versions.count < 2 { versions = [] }
+        } catch {
+            versions = []
+        }
     }
 
     func toggleFavorite() {
@@ -215,7 +233,7 @@ final class ItemDetailModel: ObservableObject {
                     episodes[index].userData = userData
                 }
                 appState?.notifyWatchStateChanged()
-                await loadFullItem()
+                await refreshUserData()
                 await loadNextEpisode()
             } catch {
                 // The episode keeps its previous state, which the menu still reflects.
@@ -225,6 +243,14 @@ final class ItemDetailModel: ObservableObject {
 
     // MARK: - Data loading
 
+    /// Only the user's data changed, so ask for that small object, not the whole item.
+    private func refreshUserData() async {
+        guard let client, let id = item.id else { return }
+        guard let userData = try? await client.send(Paths.getItemUserData(itemID: id, userID: userID)).value else { return }
+        item.userData = userData
+        isFavorite = userData.isFavorite ?? isFavorite
+    }
+
     private func loadFullItem() async {
         guard let client, let id = item.id else { return }
         do {
@@ -233,16 +259,6 @@ final class ItemDetailModel: ObservableObject {
             isFavorite = full.userData?.isFavorite ?? false
         } catch {
             // The stub data passed in from the grid is enough to render the page.
-        }
-    }
-
-    private func loadLocalTrailers() async {
-        guard let client, let id = item.id, (item.localTrailerCount ?? 0) > 0 else { return }
-        do {
-            let trailers = try await client.send(Paths.getLocalTrailers(itemID: id, userID: userID)).value
-            localTrailers = trailers
-        } catch {
-            // Just leave trailers empty
         }
     }
 
@@ -319,7 +335,7 @@ final class ItemDetailModel: ObservableObject {
     private func loadSimilarItems() async {
         guard let client, let itemID = item.id else { return }
         do {
-            let result = try await client.send(Paths.getSimilarItems(itemID: itemID)).value
+            let result = try await client.send(Paths.getSimilarItems(itemID: itemID, parameters: .init(limit: 10))).value
             similarItems = result.items ?? []
         } catch {
             similarItems = []

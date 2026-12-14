@@ -14,12 +14,14 @@ struct ItemDetailHeroSection: View {
     let isTogglingFavorite: Bool
     let isPlayed: Bool
     let isTogglingPlayed: Bool
-    let trailerAvailable: Bool
     let playLabel: String
+    /// Set when the item can have more than one file. Shows the version button.
+    var showsVersionButton = false
+    var versionButtonTitle = Strings.Item.versions
+    var onShowVersions: () -> Void = {}
     let namespace: Namespace.ID
     var isPlayButtonFocused: FocusState<Bool>.Binding
     let onPlay: () -> Void
-    let onPlayTrailer: () -> Void
     let onToggleFavorite: () -> Void
     let onTogglePlayed: () -> Void
 
@@ -190,9 +192,9 @@ struct ItemDetailHeroSection: View {
             .prefersDefaultFocus(true, in: namespace)
             .focused(isPlayButtonFocused)
 
-            if trailerAvailable {
-                Button(action: onPlayTrailer) {
-                    Label(Strings.Item.trailer, systemImage: "film")
+            if showsVersionButton {
+                Button(action: onShowVersions) {
+                    Label(versionButtonTitle, systemImage: "film.stack")
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }

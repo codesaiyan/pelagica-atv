@@ -24,6 +24,9 @@ final class TrickplayProvider {
     private let rows: Int
 
     private var tileData: [Int: Data] = [:]
+    /// Sprite sheets are a few hundred KB each, so only the recent ones are kept.
+    private var tileOrder: [Int] = []
+    private static let storedTileLimit = 4
     private var inFlight: [Int: Task<Data?, Never>] = [:]
     private var decodedTiles: [(index: Int, image: CGImage)] = []
 
@@ -129,7 +132,13 @@ final class TrickplayProvider {
         Task {
             let data = await task.value
             inFlight[tileIndex] = nil
-            if let data { tileData[tileIndex] = data }
+            guard let data else { return }
+            tileData[tileIndex] = data
+            tileOrder.removeAll { $0 == tileIndex }
+            tileOrder.append(tileIndex)
+            while tileOrder.count > Self.storedTileLimit {
+                tileData.removeValue(forKey: tileOrder.removeFirst())
+            }
         }
         return task
     }

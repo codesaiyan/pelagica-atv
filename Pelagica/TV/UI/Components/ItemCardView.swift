@@ -14,8 +14,6 @@ struct ItemCard: View {
         item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
     }
     var useThumb: Bool = false
-    /// Plays the items local trailer in the card after it has been focused for a moment
-    var autoPlayTrailer: Bool = false
 
     private let cornerRadius: CGFloat = 16
     private var posterAspectRatio: CGFloat {
@@ -36,11 +34,6 @@ struct ItemCard: View {
                         }
                 }
                 .aspectRatio(posterAspectRatio, contentMode: .fit)
-                .overlay {
-                    if autoPlayTrailer {
-                        TrailerPreview(item: item, isActive: isFocused)
-                    }
-                }
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
             }

@@ -51,22 +51,36 @@ final class SearchModel: ObservableObject {
     private func searchJellyfin(term: String) async {
         guard let client = appState?.client else { return }
         do {
-            let result = try await client.send(Paths.getItems(parameters: .init(
-                userID: appState?.currentUser?.id,
-                locationTypes: [LocationType.fileSystem],
+            // Hints are a small object per result. The heavier people, media, genre,
+            // studio and artist parts are off, because no card shows them.
+            let result = try await client.send(Paths.getSearchHints(parameters: .init(
                 limit: resultsCount,
-                isRecursive: true,
+                userID: appState?.currentUser?.id,
                 searchTerm: term,
-                fields: [.overview, .parentID],
                 includeItemTypes: [.movie, .series],
-                enableUserData: true,
+                isIncludePeople: false,
+                isIncludeMedia: false,
+                isIncludeGenres: false,
+                isIncludeStudios: false,
+                isIncludeArtists: false
             ))).value
             guard !Task.isCancelled else { return }
-            results = result.items ?? []
+            results = (result.searchHints ?? []).map(Self.cardItem(for:))
         } catch {
             guard !Task.isCancelled else { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
             errorMessage = Strings.Search.errorOccurredWhileSearching
         }
+    }
+
+    /// Only the fields a result card shows: id, name, type, poster tag and year.
+    private static func cardItem(for hint: SearchHint) -> BaseItemDto {
+        BaseItemDto(
+            id: hint.itemID ?? hint.id,
+            imageTags: hint.primaryImageTag.map { ["Primary": $0] },
+            name: hint.name,
+            productionYear: hint.productionYear,
+            type: hint.type
+        )
     }
 }

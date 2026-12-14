@@ -111,14 +111,15 @@ struct HomeTabView: View {
     @ViewBuilder
     private func rowView(for row: HomeRow) -> some View {
         switch row.kind {
-        case .poster(let detailText, let useThumb, let autoPlayTrailers):
+        case .poster(let detailText, let useThumb):
             HomeSectionRow(title: row.title) {
                 ForEach(row.items.prefix(Self.rowDisplayLimit), id: \.self) { item in
-                    ItemCard(item: item, detailText: detailText, useThumb: useThumb, autoPlayTrailer: autoPlayTrailers)
+                    ItemCard(item: item, detailText: detailText, useThumb: useThumb)
                         .frame(width: useThumb ? 420 : 280)
                 }
 
-                if (row.totalItemCount ?? row.items.count) > Self.rowDisplayLimit,
+                // The row asks for one extra title, so more than the shown count means there is more.
+                if row.items.count > Self.rowDisplayLimit,
                    let libraryID = row.libraryID, let collectionType = row.collectionType {
                     HomeSeeAllCard(route: HomeSeeAllRoute(
                         title: row.title,

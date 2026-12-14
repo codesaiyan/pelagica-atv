@@ -28,9 +28,9 @@ final class PlaybackSession: ObservableObject {
     @Published private(set) var outroRange: ClosedRange<TimeInterval>?
     @Published private(set) var trickplay: TrickplayProvider?
     @Published private(set) var currentMediaSourceID: String?
-    @Published private(set) var versions: [MediaSourceInfo] = []
 
     private let initialItemID: String?
+    private let initialMediaSourceID: String?
     private let queue: [BaseItemDto]
     private let initialQueueIndex: Int
     private var queueIndex: Int
@@ -39,14 +39,17 @@ final class PlaybackSession: ObservableObject {
     private var burnedInSubtitleStreamIndex: Int?
     private var activeItemID: String?
     private var currentPlaySessionID: String?
+    /// Last position sent for the item that plays, so a stop off a cold clock keeps the resume point.
+    private var lastReportedSeconds: TimeInterval = 0
     private var didFallBackToTranscode = false
     private var currentMediaSource: MediaSourceInfo?
 
     private var appState: AppState?
 
-    init(item: BaseItemDto, startTicks: Int = 0, queue: [BaseItemDto] = [], queueIndex: Int = 0) {
+    init(item: BaseItemDto, startTicks: Int = 0, mediaSourceID: String? = nil, queue: [BaseItemDto] = [], queueIndex: Int = 0) {
         currentItem = item
         initialItemID = item.id
+        initialMediaSourceID = mediaSourceID
         self.queue = queue
         self.queueIndex = queueIndex
         initialQueueIndex = queueIndex
@@ -73,12 +76,12 @@ final class PlaybackSession: ObservableObject {
         didFallBackToTranscode = false
         introRange = nil
         outroRange = nil
+        lastReportedSeconds = 0
         selectedSubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
-        versions = []
         controller.setNowPlayingArtwork(nil)
         let ticks = currentItem.id == initialItemID && queueIndex == initialQueueIndex ? startTicks : 0
-        async let playback: Void = resolvePlayback(atTicks: ticks, applyServerDefaults: true)
+        async let playback: Void = resolvePlayback(atTicks: ticks, mediaSourceID: initialMediaSourceID, applyServerDefaults: true)
         async let segments: Void = fetchSkippableSegments()
         async let artwork: Void = loadNowPlayingArtwork()
         _ = await (playback, segments, artwork)
@@ -199,15 +202,6 @@ final class PlaybackSession: ObservableObject {
     }
 
     // MARK: - Track selection
-
-    func selectVersion(_ source: MediaSourceInfo) {
-        guard let id = source.id, id != currentMediaSourceID else { return }
-        let ticks = Int(controller.currentSeconds * 10_000_000)
-        didFallBackToTranscode = false
-        selectedSubtitleStreamIndex = nil
-        burnedInSubtitleStreamIndex = nil
-        Task { await resolvePlayback(atTicks: ticks, mediaSourceID: id, applyServerDefaults: true) }
-    }
 
     func selectAudioTrack(_ stream: MediaStream) {
         guard let index = stream.index, index != selectedAudioStreamIndex else { return }
@@ -358,9 +352,6 @@ final class PlaybackSession: ObservableObject {
                     userID: userID
                 )
             )).value
-            if mediaSourceID == nil, let sources = info.mediaSources {
-                versions = sources.count > 1 ? sources : []
-            }
             guard let mediaSource = info.mediaSources?.first, let mediaSourceID = mediaSource.id else {
                 print("Pelagica playback: no media source in PlaybackInfo response for item \(itemID)")
                 didFailToResolve = true
@@ -523,10 +514,13 @@ final class PlaybackSession: ObservableObject {
 
     private func reportPlaybackStarted(positionTicks: Int) {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
+        lastReportedSeconds = Double(positionTicks) / 10_000_000
         let state = PlaybackStateInfo(
             audioStreamIndex: selectedAudioStreamIndex,
             canSeek: true,
             isPaused: false,
+            // The item carries the real runtime, which the server uses for its 80% played mark.
+            item: currentItem,
             itemID: itemID,
             mediaSourceID: mediaSourceID,
             playMethod: playMethod,
@@ -541,6 +535,9 @@ final class PlaybackSession: ObservableObject {
 
     private func reportProgress(seconds: TimeInterval, isPaused: Bool) {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
+        // A position of 0 is the item's own resume point, so a pause before the first tick must not send it.
+        guard seconds > 0 else { return }
+        lastReportedSeconds = seconds
         let state = PlaybackStateInfo(
             audioStreamIndex: selectedAudioStreamIndex,
             canSeek: true,
@@ -559,11 +556,21 @@ final class PlaybackSession: ObservableObject {
 
     private func reportStopped(seconds: TimeInterval) {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
+        // A player torn down before its first tick reads 0. Zero would wipe the resume point, so send the
+        // last position the server already knows instead.
+        var position = seconds > 0 ? seconds : lastReportedSeconds
+        // Stopping in the credits means the title is over. That playhead can sit short of the server's
+        // played line, which leaves the title half watched, so report the end of the title.
+        if let outroRange, outroRange.contains(position) {
+            let runtime = currentItem.runTimeTicks.map { Double($0) / 10_000_000 } ?? 0
+            position = runtime > outroRange.upperBound ? runtime : outroRange.upperBound
+        }
         let info = PlaybackStopInfo(
+            item: currentItem,
             itemID: itemID,
             mediaSourceID: mediaSourceID,
             playSessionID: currentPlaySessionID,
-            positionTicks: Int(seconds * 10_000_000)
+            positionTicks: Int(position * 10_000_000)
         )
         let appState = appState
         Task {

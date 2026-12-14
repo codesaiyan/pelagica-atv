@@ -64,6 +64,9 @@ final class RemoteControlService: ObservableObject {
 
     // MARK: - Active player
 
+    /// True while the player is open, so background refreshes can wait for it to close.
+    var isPlaying: Bool { activePlayback != nil }
+
     func register(_ session: PlaybackSession) {
         activePlayback = session
     }

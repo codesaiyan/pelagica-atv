@@ -42,7 +42,9 @@ final class FavoritesModel: ObservableObject {
             isRecursive: true,
             includeItemTypes: [type],
             filters: [.isFavorite],
-            enableUserData: false
+            enableUserData: false,
+            imageTypeLimit: 1,
+            enableImageTypes: [.primary]
         ))).value
     }
 }

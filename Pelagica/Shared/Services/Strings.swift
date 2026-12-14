@@ -61,10 +61,9 @@ enum Strings {
             "S\(season) E\(episode)"
         }
         static let subtitle = "Subtitle"
-        static let trailer = "Trailer"
-        static let trailers = "Trailers"
         static let unfavorite = "Unfavorite"
         static let unknownItem = "Item"
+        static let versions = "Versions"
         static let unknownLibrary = "Library"
     }
 
@@ -110,7 +109,6 @@ enum Strings {
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"
         static let unknown = "Unknown"
-        static let versions = "Versions"
     }
 
     enum Profiles {

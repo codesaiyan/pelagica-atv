@@ -8,7 +8,6 @@ import SwiftUI
 
 struct ItemDetailView: View {
     @EnvironmentObject private var appState: AppState
-    @Environment(\.openURL) private var openURL
 
     @StateObject private var model: ItemDetailModel
 
@@ -17,6 +16,7 @@ struct ItemDetailView: View {
     @Namespace private var episodesNamespace
     @Namespace private var similarNamespace
     @FocusState private var isPlayButtonFocused: Bool
+    @State private var showingVersions = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 40), count: 6)
 
@@ -39,6 +39,14 @@ struct ItemDetailView: View {
         .fullScreenCover(item: $model.playbackTarget) { target in
             VideoPlayerView(target: target)
                 .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showingVersions) {
+            VersionPickerView(
+                versions: model.versions,
+                selectedID: model.selectedVersionID
+            ) { source in
+                model.selectedVersionID = source.id
+            }
         }
         .onChange(of: model.playbackTarget == nil) { wasNilBefore, isNilNow in
             guard isNilNow, !wasNilBefore else { return }
@@ -100,13 +108,6 @@ struct ItemDetailView: View {
                         )
                     }
 
-                    if model.localTrailers.count > 1 {
-                        ItemTrailersSection(
-                            trailers: model.localTrailers,
-                            onPlayTrailer: model.startPlayback
-                        )
-                    }
-                    
                     if let people = model.item.people, !people.isEmpty {
                         ItemDetailsPeopleSection(people: people)
                     }
@@ -132,22 +133,32 @@ struct ItemDetailView: View {
             isTogglingFavorite: model.isTogglingFavorite,
             isPlayed: model.isPlayed,
             isTogglingPlayed: model.isTogglingPlayed,
-            trailerAvailable: model.trailerAvailable,
             playLabel: model.playLabel,
+            // Movies and episodes are the items that play directly; series and box sets play a child.
+            showsVersionButton: model.item.type == .movie || model.item.type == .episode,
+            versionButtonTitle: selectedVersionTitle ?? Strings.Item.versions,
+            onShowVersions: showVersions,
             namespace: heroNamespace,
             isPlayButtonFocused: $isPlayButtonFocused,
             onPlay: model.play,
-            onPlayTrailer: playTrailer,
             onToggleFavorite: model.toggleFavorite,
             onTogglePlayed: model.toggleItemPlayed
         )
     }
 
-    private func playTrailer() {
-        if let trailerURL = model.playTrailer() {
-            openURL(trailerURL)
+    private var selectedVersionTitle: String? {
+        model.versions.first { $0.id == model.selectedVersionID }?.versionTitle
+    }
+
+    /// Fetches the versions on the first press only, then opens the picker.
+    private func showVersions() {
+        guard !model.isLoadingVersions else { return }
+        Task {
+            await model.loadVersionsIfNeeded()
+            if model.versions.count > 1 { showingVersions = true }
         }
     }
+
 }
 
 #Preview {

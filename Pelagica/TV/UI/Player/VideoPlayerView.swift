@@ -15,7 +15,13 @@ struct VideoPlayerView: View {
     @StateObject private var session: PlaybackSession
 
     init(target: PlaybackTarget) {
-        _session = StateObject(wrappedValue: PlaybackSession(item: target.item, startTicks: target.startTicks, queue: target.queue, queueIndex: target.queueIndex))
+        _session = StateObject(wrappedValue: PlaybackSession(
+            item: target.item,
+            startTicks: target.startTicks,
+            mediaSourceID: target.mediaSourceID,
+            queue: target.queue,
+            queueIndex: target.queueIndex
+        ))
     }
 
     var body: some View {
@@ -43,8 +49,6 @@ struct VideoPlayerView: View {
                     title: session.title,
                     subtitle: session.subtitle,
                     overview: session.currentItem.overview,
-                    versions: session.versions,
-                    selectedVersionID: session.currentMediaSourceID,
                     audioStreams: session.audioStreams,
                     selectedAudioIndex: session.selectedAudioStreamIndex,
                     subtitleStreams: session.subtitleStreams,
@@ -53,7 +57,6 @@ struct VideoPlayerView: View {
                     outroRange: session.outroRange,
                     trickplay: session.trickplay,
                     playbackInfo: session.playbackInfo,
-                    onSelectVersion: session.selectVersion,
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
                     onClose: { dismiss() }

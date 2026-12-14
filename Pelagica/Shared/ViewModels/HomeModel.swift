@@ -17,6 +17,8 @@ final class HomeModel: ObservableObject {
     @Published private(set) var hasMediaBarSection = false
 
     private var appState: AppState?
+    /// The tab keeps this model alive, so a return to Home refreshes the progress rows only.
+    private var hasLoaded = false
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -29,6 +31,12 @@ final class HomeModel: ObservableObject {
             isLoadingConfig = false
             return
         }
+
+        guard !hasLoaded else {
+            await refreshProgressRows()
+            return
+        }
+        hasLoaded = true
 
         let allSections = HomeLayout.sections
 
@@ -80,6 +88,8 @@ final class HomeModel: ObservableObject {
 
     func refreshProgressRows() async {
         guard let client = appState?.client, !isLoadingConfig else { return }
+        // The player writes its own progress; refetching now only repeats that work.
+        guard appState?.remoteControl.isPlaying != true else { return }
 
         let sections = HomeLayout.sections.filter { section in
             if case .mediaBar = section { return false }
@@ -291,23 +301,27 @@ final class HomeModel: ObservableObject {
                     else { return (index, nil) }
 
                     do {
-                        let result = try await client.send(Paths.getItems(parameters: .init(
+                        // The server keeps a "latest" list per library, so this reads it
+                        // instead of scanning the whole library for every row.
+                        let items = try await client.send(Paths.getLatestMedia(parameters: .init(
                             userID: userID,
-                            locationTypes: [.fileSystem],
-                            limit: Self.rowLimit,
-                            isRecursive: true,
                             parentID: libraryID,
                             includeItemTypes: types,
-                            enableUserData: false
+                            enableImages: true,
+                            imageTypeLimit: 1,
+                            enableImageTypes: [.primary],
+                            enableUserData: false,
+                            // One extra tells us if the library holds more than the row shows.
+                            limit: Self.rowLimit + 1,
+                            isGroupItems: false
                         ))).value
-                        guard let items = result.items, !items.isEmpty else { return (index, nil) }
+                        guard !items.isEmpty else { return (index, nil) }
                         return (index, HomeRow(
                             title: name,
                             items: items,
-                            kind: .poster(detailText: Self.defaultDetailText, useThumb: false, autoPlayTrailers: false),
+                            kind: .poster(detailText: Self.defaultDetailText, useThumb: false),
                             libraryID: libraryID,
-                            collectionType: collectionType,
-                            totalItemCount: result.totalRecordCount
+                            collectionType: collectionType
                         ))
                     } catch {
                         return (index, nil)
@@ -430,7 +444,7 @@ private extension Optional where Wrapped == String {
 }
 
 enum HomeRowKind {
-    case poster(detailText: (BaseItemDto) -> String, useThumb: Bool, autoPlayTrailers: Bool)
+    case poster(detailText: (BaseItemDto) -> String, useThumb: Bool)
     case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?, useSeriesImage: Bool)
 }
 
@@ -442,8 +456,6 @@ struct HomeRow: Identifiable {
     /// Set for library rows, so "See All" can load the full library.
     var libraryID: String?
     var collectionType: CollectionType?
-    /// Server count for the library, so "See All" shows even when the row holds only 10 titles.
-    var totalItemCount: Int?
 
     var isEmpty: Bool { items.isEmpty }
 }

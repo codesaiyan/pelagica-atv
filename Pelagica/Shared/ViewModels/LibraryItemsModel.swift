@@ -95,6 +95,9 @@ final class LibraryItemsModel: ObservableObject {
             startIndex: items.count,
             limit: batchSize
         )
+        // The cards show the poster only.
+        parameters.imageTypeLimit = 1
+        parameters.enableImageTypes = [.primary]
         if let itemFilter = watchFilter.itemFilter {
             parameters.filters = [itemFilter]
         }
