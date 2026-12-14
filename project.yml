@@ -15,7 +15,7 @@ configs:
 packages:
   JellyfinSDK:
     url: https://github.com/jellyfin/jellyfin-sdk-swift
-    from: 3.1.0
+    from: 3.3.0
   AetherEngine:
     url: https://github.com/superuser404notfound/AetherEngine
     from: 7.82.0
