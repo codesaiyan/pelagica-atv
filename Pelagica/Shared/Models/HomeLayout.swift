@@ -6,32 +6,6 @@
 import Foundation
 import JellyfinAPI
 
-struct SectionItemsConfig {
-    var sortBy: [ItemSortBy]?
-    var libraryID: String?
-    var types: [BaseItemKind]?
-    var genres: [String]?
-    var tags: [String]?
-    var sortOrder: JellyfinAPI.SortOrder?
-    var limit: Int?
-    var isFavorite: Bool?
-    var isUnplayed: Bool?
-}
-
-enum DetailField {
-    case releaseYear
-    case releaseYearAndMonth
-    case releaseDate
-    case communityRating
-    case playDuration
-    case playEnd
-    case seasonCount
-    case episodeCount
-    case ageRating
-    case artist
-    case trackCount
-}
-
 enum ContinueWatchingTitleLine {
     case itemTitle
     case parentTitle
@@ -55,17 +29,7 @@ enum CollectionSortOption {
 
 struct MediaBarSection {
     var title: String?
-    var items: SectionItemsConfig?
     var showFavoriteButton: Bool?
-}
-
-struct ItemsSection {
-    var title: String?
-    var items: SectionItemsConfig?
-    var detailFields: [DetailField]?
-    var useThumbImage: Bool?
-    /// Only applies together with `useThumbImage`
-    var autoPlayTrailers: Bool?
 }
 
 struct ContinueWatchingSection {
@@ -92,17 +56,11 @@ struct ResumeSection {
     var useSeriesImage: Bool?
 }
 
-struct LibrariesSection {
-    var title: String?
-}
-
 enum HomeScreenSection {
     case mediaBar(MediaBarSection)
-    case items(ItemsSection)
     case continueWatching(ContinueWatchingSection)
     case nextUp(NextUpSection)
     case resume(ResumeSection)
-    case libraries(LibrariesSection)
     /// One row per library on the server.
     case libraryRows
 }
@@ -110,19 +68,12 @@ enum HomeScreenSection {
 /// The home screen rows, fixed in code.
 enum HomeLayout {
     static let sections: [HomeScreenSection] = [
-        .mediaBar(MediaBarSection(
-            items: SectionItemsConfig(sortBy: [.random], types: [.movie, .series]),
-            showFavoriteButton: true
-        )),
+        .mediaBar(MediaBarSection(showFavoriteButton: true)),
         .continueWatching(ContinueWatchingSection(
             title: "Continue Watching",
             titleLine: .itemTitleWithEpisodeInfo,
             detailLine: [.timeRemaining],
             limit: 20
-        )),
-        .items(ItemsSection(
-            title: "Favorites",
-            items: SectionItemsConfig(limit: 10, isFavorite: true)
         )),
         .libraryRows,
     ]

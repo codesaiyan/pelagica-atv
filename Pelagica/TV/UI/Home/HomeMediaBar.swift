@@ -194,7 +194,7 @@ struct HomeMediaBar: View {
     private var durationText: String? {
         if currentItem?.type == .series {
             let seasonCount = currentItem?.childCount ?? 1
-            return i18n.t("season_count", count: seasonCount)
+            return Strings.Common.seasonCount(seasonCount)
         }
 
         guard let ticks = currentItem?.runTimeTicks else { return nil }
@@ -226,7 +226,7 @@ struct HomeMediaBar: View {
     private var buttonsRow: some View {
         HStack(spacing: 20) {
             NavigationLink(value: currentItem.map { ItemDetailRoute(item: $0) }) {
-                Label(i18n.t("home:play"), systemImage: "play.fill")
+                Label(Strings.Home.play, systemImage: "play.fill")
             }
             .buttonStyle(DetailActionButtonStyle(emphasis: .primary))
             .prefersDefaultFocus(true, in: namespace)
@@ -234,7 +234,7 @@ struct HomeMediaBar: View {
 
             if showFavoriteButton {
                 Button(action: model.toggleFavorite) {
-                    Label(model.isFavorite ? i18n.t("item:unfavorite") : i18n.t("item:favorite"), systemImage: model.isFavorite ? "heart.fill" : "heart")
+                    Label(model.isFavorite ? Strings.Item.unfavorite : Strings.Item.favorite, systemImage: model.isFavorite ? "heart.fill" : "heart")
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
                 .disabled(model.isTogglingFavorite)

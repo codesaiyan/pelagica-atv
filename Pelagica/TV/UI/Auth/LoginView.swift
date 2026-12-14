@@ -20,13 +20,13 @@ struct LoginView: View {
             PelagicaHeader()
 
             VStack(alignment: .leading, spacing: 20) {
-                PelagicaField(placeholder: i18n.t("login:username"), text: $username, label: i18n.t("login:username"), contentType: .username)
-                PelagicaField(placeholder: i18n.t("login:password"), text: $password, isSecure: true, label: i18n.t("login:password"), contentType: .password, onCommit: signIn)
+                PelagicaField(placeholder: Strings.Login.username, text: $username, label: Strings.Login.username, contentType: .username)
+                PelagicaField(placeholder: Strings.Login.password, text: $password, isSecure: true, label: Strings.Login.password, contentType: .password, onCommit: signIn)
 
                 Button {
                     signIn()
                 } label: {
-                    Text(isLoggingIn ? i18n.t("login:logging_in") : i18n.t("login:login"))
+                    Text(isLoggingIn ? Strings.Login.loggingIn : Strings.Login.login)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .primary))
                 .disabled(username.isEmpty || isLoggingIn)
@@ -40,7 +40,7 @@ struct LoginView: View {
                 Button {
                     path.removeLast()
                 } label: {
-                    Text(i18n.t("back"))
+                    Text(Strings.Common.back)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .plain))
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -58,7 +58,7 @@ struct LoginView: View {
             do {
                 try await appState.signIn(server: server, username: username, password: password)
             } catch {
-                errorMessage = i18n.t("login:invalid_credentials")
+                errorMessage = Strings.Login.invalidCredentials
             }
         }
     }

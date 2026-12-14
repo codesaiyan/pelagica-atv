@@ -16,8 +16,8 @@ struct LibraryItemsView: View {
     @StateObject private var model: LibraryItemsModel
 
     init(library: BaseItemDto) {
-        title = library.name ?? i18n.t("item:unknown_library")
-        emptyMessage = i18n.t("library:no_items_description")
+        title = library.name ?? Strings.Item.unknownLibrary
+        emptyMessage = Strings.Library.noItemsDescription
         _model = StateObject(wrappedValue: LibraryItemsModel(query: .library(id: library.id, collectionType: library.collectionType)))
         isFilterable = library.collectionType == .movies || library.collectionType == .tvshows
     }
@@ -40,7 +40,6 @@ struct LibraryItemsView: View {
                         if isFilterable {
                             filterMenu
                         }
-                        sortMenu
                     }
                     .focusSection()
 
@@ -76,36 +75,17 @@ struct LibraryItemsView: View {
         }
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker(i18n.t("settings:sort_by"), selection: $model.sortBy) {
-                Label(i18n.t("library:sort_name"), systemImage: "textformat").tag(ItemSortBy.name)
-                Label(i18n.t("settings:collection_sort_Random"), systemImage: "dice.fill").tag(ItemSortBy.random)
-                Label(i18n.t("library:sort_community_rating"), systemImage: "star.fill").tag(ItemSortBy.communityRating)
-                Label(i18n.t("library:sort_date_added"), systemImage: "calendar.badge.plus").tag(ItemSortBy.dateCreated)
-                Label(i18n.t("item:release_date"), systemImage: "calendar").tag(ItemSortBy.premiereDate)
-            }
-
-            Picker(i18n.t("settings:sort_order"), selection: $model.sortOrder) {
-                Label(i18n.t("ascending"), systemImage: "arrow.up").tag(JellyfinAPI.SortOrder.ascending)
-                Label(i18n.t("descending"), systemImage: "arrow.down").tag(JellyfinAPI.SortOrder.descending)
-            }
-        } label: {
-            Label(i18n.t("settings:sort_by"), systemImage: "arrow.up.arrow.down")
-        }
-    }
-
     private var filterMenu: some View {
         Menu {
-            Picker(i18n.t("library:filter"), selection: $model.watchFilter) {
-                Label(i18n.t("live:filter_all"), systemImage: "square.grid.2x2").tag(LibraryItemsModel.WatchFilter.all)
-                Label(i18n.t("library:filter_unwatched"), systemImage: "circle").tag(LibraryItemsModel.WatchFilter.unwatched)
-                Label(i18n.t("library:filter_in_progress"), systemImage: "circle.lefthalf.filled").tag(LibraryItemsModel.WatchFilter.inProgress)
-                Label(i18n.t("library:filter_watched"), systemImage: "checkmark.circle.fill").tag(LibraryItemsModel.WatchFilter.watched)
+            Picker(Strings.Library.filter, selection: $model.watchFilter) {
+                Label(Strings.Live.filterAll, systemImage: "square.grid.2x2").tag(LibraryItemsModel.WatchFilter.all)
+                Label(Strings.Library.filterUnwatched, systemImage: "circle").tag(LibraryItemsModel.WatchFilter.unwatched)
+                Label(Strings.Library.filterInProgress, systemImage: "circle.lefthalf.filled").tag(LibraryItemsModel.WatchFilter.inProgress)
+                Label(Strings.Library.filterWatched, systemImage: "checkmark.circle.fill").tag(LibraryItemsModel.WatchFilter.watched)
             }
         } label: {
             Label(
-                i18n.t("library:filter"),
+                Strings.Library.filter,
                 systemImage: model.watchFilter == .all
                     ? "line.3.horizontal.decrease.circle"
                     : "line.3.horizontal.decrease.circle.fill"
@@ -119,7 +99,7 @@ struct LibraryItemsView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(.white.opacity(0.3))
             
-            Text(i18n.t("library:no_items_title"))
+            Text(Strings.Library.noItemsTitle)
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(.white)
             
@@ -130,7 +110,7 @@ struct LibraryItemsView: View {
             Button {
                 dismiss()
             } label: {
-                Text(i18n.t("back"))
+                Text(Strings.Common.back)
                     .font(.system(size: 20, weight: .medium))
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)

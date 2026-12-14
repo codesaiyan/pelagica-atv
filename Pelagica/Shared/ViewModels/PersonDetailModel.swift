@@ -39,7 +39,7 @@ final class PersonDetailModel: ObservableObject {
     // MARK: - Derived state
 
     var name: String {
-        person?.name ?? route.name ?? i18n.t("item:unknown_item")
+        person?.name ?? route.name ?? Strings.Item.unknownItem
     }
 
     var hasBiography: Bool {
@@ -59,7 +59,7 @@ final class PersonDetailModel: ObservableObject {
             if person.endDate == nil, let age = years(from: birth, to: .now) {
                 value += " (\(age))"
             }
-            facts.append(Fact(label: i18n.t("item:born"), value: value))
+            facts.append(Fact(label: Strings.Item.born, value: value))
         }
 
         if let death = person.endDate {
@@ -67,11 +67,11 @@ final class PersonDetailModel: ObservableObject {
             if let birth = person.premiereDate, let age = years(from: birth, to: death) {
                 value += " (\(age))"
             }
-            facts.append(Fact(label: i18n.t("item:died"), value: value))
+            facts.append(Fact(label: Strings.Item.died, value: value))
         }
 
         if let place = person.productionLocations?.first, !place.isEmpty {
-            facts.append(Fact(label: i18n.t("item:birth_place"), value: place))
+            facts.append(Fact(label: Strings.Item.birthPlace, value: place))
         }
 
         return facts
@@ -110,9 +110,7 @@ final class PersonDetailModel: ObservableObject {
             let result = try await client.send(Paths.getItems(parameters: .init(
                 userID: appState?.currentUser?.id,
                 isRecursive: true,
-                sortOrder: [.descending],
                 includeItemTypes: [.movie, .series],
-                sortBy: [.premiereDate, .sortName],
                 personIDs: [route.id]
             ))).value
             filmography = result.items ?? []

@@ -55,7 +55,7 @@ final class HomeModel: ObservableObject {
         await withTaskGroup(of: LoadResult.self) { group in
             if let mediaBarSection {
                 group.addTask {
-                    .mediaBar(await self.fetchItems(config: mediaBarSection.items, client: client, fallbackLimit: 10))
+                    .mediaBar(await self.fetchMediaBarItems(client: client))
                 }
             }
 
@@ -110,9 +110,6 @@ final class HomeModel: ObservableObject {
         switch section {
         case .continueWatching, .nextUp, .resume:
             return true
-        case .items(let section):
-            // Favorites change from the detail page, so the row must reload too.
-            return section.items?.isFavorite == true
         default:
             return false
         }
@@ -123,7 +120,7 @@ final class HomeModel: ObservableObject {
         case .continueWatching(let section):
             let items = await fetchContinueWatching(client: client, limit: section.limit.orDefaultLimit(20))
             return [HomeRow(
-                title: section.title.orDefault(i18n.t("home:continue_watching")),
+                title: section.title.orDefault(Strings.Home.continueWatching),
                 items: items,
                 kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
             )]
@@ -131,7 +128,7 @@ final class HomeModel: ObservableObject {
         case .nextUp(let section):
             let items = await fetchNextUp(client: client, limit: section.limit.orDefaultLimit(20))
             return [HomeRow(
-                title: section.title.orDefault(i18n.t("home:next_up")),
+                title: section.title.orDefault(Strings.Home.nextUp),
                 items: items,
                 kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
             )]
@@ -139,29 +136,10 @@ final class HomeModel: ObservableObject {
         case .resume(let section):
             let items = await fetchResume(client: client, limit: section.limit.orDefaultLimit(20))
             return [HomeRow(
-                title: section.title.orDefault(i18n.t("resume")),
+                title: section.title.orDefault(Strings.Common.resume),
                 items: items,
                 kind: .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine, useSeriesImage: section.useSeriesImage ?? false)
             )]
-
-        case .items(let section):
-            let items = await fetchItems(config: section.items, client: client, fallbackLimit: 20)
-            let fields = section.detailFields
-            let useThumb = section.useThumbImage ?? false
-            return [HomeRow(
-                title: section.title ?? "",
-                items: items,
-                kind: .poster(
-                    detailText: { Self.detailFieldsText(for: $0, fields: fields) },
-                    useThumb: useThumb,
-                    autoPlayTrailers: useThumb && section.autoPlayTrailers == true
-                )
-            )]
-
-        case .libraries(let section):
-            let items = await fetchLibraries(client: client)
-            guard !items.isEmpty else { return [] }
-            return [HomeRow(title: section.title.orDefault(i18n.t("home:libraries")), items: items, kind: .library)]
 
         case .libraryRows:
             return await fetchLibraryRows(client: client)
@@ -175,35 +153,16 @@ final class HomeModel: ObservableObject {
 
     private static let supportedLibraryCollectionTypes: Set<CollectionType> = [.movies, .tvshows, .boxsets]
 
-    private func fetchLibraries(client: JellyfinClient) async -> [BaseItemDto] {
-        guard let appState else { return [] }
-        let views = await appState.userViews(client: client) ?? []
-        return views.filter { view in
-            view.collectionType.map(Self.supportedLibraryCollectionTypes.contains) ?? false
-        }
-    }
-
-    private func fetchItems(config: SectionItemsConfig?, client: JellyfinClient, fallbackLimit: Int) async -> [BaseItemDto] {
+    private func fetchMediaBarItems(client: JellyfinClient) async -> [BaseItemDto] {
         guard let userID = appState?.currentUser?.id else { return [] }
-
-        var filters: [ItemFilter] = []
-        if config?.isUnplayed == true { filters.append(.isUnplayed) }
-
         do {
             let result = try await client.send(Paths.getItems(parameters: .init(
                 userID: userID,
                 locationTypes: [.fileSystem],
-                limit: config?.limit.orDefaultLimit(fallbackLimit) ?? fallbackLimit,
+                limit: Self.mediaBarLimit,
                 isRecursive: true,
-                sortOrder: [config?.sortOrder ?? .descending],
-                parentID: config?.libraryID,
                 fields: [.overview, .genres],
-                includeItemTypes: (config?.types?.isEmpty == false) ? config?.types : [.movie, .series],
-                filters: filters,
-                isFavorite: config?.isFavorite,
-                sortBy: config?.sortBy ?? [.random],
-                genres: config?.genres,
-                tags: config?.tags,
+                includeItemTypes: [.movie, .series],
                 enableUserData: true
             ))).value
             return result.items ?? []
@@ -219,7 +178,6 @@ final class HomeModel: ObservableObject {
                 let result = try await client.send(Paths.getResumeItems(parameters: .init(
                     userID: userID,
                     limit: limit,
-                    fields: [.overview],
                     enableUserData: true,
                     includeItemTypes: [.movie, .episode]
                 ))).value
@@ -253,7 +211,6 @@ final class HomeModel: ObservableObject {
             let result = try await client.send(Paths.getNextUp(parameters: .init(
                 userID: userID,
                 limit: limit,
-                fields: [.overview],
                 enableUserData: true,
                 enableResumable: enableResumable
             ))).value
@@ -273,7 +230,6 @@ final class HomeModel: ObservableObject {
             let result = try await client.send(Paths.getResumeItems(parameters: .init(
                 userID: userID,
                 limit: limit,
-                fields: [.overview],
                 enableUserData: true,
             ))).value
             return result.items ?? []
@@ -282,7 +238,9 @@ final class HomeModel: ObservableObject {
         }
     }
 
-    private static let rowLimit = 50
+    /// Same count as the row shows. See All asks the server on its own.
+    private static let rowLimit = 10
+    private static let mediaBarLimit = 10
 
     private static let libraryItemTypes: [CollectionType: [BaseItemKind]] = [
         .movies: [.movie],
@@ -339,9 +297,8 @@ final class HomeModel: ObservableObject {
                             limit: Self.rowLimit,
                             isRecursive: true,
                             parentID: libraryID,
-                            fields: [.overview, .genres],
                             includeItemTypes: types,
-                            enableUserData: true
+                            enableUserData: false
                         ))).value
                         guard let items = result.items, !items.isEmpty else { return (index, nil) }
                         return (index, HomeRow(
@@ -349,7 +306,8 @@ final class HomeModel: ObservableObject {
                             items: items,
                             kind: .poster(detailText: Self.defaultDetailText, useThumb: false, autoPlayTrailers: false),
                             libraryID: libraryID,
-                            collectionType: collectionType
+                            collectionType: collectionType,
+                            totalItemCount: result.totalRecordCount
                         ))
                     } catch {
                         return (index, nil)
@@ -367,10 +325,8 @@ final class HomeModel: ObservableObject {
 
     nonisolated private static func skeletonKind(for section: HomeScreenSection) -> HomeSlot.SkeletonKind {
         switch section {
-        case .continueWatching, .nextUp, .resume, .libraries:
+        case .continueWatching, .nextUp, .resume:
             return .landscape
-        case .items(let section):
-            return section.useThumbImage == true ? .landscape : .poster
         case .mediaBar, .libraryRows:
             return .poster
         }
@@ -379,15 +335,11 @@ final class HomeModel: ObservableObject {
     nonisolated private static func placeholderTitle(for section: HomeScreenSection) -> String? {
         switch section {
         case .continueWatching(let section):
-            return section.title.orDefault(i18n.t("home:continue_watching"))
+            return section.title.orDefault(Strings.Home.continueWatching)
         case .nextUp(let section):
-            return section.title.orDefault(i18n.t("home:next_up"))
+            return section.title.orDefault(Strings.Home.nextUp)
         case .resume(let section):
-            return section.title.orDefault(i18n.t("resume"))
-        case .items(let section):
-            return section.title ?? ""
-        case .libraries(let section):
-            return section.title.orDefault(i18n.t("home:libraries"))
+            return section.title.orDefault(Strings.Common.resume)
         case .mediaBar, .libraryRows:
             return nil
         }
@@ -400,12 +352,12 @@ final class HomeModel: ObservableObject {
     }
 
     nonisolated static func titleLineText(for item: BaseItemDto, titleLine: ContinueWatchingTitleLine?) -> String {
-        let fallbackName = item.name ?? item.seriesName ?? i18n.t("no_title")
+        let fallbackName = item.name ?? item.seriesName ?? Strings.Common.noTitle
         switch titleLine ?? .itemTitleWithEpisodeInfo {
         case .itemTitle:
-            return item.name ?? i18n.t("no_title")
+            return item.name ?? Strings.Common.noTitle
         case .parentTitle:
-            return item.seriesName ?? item.name ?? i18n.t("no_title")
+            return item.seriesName ?? item.name ?? Strings.Common.noTitle
         case .itemTitleWithEpisodeInfo:
             if item.seriesID != nil, let season = item.parentIndexNumber, let episode = item.indexNumber {
                 return "S\(season):E\(episode) - \(fallbackName)"
@@ -421,11 +373,11 @@ final class HomeModel: ObservableObject {
             case .progressPercentage:
                 guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
                 let watched = item.userData?.playbackPositionTicks ?? 0
-                return i18n.t("home:progress_watched", ["percent": Int(Double(watched) / Double(runtime) * 100)])
+                return Strings.Home.progressWatched(Int(Double(watched) / Double(runtime) * 100))
             case .timeRemaining:
                 guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
                 let watched = item.userData?.playbackPositionTicks ?? 0
-                return i18n.t("home:time_remaining", ["time": readableTime(ticks: max(runtime - watched, 0))])
+                return Strings.Home.timeRemaining(readableTime(ticks: max(runtime - watched, 0)))
             case .endsAt:
                 guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
                 let watched = item.userData?.playbackPositionTicks ?? 0
@@ -433,7 +385,7 @@ final class HomeModel: ObservableObject {
                 let endsAt = Date().addingTimeInterval(remainingSeconds)
                 let formatter = DateFormatter()
                 formatter.timeStyle = .short
-                return i18n.t("ends_at", ["date": formatter.string(from: endsAt)])
+                return Strings.Common.endsAt(formatter.string(from: endsAt))
             case .episodeInfo:
                 guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
                 return "S\(season):E\(episode)"
@@ -441,42 +393,6 @@ final class HomeModel: ObservableObject {
                 return item.seriesName
             case .none:
                 return nil
-            }
-        }
-        return parts.joined(separator: " • ")
-    }
-
-    nonisolated static func detailFieldsText(for item: BaseItemDto, fields: [DetailField]?) -> String {
-        guard let fields, !fields.isEmpty else { return defaultDetailText(item) }
-        let parts: [String] = fields.compactMap { field in
-            switch field {
-            case .releaseYear:
-                return item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) }
-            case .releaseYearAndMonth, .releaseDate:
-                guard let date = item.premiereDate else { return nil }
-                let formatter = DateFormatter()
-                formatter.setLocalizedDateFormatFromTemplate(field == .releaseDate ? "MMMMdyyyy" : "MMMMyyyy")
-                return formatter.string(from: date)
-            case .communityRating:
-                return item.communityRating.map { String(format: "★ %.1f", $0) }
-            case .playDuration:
-                return item.runTimeTicks.map { readableTime(ticks: $0) }
-            case .playEnd:
-                guard let runtime = item.runTimeTicks else { return nil }
-                let endsAt = Date().addingTimeInterval(Double(runtime) / 10_000_000)
-                let formatter = DateFormatter()
-                formatter.timeStyle = .short
-                return i18n.t("ends_at", ["date": formatter.string(from: endsAt)])
-            case .seasonCount:
-                return item.childCount.map { i18n.t("season_count", count: $0) }
-            case .episodeCount:
-                return item.recursiveItemCount.map { i18n.t("episode_count", count: $0) }
-            case .ageRating:
-                return item.officialRating
-            case .artist:
-                return item.albumArtist
-            case .trackCount:
-                return item.childCount.map { i18n.t("home:track_count", count: $0) }
             }
         }
         return parts.joined(separator: " • ")
@@ -516,7 +432,6 @@ private extension Optional where Wrapped == String {
 enum HomeRowKind {
     case poster(detailText: (BaseItemDto) -> String, useThumb: Bool, autoPlayTrailers: Bool)
     case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?, useSeriesImage: Bool)
-    case library
 }
 
 struct HomeRow: Identifiable {
@@ -527,6 +442,8 @@ struct HomeRow: Identifiable {
     /// Set for library rows, so "See All" can load the full library.
     var libraryID: String?
     var collectionType: CollectionType?
+    /// Server count for the library, so "See All" shows even when the row holds only 10 titles.
+    var totalItemCount: Int?
 
     var isEmpty: Bool { items.isEmpty }
 }

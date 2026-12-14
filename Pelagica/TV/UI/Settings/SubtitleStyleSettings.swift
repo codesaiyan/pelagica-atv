@@ -12,30 +12,30 @@ struct SubtitleStyleSettings: View {
         VStack(alignment: .leading, spacing: 16) {
             SubtitleStylePreview(style: store.style)
 
-            row(i18n.t("settings:size")) {
-                picker(\.textSize, title: i18n.t("settings:size")) { $0.label }
+            row(Strings.Settings.size) {
+                picker(\.textSize, title: Strings.Settings.size) { $0.label }
             }
-            row(i18n.t("settings:subtitle_font")) {
-                picker(\.font, title: i18n.t("settings:subtitle_font")) { $0.label }
+            row(Strings.Settings.subtitleFont) {
+                picker(\.font, title: Strings.Settings.subtitleFont) { $0.label }
             }
-            row(i18n.t("settings:subtitle_color")) {
-                picker(\.textColor, title: i18n.t("settings:subtitle_color")) { $0.label }
+            row(Strings.Settings.subtitleColor) {
+                picker(\.textColor, title: Strings.Settings.subtitleColor) { $0.label }
             }
-            row(i18n.t("settings:subtitle_edge")) {
-                picker(\.edge, title: i18n.t("settings:subtitle_edge")) { $0.label }
+            row(Strings.Settings.subtitleEdge) {
+                picker(\.edge, title: Strings.Settings.subtitleEdge) { $0.label }
             }
-            row(i18n.t("settings:subtitle_background")) {
-                picker(\.background, title: i18n.t("settings:subtitle_background")) { $0.label }
+            row(Strings.Settings.subtitleBackground) {
+                picker(\.background, title: Strings.Settings.subtitleBackground) { $0.label }
             }
 
             Toggle(isOn: binding(\.isBold)) {
-                Text(i18n.t("settings:subtitle_bold"))
+                Text(Strings.Settings.subtitleBold)
             }
             .toggleStyle(PelagicaToggleStyle())
             .padding(.horizontal, -20)
 
             HStack(spacing: 15) {
-                Text(i18n.t("settings:subtitle_style_description"))
+                Text(Strings.Settings.subtitleStyleDescription)
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
 
@@ -44,7 +44,7 @@ struct SubtitleStyleSettings: View {
                 Button {
                     store.reset()
                 } label: {
-                    Text(i18n.t("settings:subtitle_style_reset"))
+                    Text(Strings.Settings.subtitleStyleReset)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
                 .frame(maxWidth: 250)
@@ -100,7 +100,7 @@ private struct SubtitleStylePreview: View {
                 endPoint: .bottomTrailing
             )
 
-            Text(i18n.t("settings:subtitle_preview_text"))
+            Text(Strings.Settings.subtitlePreviewText)
                 .font(.custom(style.font.familyName, size: style.pointSize * 0.33))
                 .fontWeight(style.isBold ? .bold : .regular)
                 .foregroundStyle(Color(rgb: style.textColor.rgb))

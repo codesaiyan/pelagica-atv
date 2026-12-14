@@ -41,7 +41,7 @@ struct QuickConnectView: View {
                             .font(.system(size: 64, weight: .bold, design: .monospaced))
                             .tracking(20)
                             .foregroundStyle(.white)
-                        Text(i18n.t("login:quick_connect_qr_instructions", ["server": server.url.absoluteString]))
+                        Text(Strings.Login.quickConnectQrInstructions(server.url.absoluteString))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .font(.system(size: 24))
@@ -51,7 +51,7 @@ struct QuickConnectView: View {
                     model.stop()
                     path.removeLast()
                 } label: {
-                    Text(i18n.t("back"))
+                    Text(Strings.Common.back)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
             }

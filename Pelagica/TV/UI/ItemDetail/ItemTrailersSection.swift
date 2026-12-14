@@ -12,7 +12,7 @@ struct ItemTrailersSection: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(i18n.t("item:trailers"))
+            Text(Strings.Item.trailers)
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 90)
@@ -55,7 +55,7 @@ private struct TrailerCard: View {
             }
             .buttonStyle(.card)
             
-            Text(trailer.name ?? i18n.t("item:unknown_item"))
+            Text(trailer.name ?? Strings.Item.unknownItem)
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)

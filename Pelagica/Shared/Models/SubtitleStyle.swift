@@ -95,12 +95,12 @@ struct SubtitleStyle: Codable, Hashable {
 extension SubtitleStyle.TextSize {
     var label: String {
         switch self {
-        case .smaller: i18n.t("settings:subtitle_size_smaller")
-        case .small: i18n.t("settings:small")
-        case .normal: i18n.t("settings:medium")
-        case .large: i18n.t("settings:large")
-        case .larger: i18n.t("settings:subtitle_size_larger")
-        case .extraLarge: i18n.t("settings:xlarge")
+        case .smaller: Strings.Settings.subtitleSizeSmaller
+        case .small: Strings.Settings.small
+        case .normal: Strings.Settings.medium
+        case .large: Strings.Settings.large
+        case .larger: Strings.Settings.subtitleSizeLarger
+        case .extraLarge: Strings.Settings.xlarge
         }
     }
 }
@@ -118,11 +118,11 @@ extension SubtitleStyle.Font {
 
     var label: String {
         switch self {
-        case .standard: i18n.t("item:default")
-        case .rounded: i18n.t("settings:subtitle_font_rounded")
-        case .serif: i18n.t("settings:subtitle_font_serif")
-        case .typewriter: i18n.t("settings:subtitle_font_typewriter")
-        case .monospace: i18n.t("settings:subtitle_font_monospace")
+        case .standard: Strings.Item.defaultValue
+        case .rounded: Strings.Settings.subtitleFontRounded
+        case .serif: Strings.Settings.subtitleFontSerif
+        case .typewriter: Strings.Settings.subtitleFontTypewriter
+        case .monospace: Strings.Settings.subtitleFontMonospace
         }
     }
 }
@@ -140,11 +140,11 @@ extension SubtitleStyle.TextColor {
 
     var label: String {
         switch self {
-        case .white: i18n.t("settings:subtitle_color_white")
-        case .yellow: i18n.t("settings:subtitle_color_yellow")
-        case .cyan: i18n.t("settings:subtitle_color_cyan")
-        case .green: i18n.t("settings:subtitle_color_green")
-        case .gray: i18n.t("settings:subtitle_color_gray")
+        case .white: Strings.Settings.subtitleColorWhite
+        case .yellow: Strings.Settings.subtitleColorYellow
+        case .cyan: Strings.Settings.subtitleColorCyan
+        case .green: Strings.Settings.subtitleColorGreen
+        case .gray: Strings.Settings.subtitleColorGray
         }
     }
 }
@@ -152,10 +152,10 @@ extension SubtitleStyle.TextColor {
 extension SubtitleStyle.Edge {
     var label: String {
         switch self {
-        case .none: i18n.t("settings:subtitle_edge_none")
-        case .outline: i18n.t("settings:subtitle_edge_outline")
-        case .dropShadow: i18n.t("settings:subtitle_edge_drop_shadow")
-        case .outlineAndShadow: i18n.t("settings:subtitle_edge_outline_shadow")
+        case .none: Strings.Settings.subtitleEdgeNone
+        case .outline: Strings.Settings.subtitleEdgeOutline
+        case .dropShadow: Strings.Settings.subtitleEdgeDropShadow
+        case .outlineAndShadow: Strings.Settings.subtitleEdgeOutlineShadow
         }
     }
 }
@@ -163,9 +163,9 @@ extension SubtitleStyle.Edge {
 extension SubtitleStyle.Background {
     var label: String {
         switch self {
-        case .none: i18n.t("settings:subtitle_background_none")
-        case .translucent: i18n.t("settings:subtitle_background_translucent")
-        case .opaque: i18n.t("settings:subtitle_background_opaque")
+        case .none: Strings.Settings.subtitleBackgroundNone
+        case .translucent: Strings.Settings.subtitleBackgroundTranslucent
+        case .opaque: Strings.Settings.subtitleBackgroundOpaque
         }
     }
 }

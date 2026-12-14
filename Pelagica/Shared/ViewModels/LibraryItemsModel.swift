@@ -12,6 +12,8 @@ import JellyfinAPI
 final class LibraryItemsModel: ObservableObject {
     enum Query {
         case library(id: String?, collectionType: CollectionType?)
+        /// All favorites of one type, for a "See All" page.
+        case favorites(type: BaseItemKind)
     }
 
     enum WatchFilter: String, CaseIterable {
@@ -36,12 +38,8 @@ final class LibraryItemsModel: ObservableObject {
     @Published private(set) var totalCount: Int?
     @Published private(set) var isLoadingMore = false
     @Published private(set) var errorMessage: String?
-    @Published var sortBy: ItemSortBy = .dateCreated
-    @Published var sortOrder: JellyfinAPI.SortOrder = .descending
     /// Optional filter, so a caller can ask for exactly the same set as another request.
     var locationTypes: [LocationType]?
-    /// Sends no sort, so the server picks the order.
-    var usesServerOrder = false
     @Published var watchFilter: WatchFilter = .all
 
     private var loadedQueryKey: String?
@@ -65,11 +63,11 @@ final class LibraryItemsModel: ObservableObject {
         return items.count < totalCount
     }
 
-    /// Changes whenever sorting or filtering does, so the view can reload with `.task(id:)`.
-    var queryKey: String { "\(sortBy.rawValue)|\(sortOrder.rawValue)|\(watchFilter.rawValue)" }
+    /// Changes whenever the filter does, so the view can reload with `.task(id:)`.
+    var queryKey: String { watchFilter.rawValue }
 
-    func reload() async {
-        guard loadedQueryKey != queryKey else { return }
+    func reload(force: Bool = false) async {
+        guard force || loadedQueryKey != queryKey else { return }
         items = []
         inProgressIDs = nil
         errorMessage = nil
@@ -95,9 +93,7 @@ final class LibraryItemsModel: ObservableObject {
             userID: appState?.currentUser?.id,
             locationTypes: locationTypes,
             startIndex: items.count,
-            limit: batchSize,
-            sortOrder: usesServerOrder ? nil : [sortOrder],
-            sortBy: usesServerOrder ? nil : [sortBy]
+            limit: batchSize
         )
         if let itemFilter = watchFilter.itemFilter {
             parameters.filters = [itemFilter]
@@ -116,6 +112,10 @@ final class LibraryItemsModel: ObservableObject {
             default:
                 parameters.isRecursive = false
             }
+        case .favorites(let type):
+            parameters.isRecursive = true
+            parameters.includeItemTypes = [type]
+            parameters.filters = (parameters.filters ?? []) + [.isFavorite]
         }
         do {
             if watchFilter == .inProgress {
@@ -143,7 +143,7 @@ final class LibraryItemsModel: ObservableObject {
             guard !Task.isCancelled else { return }
             if error is CancellationError { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
-            errorMessage = i18n.t("library:load_items_error")
+            errorMessage = Strings.Library.loadItemsError
         }
     }
 

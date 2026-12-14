@@ -13,11 +13,11 @@ struct LicensesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(i18n.t("settings:open_source_licenses_title"))
+                        Text(Strings.Settings.openSourceLicensesTitle)
                             .font(.system(size: 40, weight: .bold))
                             .foregroundStyle(.white)
 
-                        Text(i18n.t("settings:pelagica_license_notice", ["license": "GPL-3.0", "url": "github.com/PelagicaApp/pelagica-atv"]))
+                        Text(Strings.Settings.pelagicaLicenseNotice("GPL-3.0", "github.com/PelagicaApp/pelagica-atv"))
                             .font(.system(size: 22))
                             .foregroundStyle(.secondary)
                     }

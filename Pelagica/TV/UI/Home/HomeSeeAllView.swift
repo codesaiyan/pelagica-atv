@@ -8,8 +8,8 @@ import SwiftUI
 
 /// The 11th card of a home row that has more than 10 titles.
 /// Same poster shape as an `ItemCard`, so it lines up with the card next to it.
-struct HomeSeeAllCard: View {
-    let route: HomeSeeAllRoute
+struct HomeSeeAllCard<Route: Hashable>: View {
+    let route: Route
 
     private let cornerRadius: CGFloat = 16
 
@@ -100,7 +100,6 @@ struct HomeSeeAllView: View {
         .task {
             model.bind(appState: appState)
             // Same request as the home row: no sort, and the same file filter.
-            model.usesServerOrder = true
             model.locationTypes = [.fileSystem]
             await model.reload()
         }

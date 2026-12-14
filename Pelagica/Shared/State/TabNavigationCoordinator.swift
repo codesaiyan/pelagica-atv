@@ -11,7 +11,7 @@ import SwiftUI
 
 enum MainTab: Hashable {
     case home
-    case library
+    case favorites
     case search
     case settings
 }
@@ -19,19 +19,13 @@ enum MainTab: Hashable {
 @MainActor
 final class TabNavigationCoordinator: ObservableObject {
     @Published var selectedTab: MainTab = .home
-    @Published var pendingLibrary: BaseItemDto?
 
     @Published var homePath = NavigationPath()
-    @Published var libraryPath = NavigationPath()
+    @Published var favoritesPath = NavigationPath()
     @Published var searchPath = NavigationPath()
 
     @Published var pendingSearchQuery: String?
     @Published var playbackTarget: PlaybackTarget?
-
-    func openLibrary(_ library: BaseItemDto) {
-        selectedTab = .library
-        pendingLibrary = library
-    }
 
     // MARK: - Deep links
 
@@ -55,10 +49,7 @@ final class TabNavigationCoordinator: ObservableObject {
 
         case .library(let id):
             let library = await fetchItem(id, appState: appState) ?? BaseItemDto(id: id)
-            selectedTab = .library
-            var path = NavigationPath()
-            path.append(library)
-            libraryPath = path
+            push(ItemDetailRoute(item: library))
 
         case .play(let id):
             guard let item = await fetchItem(id, appState: appState) else {
@@ -77,17 +68,12 @@ final class TabNavigationCoordinator: ObservableObject {
         selectedTab = tab
     }
 
-    /// Opens the route on top of the Library tab's root when it's selected, otherwise on Home.
-    /// Search is skipped since its active search field blocks programmatic pushes.
+    /// Opens the route on the Home tab. Search is skipped since its search field blocks pushes.
     private func push<Route: Hashable>(_ route: Route) {
         var path = NavigationPath()
         path.append(route)
-        if selectedTab == .library {
-            libraryPath = path
-        } else {
-            selectedTab = .home
-            homePath = path
-        }
+        selectedTab = .home
+        homePath = path
     }
 
     private func fetchItem(_ id: String, appState: AppState) async -> BaseItemDto? {

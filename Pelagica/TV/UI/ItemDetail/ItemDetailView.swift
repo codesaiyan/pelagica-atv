@@ -16,14 +16,69 @@ struct ItemDetailView: View {
     @Namespace private var seasonsNamespace
     @Namespace private var episodesNamespace
     @Namespace private var similarNamespace
-    @Namespace private var boxSetNamespace
     @FocusState private var isPlayButtonFocused: Bool
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 40), count: 6)
 
     init(item: BaseItemDto) {
         _model = StateObject(wrappedValue: ItemDetailModel(item: item))
     }
 
     var body: some View {
+        Group {
+            if model.item.type == .boxSet {
+                boxSetBody
+            } else {
+                detailBody
+            }
+        }
+        .task {
+            model.bind(appState: appState)
+            await model.load()
+        }
+        .fullScreenCover(item: $model.playbackTarget) { target in
+            VideoPlayerView(target: target)
+                .ignoresSafeArea()
+        }
+        .onChange(of: model.playbackTarget == nil) { wasNilBefore, isNilNow in
+            guard isNilNow, !wasNilBefore else { return }
+            Task { await model.playbackEnded() }
+        }
+    }
+
+    /// A box set is a list of titles: no play button, no sort, 6 cards per row.
+    private var boxSetBody: some View {
+        ZStack {
+            PelagicaBackground()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    Text(model.item.name ?? Strings.Common.noTitle)
+                        .font(.system(size: 40, weight: .bold))
+                        .foregroundStyle(.white)
+
+                    LazyVGrid(columns: columns, spacing: 60) {
+                        ForEach(model.boxSetItems) { item in
+                            ItemCard(item: item)
+                                .onAppear { model.loadMoreBoxSetItemsIfNeeded(current: item) }
+                        }
+
+                        if model.isLoadingMoreBoxSetItems {
+                            ForEach(0..<6, id: \.self) { _ in
+                                SkeletonView()
+                                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            }
+                        }
+                    }
+                    .focusSection()
+                }
+                .padding(60)
+            }
+        }
+    }
+
+    private var detailBody: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 60) {
@@ -42,14 +97,6 @@ struct ItemDetailView: View {
                             onPlayEpisode: model.startPlayback,
                             onTogglePlayed: model.togglePlayed,
                             onSelectSeason: { await model.loadEpisodes(seasonID: $0) }
-                        )
-                    }
-
-                    if model.item.type == .boxSet, !model.boxSetItems.isEmpty {
-                        ItemDetailBoxSetSection(
-                            items: model.boxSetItems,
-                            nextItemID: model.nextBoxSetItem?.id,
-                            namespace: boxSetNamespace
                         )
                     }
 
@@ -76,19 +123,6 @@ struct ItemDetailView: View {
             }
         }
         .ignoresSafeArea()
-        .background(PelagicaBackground())
-        .task {
-            model.bind(appState: appState)
-            await model.load()
-        }
-        .fullScreenCover(item: $model.playbackTarget) { target in
-            VideoPlayerView(target: target)
-                .ignoresSafeArea()
-        }
-        .onChange(of: model.playbackTarget == nil) { wasNilBefore, isNilNow in
-            guard isNilNow, !wasNilBefore else { return }
-            Task { await model.playbackEnded() }
-        }
     }
 
     private var heroSection: some View {

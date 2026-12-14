@@ -28,18 +28,27 @@ final class SearchModel: ObservableObject {
     }
 
     /// Runs the current query after a short debounce. Call from `.task(id: query)` so typing cancels it.
+    /// An empty box shows nothing: a request without a search term returns unrelated items.
     func search() async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else {
+            results = []
+            errorMessage = nil
+            isLoading = false
+            return
+        }
+
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
 
         results = []
         errorMessage = nil
         isLoading = true
-        await searchJellyfin()
+        await searchJellyfin(term: term)
         isLoading = false
     }
 
-    private func searchJellyfin() async {
+    private func searchJellyfin(term: String) async {
         guard let client = appState?.client else { return }
         do {
             let result = try await client.send(Paths.getItems(parameters: .init(
@@ -47,7 +56,7 @@ final class SearchModel: ObservableObject {
                 locationTypes: [LocationType.fileSystem],
                 limit: resultsCount,
                 isRecursive: true,
-                searchTerm: query,
+                searchTerm: term,
                 fields: [.overview, .parentID],
                 includeItemTypes: [.movie, .series],
                 enableUserData: true,
@@ -57,7 +66,7 @@ final class SearchModel: ObservableObject {
         } catch {
             guard !Task.isCancelled else { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
-            errorMessage = i18n.t("search:error_occurred_while_searching")
+            errorMessage = Strings.Search.errorOccurredWhileSearching
         }
     }
 }

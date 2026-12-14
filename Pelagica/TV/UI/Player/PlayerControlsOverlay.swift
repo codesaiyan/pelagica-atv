@@ -12,8 +12,8 @@ enum SkipSegmentKind {
 
     var title: String {
         switch self {
-        case .intro: return i18n.t("player:skipIntro")
-        case .outro: return i18n.t("player:skipOutro")
+        case .intro: return Strings.Player.skipintro
+        case .outro: return Strings.Player.skipoutro
         }
     }
 }
@@ -329,7 +329,7 @@ struct PlayerControlsOverlay: View {
                 Button {
                     togglePanel(.versions)
                 } label: {
-                    Label(i18n.t("player:versions"), systemImage: "film.stack")
+                    Label(Strings.Player.versions, systemImage: "film.stack")
                 }
                 .focused($focusedField, equals: .versions)
             }
@@ -338,7 +338,7 @@ struct PlayerControlsOverlay: View {
                 Button {
                     togglePanel(.audio)
                 } label: {
-                    Label(i18n.t("player:audioTracks"), systemImage: "waveform")
+                    Label(Strings.Player.audiotracks, systemImage: "waveform")
                 }
                 .focused($focusedField, equals: .audio)
             }
@@ -347,7 +347,7 @@ struct PlayerControlsOverlay: View {
                 Button {
                     togglePanel(.subtitles)
                 } label: {
-                    Label(i18n.t("subtitles"), systemImage: "captions.bubble")
+                    Label(Strings.Common.subtitles, systemImage: "captions.bubble")
                 }
                 .focused($focusedField, equals: .subtitles)
             }
@@ -410,7 +410,7 @@ struct PlayerControlsOverlay: View {
         case .audio:
             return audioStreams.map { TrackOption(streamIndex: $0.index, title: audioTitle(for: $0)) }
         case .subtitles:
-            return [TrackOption(streamIndex: nil, title: i18n.t("player:off"))]
+            return [TrackOption(streamIndex: nil, title: Strings.Player.off)]
                 + subtitleStreams.map { TrackOption(streamIndex: $0.index, title: subtitleTitle(for: $0)) }
         }
     }
@@ -474,11 +474,11 @@ struct PlayerControlsOverlay: View {
     }
 
     private func audioTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(i18n.t("item:audio")) \(stream.index ?? 0)"
+        stream.displayTitle ?? stream.language ?? "\(Strings.Item.audio) \(stream.index ?? 0)"
     }
 
     private func subtitleTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(i18n.t("item:subtitle")) \(stream.index ?? 0)"
+        stream.displayTitle ?? stream.language ?? "\(Strings.Item.subtitle) \(stream.index ?? 0)"
     }
 
     // MARK: Visibility

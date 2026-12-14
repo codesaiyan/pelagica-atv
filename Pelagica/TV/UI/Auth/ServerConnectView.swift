@@ -17,15 +17,15 @@ struct ServerConnectView: View {
             PelagicaHeader()
 
             VStack(alignment: .leading, spacing: 16) {
-                Text(i18n.t("login:enter_manually"))
+                Text(Strings.Login.enterManually)
                     .foregroundStyle(.secondary)
 
-                PelagicaField(placeholder: "jellyfin.example.com", text: $model.address, label: i18n.t("login:server_address"), contentType: .URL, onCommit: connectManually)
+                PelagicaField(placeholder: "jellyfin.example.com", text: $model.address, label: Strings.Login.serverAddress, contentType: .URL, onCommit: connectManually)
 
                 Button {
                     connectManually()
                 } label: {
-                    Text(model.isConnecting ? i18n.t("login:connecting") : i18n.t("login:connect"))
+                    Text(model.isConnecting ? Strings.Login.connecting : Strings.Login.connect)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .primary))
                 .disabled(!model.canConnect)
@@ -40,7 +40,7 @@ struct ServerConnectView: View {
                     Button {
                         appState.cancelAddingProfile()
                     } label: {
-                        Text(i18n.t("profiles:back_to_profiles"))
+                        Text(Strings.Profiles.backToProfiles)
                     }
                     .buttonStyle(PelagicaButtonStyle(emphasis: .plain))
                 }
@@ -49,7 +49,7 @@ struct ServerConnectView: View {
 
             if !model.discoveredServers.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(i18n.t("login:discovered_servers"))
+                    Text(Strings.Login.discoveredServers)
                         .foregroundStyle(.secondary)
 
                     VStack(spacing: 12) {

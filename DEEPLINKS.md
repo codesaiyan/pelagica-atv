@@ -6,8 +6,8 @@ If you aren't signed in yet, the link opens once you are.
 | Link | Opens |
 | --- | --- |
 | `pelagica://home` | Home tab |
-| `pelagica://library` | Library tab |
-| `pelagica://library/{libraryId}` | A library's items |
+| `pelagica://library` | Home tab |
+| `pelagica://library/{libraryId}` | The detail page of that library item |
 | `pelagica://search` | Search tab |
 | `pelagica://search?q={query}` | Search with the query filled in |
 | `pelagica://settings` | Settings tab |

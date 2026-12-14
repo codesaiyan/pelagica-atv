@@ -141,7 +141,7 @@ struct PersonDetailView: View {
     private var filmographySection: some View {
         if model.isLoadingFilmography || !model.filmography.isEmpty {
             VStack(alignment: .leading, spacing: 24) {
-                Text(i18n.t("item:filmography"))
+                Text(Strings.Item.filmography)
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(.white)
 

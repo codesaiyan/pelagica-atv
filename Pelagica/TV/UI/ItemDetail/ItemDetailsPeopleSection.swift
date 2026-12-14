@@ -11,7 +11,7 @@ struct ItemDetailsPeopleSection: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(i18n.t("item:cast_and_crew"))
+            Text(Strings.Item.castAndCrew)
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 90)
@@ -47,7 +47,7 @@ private struct PersonCard: View {
             .buttonBorderShape(.circle)
             
             VStack(spacing: 4) {
-                Text(person.name ?? i18n.t("item:unknown_item"))
+                Text(person.name ?? Strings.Item.unknownItem)
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(.white)
                 

@@ -32,10 +32,10 @@ struct VideoPlayerView: View {
 
             if session.didFailToResolve {
                 VStack(spacing: 24) {
-                    Text(i18n.t("player:playbackDecodeErrorFailed"))
+                    Text(Strings.Player.playbackdecodeerrorfailed)
                         .font(.title2)
                         .foregroundStyle(.white)
-                    Button(i18n.t("close")) { dismiss() }
+                    Button(Strings.Common.close) { dismiss() }
                 }
             } else if session.isLoaded {
                 PlayerControlsOverlay(

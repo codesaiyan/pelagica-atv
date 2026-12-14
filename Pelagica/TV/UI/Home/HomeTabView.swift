@@ -118,7 +118,8 @@ struct HomeTabView: View {
                         .frame(width: useThumb ? 420 : 280)
                 }
 
-                if row.items.count > Self.rowDisplayLimit, let libraryID = row.libraryID, let collectionType = row.collectionType {
+                if (row.totalItemCount ?? row.items.count) > Self.rowDisplayLimit,
+                   let libraryID = row.libraryID, let collectionType = row.collectionType {
                     HomeSeeAllCard(route: HomeSeeAllRoute(
                         title: row.title,
                         libraryID: libraryID,
@@ -139,14 +140,6 @@ struct HomeTabView: View {
                         useSeriesImage: useSeriesImage
                     )
                     .frame(width: 420)
-                }
-            }
-
-        case .library:
-            HomeSectionRow(title: row.title) {
-                ForEach(row.items.indices, id: \.self) { index in
-                    HomeLibraryCard(library: row.items[index])
-                        .frame(width: 420)
                 }
             }
 

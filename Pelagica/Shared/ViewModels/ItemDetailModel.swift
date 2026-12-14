@@ -23,6 +23,9 @@ final class ItemDetailModel: ObservableObject {
     @Published private(set) var episodes: [BaseItemDto] = []
 
     @Published private(set) var boxSetItems: [BaseItemDto] = []
+    private var boxSetTotalCount: Int?
+    @Published private(set) var isLoadingMoreBoxSetItems = false
+    private static let boxSetPageSize = 48
 
     @Published var playbackTarget: PlaybackTarget?
     @Published private(set) var localTrailers: [BaseItemDto] = []
@@ -45,14 +48,15 @@ final class ItemDetailModel: ObservableObject {
 
     func load() async {
         await loadFullItem()
+        if item.type == .boxSet {
+            await loadBoxSetItems()
+            return
+        }
         await loadLocalTrailers()
         await loadSimilarItems()
         if item.type == .series {
             await loadNextEpisode()
             await loadSeasons()
-        }
-        if item.type == .boxSet {
-            await loadBoxSetItems()
         }
         if item.type == .movie {
             await loadItemCollections()
@@ -77,16 +81,16 @@ final class ItemDetailModel: ObservableObject {
 
     var playLabel: String {
         if item.type == .series {
-            guard let nextEpisode else { return i18n.t("item:play") }
+            guard let nextEpisode else { return Strings.Item.play }
             let season = nextEpisode.parentIndexNumber ?? 1
             let episode = nextEpisode.indexNumber ?? 1
-            return i18n.t("item:play_episode", ["season": season, "episode": episode])
+            return Strings.Item.playEpisode(season, episode)
         }
 
         let playable = item.type == .boxSet ? nextBoxSetItem : item
-        guard let playable else { return i18n.t("item:play") }
+        guard let playable else { return Strings.Item.play }
         let hasProgress = (playable.userData?.playbackPositionTicks ?? 0) > 0 && playable.userData?.isPlayed != true
-        return hasProgress ? i18n.t("resume") : i18n.t("item:play")
+        return hasProgress ? Strings.Common.resume : Strings.Item.play
     }
 
     var isPlayed: Bool {
@@ -111,6 +115,11 @@ final class ItemDetailModel: ObservableObject {
 
     var trailerAvailable: Bool {
         !localTrailers.isEmpty || trailerURL != nil
+    }
+
+    var hasMoreBoxSetItems: Bool {
+        guard let boxSetTotalCount else { return false }
+        return boxSetItems.count < boxSetTotalCount
     }
 
     var nextBoxSetItem: BaseItemDto? {
@@ -275,18 +284,36 @@ final class ItemDetailModel: ObservableObject {
     }
 
     private func loadBoxSetItems() async {
-        guard let client, let boxSetID = item.id else { return }
-        let sort = CollectionSortOption.premiereDateAsc
+        boxSetItems = []
+        boxSetTotalCount = nil
+        await loadBoxSetPage()
+    }
+
+    /// Loads the next block of box set titles. 48 per request, same as the See All grid, keeps big sets light.
+    private func loadBoxSetPage() async {
+        guard let client, let boxSetID = item.id, !isLoadingMoreBoxSetItems else { return }
+        isLoadingMoreBoxSetItems = true
+        defer { isLoadingMoreBoxSetItems = false }
         do {
             let result = try await client.send(Paths.getItems(parameters: .init(
                 userID: userID,
+                startIndex: boxSetItems.count,
+                limit: Self.boxSetPageSize,
                 parentID: boxSetID,
                 enableUserData: true
             ))).value
-            boxSetItems = CollectionSorting.sort(result.items ?? [], by: sort)
+            boxSetItems.append(contentsOf: result.items ?? [])
+            boxSetTotalCount = result.totalRecordCount ?? boxSetItems.count
         } catch {
             // The box set row just won't show if its items fail to load.
         }
+    }
+
+    func loadMoreBoxSetItemsIfNeeded(current item: BaseItemDto) {
+        guard hasMoreBoxSetItems, !isLoadingMoreBoxSetItems else { return }
+        guard let index = boxSetItems.firstIndex(where: { $0.id == item.id }) else { return }
+        guard index >= boxSetItems.count - 8 else { return }
+        Task { await loadBoxSetPage() }
     }
 
     private func loadSimilarItems() async {
@@ -301,16 +328,21 @@ final class ItemDetailModel: ObservableObject {
 
     private func loadItemCollections() async {
         guard let client, let itemID = item.id else { return }
-        let sort = CollectionSortOption.premiereDateAsc
         do {
             let result = try await client.send(Paths.getItemCollections(itemID: itemID)).value
             guard let colls = result.items else { return }
             for coll in colls {
                 guard let collName = coll.name else { continue }
-                let result = try await client.send(Paths.getItems(parameters: .init(locationTypes: [LocationType.fileSystem], parentID: coll.id))).value
+                // A row, not the whole collection: big collections must not slow the page down.
+                let result = try await client.send(Paths.getItems(parameters: .init(
+                    locationTypes: [LocationType.fileSystem],
+                    limit: 20,
+                    parentID: coll.id,
+                    enableUserData: false
+                ))).value
                 guard let items = result.items else { continue }
                 if items.isEmpty { continue }
-                collectionItems[collName] = CollectionSorting.sort(items, by: sort)
+                collectionItems[collName] = items
             }
         } catch {
 

@@ -24,13 +24,13 @@ final class QuickConnectModel: ObservableObject {
         do {
             let result = try await appState.initiateQuickConnect(server: server)
             guard let result else {
-                errorMessage = i18n.t("login:quick_connect_failed")
+                errorMessage = Strings.Login.quickConnectFailed
                 return
             }
             code = result.code
             startPolling(secret: result.secret, appState: appState)
         } catch {
-            errorMessage = i18n.t("login:quick_connect_failed")
+            errorMessage = Strings.Login.quickConnectFailed
         }
     }
 
@@ -67,7 +67,7 @@ final class QuickConnectModel: ObservableObject {
                         return
                     }
                 } catch {
-                    errorMessage = i18n.t("login:quick_connect_failed")
+                    errorMessage = Strings.Login.quickConnectFailed
                     return
                 }
             }

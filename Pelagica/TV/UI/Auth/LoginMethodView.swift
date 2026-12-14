@@ -17,21 +17,21 @@ struct LoginMethodView: View {
                 Button {
                     path.append(AuthRoute.quickConnect(server))
                 } label: {
-                    Text(i18n.t("login:sign_in_with_quick_connect"))
+                    Text(Strings.Login.signInWithQuickConnect)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .primary))
                 
                 Button {
                     path.append(AuthRoute.login(server))
                 } label: {
-                    Text(i18n.t("login:sign_in_with_password"))
+                    Text(Strings.Login.signInWithPassword)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
                 
                 Button {
                     path.removeLast(path.count)
                 } label: {
-                    Text(i18n.t("login:use_different_server"))
+                    Text(Strings.Login.useDifferentServer)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .plain))
             }

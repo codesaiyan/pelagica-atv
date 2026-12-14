@@ -39,7 +39,7 @@ final class ServerConnectModel: ObservableObject {
         do {
             return try await appState.resolveServer(fromInput: address)
         } catch {
-            errorMessage = i18n.t("login:could_not_find_server")
+            errorMessage = Strings.Login.couldNotFindServer
             return nil
         }
     }

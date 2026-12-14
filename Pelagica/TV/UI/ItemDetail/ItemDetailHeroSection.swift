@@ -127,7 +127,7 @@ struct ItemDetailHeroSection: View {
     }
 
     private var titleText: some View {
-        Text(item.name ?? i18n.t("no_title"))
+        Text(item.name ?? Strings.Common.noTitle)
             .font(.system(size: 56, weight: .bold))
             .foregroundStyle(.white)
     }
@@ -192,14 +192,14 @@ struct ItemDetailHeroSection: View {
 
             if trailerAvailable {
                 Button(action: onPlayTrailer) {
-                    Label(i18n.t("item:trailer"), systemImage: "film")
+                    Label(Strings.Item.trailer, systemImage: "film")
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }
 
             if showsFavoriteButton {
                 Button(action: onToggleFavorite) {
-                    Label(isFavorite ? i18n.t("item:unfavorite") : i18n.t("item:favorite"), systemImage: isFavorite ? "heart.fill" : "heart")
+                    Label(isFavorite ? Strings.Item.unfavorite : Strings.Item.favorite, systemImage: isFavorite ? "heart.fill" : "heart")
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
                 .disabled(isTogglingFavorite)
@@ -207,7 +207,7 @@ struct ItemDetailHeroSection: View {
 
             if showsPlayedButton {
                 Button(action: onTogglePlayed) {
-                    Label(isPlayed ? i18n.t("item:mark_as_unplayed") : i18n.t("item:mark_as_played"), systemImage: isPlayed ? "checkmark.circle.fill" : "circle")
+                    Label(isPlayed ? Strings.Item.markAsUnplayed : Strings.Item.markAsPlayed, systemImage: isPlayed ? "checkmark.circle.fill" : "circle")
                         
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))

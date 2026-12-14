@@ -8,7 +8,7 @@ import JellyfinAPI
 
 extension MediaSourceInfo {
     var versionName: String {
-        name ?? container ?? i18n.t("player:unknown")
+        name ?? container ?? Strings.Player.unknown
     }
 
     var versionSize: String? {

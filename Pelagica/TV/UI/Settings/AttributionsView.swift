@@ -11,7 +11,7 @@ struct AttributionsView: View {
             PelagicaBackground()
 
             VStack(alignment: .leading, spacing: 40) {
-                Text(i18n.t("settings:attributions_title"))
+                Text(Strings.Settings.attributionsTitle)
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(.white)
 
@@ -21,7 +21,7 @@ struct AttributionsView: View {
                         .scaledToFit()
                         .frame(height: 60)
 
-                    Text(i18n.t("settings:tmdb_attribution"))
+                    Text(Strings.Settings.tmdbAttribution)
                         .foregroundStyle(.secondary)
                         .font(.system(size: 24))
 
@@ -34,7 +34,7 @@ struct AttributionsView: View {
                 NavigationLink {
                     LicensesView()
                 } label: {
-                    Text(i18n.t("settings:open_source_licenses_title"))
+                    Text(Strings.Settings.openSourceLicensesTitle)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
                 .frame(maxWidth: 480)

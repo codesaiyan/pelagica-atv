@@ -48,7 +48,7 @@ struct ItemCard: View {
             .focused($isFocused)
             
             VStack(alignment: .leading, spacing: 10) {
-                Text(item.name ?? i18n.t("no_title"))
+                Text(item.name ?? Strings.Common.noTitle)
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.white)
                     .lineLimit(1)

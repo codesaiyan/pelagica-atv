@@ -11,28 +11,26 @@ struct MainView: View {
     @StateObject private var subtitleStyleStore = SubtitleStyleStore()
     @StateObject private var navigationCoordinator = TabNavigationCoordinator()
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(Translations.languageDefaultsKey) private var languageOverride: String?
 
     var body: some View {
         Group {
             TabView(selection: $navigationCoordinator.selectedTab) {
                 HomeTabView()
-                    .tabItem { Label(i18n.t("home:title"), systemImage: "house.fill") }
+                    .tabItem { Label(Strings.Home.title, systemImage: "house.fill") }
                     .tag(MainTab.home)
 
-                LibraryView()
-                    .tabItem { Label(i18n.t("library:title"), systemImage: "books.vertical.fill") }
-                    .tag(MainTab.library)
+                FavoritesView()
+                    .tabItem { Label(Strings.Favorites.title, systemImage: "heart.fill") }
+                    .tag(MainTab.favorites)
 
                 SearchTabView()
-                    .tabItem { Label(i18n.t("search"), systemImage: "magnifyingglass") }
+                    .tabItem { Label(Strings.Common.search, systemImage: "magnifyingglass") }
                     .tag(MainTab.search)
 
                 SettingsView()
-                    .tabItem { Label(i18n.t("settings:title"), systemImage: "gearshape.fill") }
+                    .tabItem { Label(Strings.Settings.title, systemImage: "gearshape.fill") }
                     .tag(MainTab.settings)
             }
-            .id(languageOverride)
             .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
                 VideoPlayerView(target: target)
                     .ignoresSafeArea()

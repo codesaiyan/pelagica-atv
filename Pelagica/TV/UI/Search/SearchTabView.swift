@@ -26,18 +26,23 @@ struct SearchTabView: View {
                         if let errorMessage = model.errorMessage {
                             Text(errorMessage)
                                 .foregroundStyle(.secondary)
-                        } else if model.isLoading && model.hasNoResults {
-                            LazyVGrid(columns: columns, spacing: 60) {
-                                ForEach(0..<10, id: \.self) { _ in
-                                    SkeletonView()
-                                        .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                                }
-                            }
-                            .focusSection()
                         } else if model.hasNoResults {
-                            emptyState
+                            if isQueryEmpty {
+                                searchPrompt
+                                    .focusSection()
+                            } else if model.isLoading {
+                                LazyVGrid(columns: columns, spacing: 60) {
+                                    ForEach(0..<10, id: \.self) { _ in
+                                        SkeletonView()
+                                            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    }
+                                }
                                 .focusSection()
+                            } else {
+                                noResultsState
+                                    .focusSection()
+                            }
                         } else {
                             if !model.results.isEmpty {
                                 AdaptiveGridLayout(minimumItemWidth: 280) {
@@ -55,7 +60,7 @@ struct SearchTabView: View {
                 }
             }
             .pelagicaDestinations()
-            .searchable(text: $model.query, prompt: i18n.t("search"))
+            .searchable(text: $model.query, prompt: Strings.Common.search)
         }
         .onDisappear { navigationCoordinator.searchPath = NavigationPath() }
         .onChange(of: navigationCoordinator.pendingSearchQuery, initial: true) { _, query in
@@ -69,17 +74,41 @@ struct SearchTabView: View {
         }
     }
 
-    private var emptyState: some View {
+    private var isQueryEmpty: Bool {
+        model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Shown while the search box is empty.
+    private var searchPrompt: some View {
         VStack(spacing: 24) {
-            Image(systemName: "film.stack")
+            Image(systemName: "magnifyingglass")
                 .font(.system(size: 64))
                 .foregroundStyle(.white.opacity(0.3))
-            
-            Text(i18n.t("search:no_results"))
+
+            Text(Strings.Search.prompt)
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(.white)
-            
-            Text(i18n.t("search:no_results_description"))
+
+            Text(Strings.Search.promptHint)
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 100)
+    }
+
+    /// Shown when a typed search finds nothing.
+    private var noResultsState: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 64))
+                .foregroundStyle(.white.opacity(0.3))
+
+            Text(Strings.Search.noResults)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+
+            Text(Strings.Search.noResultsDescription)
                 .font(.system(size: 20))
                 .foregroundStyle(.secondary)
         }

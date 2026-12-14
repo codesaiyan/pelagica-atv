@@ -70,15 +70,15 @@ enum DetailBadges {
             let endsAt = Date().addingTimeInterval(Double(ticks) / 10_000_000)
             let formatter = DateFormatter()
             formatter.timeStyle = .short
-            return DetailBadgeValue(text: i18n.t("ends_at", ["date": formatter.string(from: endsAt)]))
+            return DetailBadgeValue(text: Strings.Common.endsAt(formatter.string(from: endsAt)))
 
         case .seasonCount:
             guard let count = item.childCount else { return nil }
-            return DetailBadgeValue(text: i18n.t("season_count", count: count))
+            return DetailBadgeValue(text: Strings.Common.seasonCount(count))
 
         case .episodeCount:
             guard let count = item.recursiveItemCount else { return nil }
-            return DetailBadgeValue(text: i18n.t("episode_count", count: count))
+            return DetailBadgeValue(text: Strings.Common.episodeCount(count))
 
         case .ageRating:
             guard let rating = item.officialRating else { return nil }
@@ -86,7 +86,7 @@ enum DetailBadges {
 
         case .episodeNumber:
             guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
-            return DetailBadgeValue(text: i18n.t("item:season_episode", ["season": season, "episode": episode]))
+            return DetailBadgeValue(text: Strings.Item.seasonEpisode(season, episode))
 
         case .videoQuality:
             guard let streams = item.mediaStreams else { return nil }
@@ -108,7 +108,7 @@ enum DetailBadges {
         let videoStream = streams
             .filter { $0.type == .video }
             .max { ($0.height ?? 0) < ($1.height ?? 0) }
-        guard let height = videoStream?.height, height > 0 else { return i18n.t("player:unknown") }
+        guard let height = videoStream?.height, height > 0 else { return Strings.Player.unknown }
 
         switch height {
         case 2160...: return "4K"
