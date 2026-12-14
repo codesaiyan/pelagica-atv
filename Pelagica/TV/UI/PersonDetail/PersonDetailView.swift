@@ -49,6 +49,7 @@ struct PersonDetailView: View {
         }
         .sheet(isPresented: $isShowingBiography) {
             biographySheet
+                .onExitCommand { isShowingBiography = false }
         }
     }
 

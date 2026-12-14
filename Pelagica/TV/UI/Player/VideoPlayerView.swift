@@ -67,6 +67,8 @@ struct VideoPlayerView: View {
             }
         }
         .remoteMessageOverlay()
+        // Only reached while the controls are not on screen: they handle Menu themselves.
+        .onExitCommand { dismiss() }
         .onAppear { session.bind(appState: appState) }
         .onDisappear { session.end() }
         .onChange(of: session.isFinished) { _, isFinished in

@@ -35,6 +35,7 @@ struct VersionPickerView: View {
         .onAppear {
             focusedID = versions.first { $0.id == selectedID }?.id ?? versions.first?.id
         }
+        .onExitCommand { dismiss() }
     }
 
     private func row(_ source: MediaSourceInfo) -> some View {

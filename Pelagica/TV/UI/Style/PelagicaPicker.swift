@@ -86,6 +86,7 @@ private struct PelagicaPickerList<Value: Hashable>: View {
             .focusSection()
         }
         .defaultFocus($focusedValue, selection)
+        .onExitCommand { dismiss() }
     }
 
     private func row(for option: PelagicaPickerOption<Value>) -> some View {
