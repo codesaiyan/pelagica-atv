@@ -22,6 +22,15 @@ final class ItemDetailModel: ObservableObject {
     @Published var selectedSeasonID: String?
     @Published private(set) var episodes: [BaseItemDto] = []
 
+    /// Episode to bring into view, when the page opens from that episode's card.
+    private let focusEpisode: BaseItemDto?
+
+    /// Episode the row scrolls to and rings: the one the page opened from, then the one that just played.
+    @Published private(set) var rowFocusEpisodeID: String?
+
+    /// Episode that takes live focus once the row has drawn it, after the player closes.
+    @Published private(set) var pendingFocusEpisodeID: String?
+
     @Published private(set) var boxSetItems: [BaseItemDto] = []
 
     /// Versions of this item. Empty until the version button is pressed.
@@ -41,8 +50,10 @@ final class ItemDetailModel: ObservableObject {
         return (url.absoluteString, user)
     }
 
-    init(item: BaseItemDto) {
+    init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
         self.item = item
+        self.focusEpisode = focusEpisode
+        rowFocusEpisodeID = focusEpisode?.id
         isFavorite = item.userData?.isFavorite ?? false
     }
 
@@ -79,10 +90,19 @@ final class ItemDetailModel: ObservableObject {
             if let selectedSeasonID {
                 await loadEpisodes(seasonID: selectedSeasonID)
             }
+            // Bring the episode that just played back under the remote.
+            if let rowFocusEpisodeID, episodes.contains(where: { $0.id == rowFocusEpisodeID }) {
+                pendingFocusEpisodeID = rowFocusEpisodeID
+            }
         }
         if item.type == .boxSet {
             await loadBoxSetItems()
         }
+    }
+
+    /// The row has written the focus, so the pending value is done.
+    func clearPendingFocusEpisode() {
+        pendingFocusEpisodeID = nil
     }
 
     // MARK: - Derived state
@@ -99,6 +119,44 @@ final class ItemDetailModel: ObservableObject {
         guard let playable else { return Strings.Item.play }
         let hasProgress = (playable.userData?.playbackPositionTicks ?? 0) > 0 && playable.userData?.isPlayed != true
         return hasProgress ? Strings.Common.resume : Strings.Item.play
+    }
+
+    /// The item the Play button starts.
+    private var playTarget: BaseItemDto? {
+        switch item.type {
+        case .series: nextEpisode
+        case .boxSet: nextBoxSetItem
+        default: item
+        }
+    }
+
+    /// 0…1 progress into the item the Play button starts, drawn as the filled part of the pill.
+    /// Nil when the target is fresh, watched, or has no run time to measure against.
+    var playProgress: Double? {
+        guard let target = playTarget,
+              let watched = target.userData?.playbackPositionTicks, watched > 0,
+              target.userData?.isPlayed != true,
+              let runtime = target.runTimeTicks, runtime > 0 else { return nil }
+        return min(1, Double(watched) / Double(runtime))
+    }
+
+    /// Episode the Play button acts on, so its card can carry the progress ring. Nil on other pages.
+    var playTargetEpisodeID: String? {
+        guard item.type == .series else { return nil }
+        return playTarget?.id
+    }
+
+    /// Time left in the item the Play button starts, e.g. "23m left", next to the label. Nil when
+    /// there is no progress or no run time.
+    var playSubtitle: String? {
+        guard playProgress != nil,
+              let target = playTarget,
+              let runtime = target.runTimeTicks,
+              let watched = target.userData?.playbackPositionTicks else { return nil }
+        let minutes = max(runtime - watched, 0) / 10_000_000 / 60
+        let hours = minutes / 60
+        let text = hours > 0 ? (minutes % 60 == 0 ? "\(hours)h" : "\(hours)h \(minutes % 60)m") : "\(minutes)m"
+        return Strings.Home.timeRemaining(text)
     }
 
     var isPlayed: Bool {
@@ -140,17 +198,20 @@ final class ItemDetailModel: ObservableObject {
     // MARK: - Actions
 
     func play() {
-        let target: BaseItemDto? = switch item.type {
-        case .series: nextEpisode
-        case .boxSet: nextBoxSetItem
-        default: item
-        }
-        guard let target else { return }
+        guard let target = playTarget else { return }
         startPlayback(for: target)
     }
 
     func startPlayback(for target: BaseItemDto) {
         guard target.id != nil else { return }
+        // The row follows playback: it scrolls to the episode that just played, and to its
+        // season when the player rolled into a new one.
+        if item.type == .series, target.type == .episode {
+            rowFocusEpisodeID = target.id
+            if let seasonID = target.seasonID, seasonID != selectedSeasonID, seasons.contains(where: { $0.id == seasonID }) {
+                selectedSeasonID = seasonID
+            }
+        }
         let startTicks = target.userData?.playbackPositionTicks ?? 0
         let chosen = target.id == item.id ? selectedVersionID : nil
 
@@ -293,7 +354,13 @@ final class ItemDetailModel: ObservableObject {
                 userID: userID
             ))).value
             seasons = result.items ?? []
-            selectedSeasonID = seasons.first(where: { $0.indexNumber == nextEpisode?.parentIndexNumber })?.id ?? seasons.first?.id
+            // The episode the user came from decides the season.
+            let focusSeasonID = focusEpisode?.seasonID
+            let targetNumber = focusEpisode?.parentIndexNumber ?? nextEpisode?.parentIndexNumber
+            selectedSeasonID =
+                focusSeasonID.flatMap { id in seasons.first(where: { $0.id == id }) }?.id
+                ?? seasons.first(where: { $0.indexNumber == targetNumber })?.id
+                ?? seasons.first?.id
         } catch {
             // The episodes section just won't show if seasons fail to load.
         }

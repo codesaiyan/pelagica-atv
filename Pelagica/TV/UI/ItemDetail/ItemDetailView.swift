@@ -16,12 +16,13 @@ struct ItemDetailView: View {
     @Namespace private var episodesNamespace
     @Namespace private var similarNamespace
     @FocusState private var isPlayButtonFocused: Bool
+    @FocusState private var focusedEpisodeID: String?
     @State private var showingVersions = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 40), count: 6)
 
-    init(item: BaseItemDto) {
-        _model = StateObject(wrappedValue: ItemDetailModel(item: item))
+    init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
+        _model = StateObject(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
     }
 
     var body: some View {
@@ -87,11 +88,13 @@ struct ItemDetailView: View {
     }
 
     private var detailBody: some View {
-        GeometryReader { proxy in
+        ZStack(alignment: .top) {
+            // The artwork sits behind the whole page, and only scrolls away with nothing.
+            ItemDetailBackdrop(item: model.item)
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 60) {
                     heroSection
-                        .frame(height: proxy.size.height * 0.87)
                         .focusScope(heroNamespace)
                         .focusSection()
 
@@ -102,6 +105,11 @@ struct ItemDetailView: View {
                             episodes: model.episodes,
                             seasonsNamespace: seasonsNamespace,
                             episodesNamespace: episodesNamespace,
+                            focusEpisodeID: model.rowFocusEpisodeID,
+                            pendingFocusEpisodeID: model.pendingFocusEpisodeID,
+                            playTargetEpisodeID: model.playTargetEpisodeID,
+                            focusedEpisodeID: $focusedEpisodeID,
+                            onFocusHandled: model.clearPendingFocusEpisode,
                             onPlayEpisode: model.startPlayback,
                             onTogglePlayed: model.togglePlayed,
                             onSelectSeason: { await model.loadEpisodes(seasonID: $0) }
@@ -134,6 +142,8 @@ struct ItemDetailView: View {
             isPlayed: model.isPlayed,
             isTogglingPlayed: model.isTogglingPlayed,
             playLabel: model.playLabel,
+            playProgress: model.playProgress,
+            playSubtitle: model.playSubtitle,
             // Movies and episodes are the items that play directly; series and box sets play a child.
             showsVersionButton: model.item.type == .movie || model.item.type == .episode,
             onShowVersions: showVersions,

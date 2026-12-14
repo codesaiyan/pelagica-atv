@@ -15,6 +15,10 @@ struct ItemDetailHeroSection: View {
     let isPlayed: Bool
     let isTogglingPlayed: Bool
     let playLabel: String
+    /// 0…1 progress into the item the Play button starts. Fills that part of the button.
+    var playProgress: Double? = nil
+    /// Time left on the item, shown small next to the Play label.
+    var playSubtitle: String? = nil
     /// Set when the item can have more than one file. Shows the version button.
     var showsVersionButton = false
     var onShowVersions: () -> Void = {}
@@ -25,89 +29,22 @@ struct ItemDetailHeroSection: View {
     let onTogglePlayed: () -> Void
 
     var body: some View {
-        ZStack(alignment: .center) {
-            ZStack {
-                backdrop
-                scrim
-            }
-            .ignoresSafeArea(edges: [.top, .horizontal])
-
-            HStack(alignment: .top, spacing: 60) {
-                poster
-
-                VStack(alignment: .leading, spacing: 24) {
-                    titleBlock
-                    detailBadgesRow
-                    genresText
-                    overviewText
-                    buttonsRow
-                }
-
-                Spacer()
-            }
-            .padding(.top, 120)
-            .padding(.horizontal, 90)
+        VStack(alignment: .leading, spacing: 24) {
+            titleBlock
+            detailBadgesRow
+            genresText
+            overviewText
+            buttonsRow
         }
-        .clipped()
+        .frame(maxWidth: 1200, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Pushed down the screen, so the artwork reads above the title and clear of the tab bar.
+        .padding(.top, 330)
+        .padding(.bottom, 30)
+        .padding(.horizontal, 90)
     }
 
     // MARK: - Backdrop
-
-    private var backdrop: some View {
-        CachedAsyncImage(url: backdropURL) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            }
-        }
-    }
-
-    private var scrim: some View {
-        ZStack {
-            LinearGradient(
-                colors: [.black, .black.opacity(0.6), .clear],
-                startPoint: .bottom,
-                endPoint: .top
-            )
-            LinearGradient(
-                colors: [.black.opacity(0.85), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-    }
-
-    // MARK: - Poster
-
-    private var poster: some View {
-        ZStack {
-            Color.white.opacity(0.06)
-
-            CachedAsyncImage(url: posterURL) { phase in
-                ZStack {
-                    SkeletonView()
-                        .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
-                    fallbackIcon
-                        .opacity(isFailure(phase) ? 1 : 0)
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    }
-                }
-            }
-        }
-        .frame(width: 400, height: 600)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.85), radius: 40, y: 25)
-    }
-
-    private var fallbackIcon: some View {
-        Image(systemName: "film")
-            .font(.system(size: 48))
-            .foregroundStyle(.white.opacity(0.3))
-    }
 
     // MARK: - Title
 
@@ -121,7 +58,7 @@ struct ItemDetailHeroSection: View {
                     titleText
                 }
             }
-            .frame(maxWidth: 560, maxHeight: 150, alignment: .leading)
+            .frame(maxWidth: 300, maxHeight: 80, alignment: .leading)
         } else {
             titleText
         }
@@ -129,7 +66,7 @@ struct ItemDetailHeroSection: View {
 
     private var titleText: some View {
         Text(item.name ?? Strings.Common.noTitle)
-            .font(.system(size: 56, weight: .bold))
+            .font(.system(size: 36, weight: .bold))
             .foregroundStyle(.white)
     }
 
@@ -185,9 +122,21 @@ struct ItemDetailHeroSection: View {
     private var buttonsRow: some View {
         FlowLayout(horizontalSpacing: 20, verticalSpacing: 20) {
             Button(action: onPlay) {
-                Label(playLabel, systemImage: "play.fill")
+                Label {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(playLabel)
+                        if let playSubtitle, !playSubtitle.isEmpty {
+                            Text(playSubtitle)
+                                .font(.system(size: 18))
+                                .monospacedDigit()
+                                .opacity(0.75)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "play.fill")
+                }
             }
-            .buttonStyle(DetailActionButtonStyle(emphasis: .primary))
+            .buttonStyle(DetailActionButtonStyle(emphasis: .primary, progress: playProgress))
             .prefersDefaultFocus(true, in: namespace)
             .focused(isPlayButtonFocused)
 
@@ -232,31 +181,6 @@ struct ItemDetailHeroSection: View {
 
     // MARK: - Images
 
-    private func isFailure(_ phase: CachedImagePhase) -> Bool {
-        if case .failure = phase { return true }
-        return false
-    }
-
-    private var posterURL: URL? {
-        guard let id = item.id, let client = appState.client else { return nil }
-        let request = Paths.getItemImage(
-            itemID: id,
-            imageType: ImageType.primary.rawValue,
-            parameters: .init(fillWidth: 640, fillHeight: 960, tag: item.imageTags?["Primary"])
-        )
-        return client.url(with: request, queryAPIKey: true)
-    }
-
-    private var backdropURL: URL? {
-        guard let id = item.id, let client = appState.client, let tag = item.backdropImageTags?.first else { return nil }
-        let request = Paths.getItemImage(
-            itemID: id,
-            imageType: ImageType.backdrop.rawValue,
-            parameters: .init(fillWidth: 1920, fillHeight: 1080, tag: tag)
-        )
-        return client.url(with: request, queryAPIKey: true)
-    }
-
     private var logoURL: URL? {
         guard let id = item.id, let client = appState.client, let tag = item.imageTags?["Logo"] else { return nil }
         let request = Paths.getItemImage(
@@ -268,16 +192,89 @@ struct ItemDetailHeroSection: View {
     }
 }
 
+/// The artwork behind a detail page. It fills the whole page and stays put while the content
+/// scrolls over it, so the page reads as one screen instead of an image strip on black.
+struct ItemDetailBackdrop: View {
+    @EnvironmentObject private var appState: AppState
+    let item: BaseItemDto
+
+    var body: some View {
+        Color.black
+            .overlay {
+                CachedAsyncImage(url: backdropURL) { phase in
+                    if let image = phase.image {
+                        image.resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .clipped()
+                    }
+                }
+            }
+            .overlay { scrim }
+            .ignoresSafeArea()
+    }
+
+    /// Dark enough under the text to read, clear at the top and right where the artwork shows.
+    private var scrim: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.black, .black.opacity(0.75), .black.opacity(0.15)],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            LinearGradient(
+                colors: [.black.opacity(0.8), .black.opacity(0.2), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
+    }
+
+    /// The item's own first backdrop, else the one its parent carries (an episode on a series),
+    /// else its primary image, so a title without fanart is not black.
+    private var backdropURL: URL? {
+        guard let client = appState.client else { return nil }
+        if let id = item.id, let tag = item.backdropImageTags?.first {
+            return backdropURL(itemID: id, tag: tag)
+        }
+        if let id = item.parentBackdropItemID, let tag = item.parentBackdropImageTags?.first {
+            return backdropURL(itemID: id, tag: tag)
+        }
+        if let id = item.id, let tag = item.imageTags?["Primary"] {
+            let request = Paths.getItemImage(
+                itemID: id,
+                imageType: ImageType.primary.rawValue,
+                parameters: .init(fillWidth: 1920, fillHeight: 1080, tag: tag)
+            )
+            return client.url(with: request, queryAPIKey: true)
+        }
+        return nil
+    }
+
+    private func backdropURL(itemID: String, tag: String) -> URL? {
+        guard let client = appState.client else { return nil }
+        let request = Paths.getItemImage(
+            itemID: itemID,
+            imageType: ImageType.backdrop.rawValue,
+            parameters: .init(fillWidth: 1920, fillHeight: 1080, tag: tag)
+        )
+        return client.url(with: request, queryAPIKey: true)
+    }
+}
+
 struct DetailActionButtonStyle: ButtonStyle {
     var emphasis: PelagicaButtonEmphasis
+    /// 0…1 progress, drawn as the filled part of the pill from the leading edge.
+    var progress: Double? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        DetailActionButtonBody(configuration: configuration, emphasis: emphasis)
+        DetailActionButtonBody(configuration: configuration, emphasis: emphasis, progress: progress)
     }
 
     private struct DetailActionButtonBody: View {
         let configuration: ButtonStyleConfiguration
         let emphasis: PelagicaButtonEmphasis
+        let progress: Double?
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
 
@@ -292,6 +289,11 @@ struct DetailActionButtonStyle: ButtonStyle {
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .fill(fill)
+                        .overlay(alignment: .leading) {
+                            if let progress, progress > 0, isEnabled {
+                                watchedPortion(progress)
+                            }
+                        }
                         .overlay(
                             RoundedRectangle(cornerRadius: cornerRadius)
                                 .strokeBorder(Color.white.opacity(isEnabled ? 0 : 0.15), lineWidth: 1.5)
@@ -311,6 +313,16 @@ struct DetailActionButtonStyle: ButtonStyle {
         private var fill: Color {
             guard isEnabled else { return .white.opacity(0.05) }
             return emphasis == .primary ? Color(white: 0.9) : .white.opacity(0.12)
+        }
+
+        /// The watched part of the pill, at full strength so the button stays one hue at two
+        /// levels. The label is dark on both, so it never crosses a colour.
+        private func watchedPortion(_ progress: Double) -> some View {
+            GeometryReader { geo in
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(.white)
+                    .frame(width: geo.size.width * min(1, max(0, progress)))
+            }
         }
     }
 }

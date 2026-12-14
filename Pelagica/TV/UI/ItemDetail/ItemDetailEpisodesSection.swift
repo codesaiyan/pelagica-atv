@@ -12,6 +12,14 @@ struct ItemDetailEpisodesSection: View {
     let episodes: [BaseItemDto]
     let seasonsNamespace: Namespace.ID
     let episodesNamespace: Namespace.ID
+    /// Episode that gets focus and starts in view, when the page opens from that episode's card.
+    var focusEpisodeID: String? = nil
+    /// Episode that takes live focus once the row has drawn it, after the player closes.
+    var pendingFocusEpisodeID: String? = nil
+    /// Episode the page's Play button acts on. Its card carries the progress ring.
+    var playTargetEpisodeID: String? = nil
+    @FocusState.Binding var focusedEpisodeID: String?
+    var onFocusHandled: () -> Void = {}
     let onPlayEpisode: (BaseItemDto) -> Void
     let onTogglePlayed: (BaseItemDto) -> Void
     let onSelectSeason: (String) async -> Void
@@ -39,6 +47,25 @@ struct ItemDetailEpisodesSection: View {
         }
     }
 
+    /// Scrolls to the episode the page opened from, or the one that just played. A card that is not
+    /// in the row yet (the season is still loading) is skipped.
+    private func scrollToFocus(_ proxy: ScrollViewProxy) {
+        guard let focusEpisodeID, episodes.contains(where: { $0.id == focusEpisodeID }) else { return }
+        proxy.scrollTo(focusEpisodeID, anchor: .center)
+    }
+
+    /// Moves the remote onto the episode that just played. A focus write to a card that is not
+    /// drawn yet is lost, so the row scrolls the card in first and writes focus after that.
+    private func writePendingFocus(_ proxy: ScrollViewProxy) {
+        guard let id = pendingFocusEpisodeID, episodes.contains(where: { $0.id == id }) else { return }
+        proxy.scrollTo(id, anchor: .center)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            focusedEpisodeID = id
+            onFocusHandled()
+        }
+    }
+
     private var seasonPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 16) {
@@ -49,7 +76,7 @@ struct ItemDetailEpisodesSection: View {
                         Text(season.name ?? Strings.Settings.season)
                     }
                     .buttonStyle(SeasonPillButtonStyle(isSelected: season.id == selectedSeasonID))
-                    .prefersDefaultFocus(season.id == seasons.first?.id, in: seasonsNamespace)
+                    .prefersDefaultFocus(season.id == (selectedSeasonID ?? seasons.first?.id), in: seasonsNamespace)
                 }
             }
             .padding(.horizontal, 90)
@@ -58,22 +85,36 @@ struct ItemDetailEpisodesSection: View {
     }
 
     private var episodesRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 32) {
-                ForEach(episodes, id: \.id) { episode in
-                    EpisodeCard(
-                        episode: episode,
-                        isDefaultFocus: episode.id == episodes.first?.id,
-                        focusNamespace: episodesNamespace,
-                        onPlay: onPlayEpisode,
-                        onTogglePlayed: onTogglePlayed
-                    )
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 32) {
+                    ForEach(episodes, id: \.id) { episode in
+                        EpisodeCard(
+                            episode: episode,
+                            isDefaultFocus: episode.id == (focusEpisodeID ?? episodes.first?.id),
+                            isPlayTarget: episode.id == playTargetEpisodeID,
+                            focusNamespace: episodesNamespace,
+                            focusedEpisodeID: $focusedEpisodeID,
+                            onPlay: onPlayEpisode,
+                            onTogglePlayed: onTogglePlayed
+                        )
+                    }
                 }
+                .padding(.horizontal, 90)
             }
-            .padding(.horizontal, 90)
+            .scrollClipDisabled()
+            .id(selectedSeasonID)
+            .onChange(of: episodes.map(\.id), initial: true) { _, _ in
+                scrollToFocus(proxy)
+            }
+            .onChange(of: focusEpisodeID) { _, _ in
+                scrollToFocus(proxy)
+            }
+            .onChange(of: pendingFocusEpisodeID) { _, newValue in
+                guard newValue != nil else { return }
+                writePendingFocus(proxy)
+            }
         }
-        .scrollClipDisabled()
-        .id(selectedSeasonID)
     }
 }
 
@@ -107,12 +148,18 @@ private struct EpisodeCard: View {
     @EnvironmentObject private var appState: AppState
     let episode: BaseItemDto
     var isDefaultFocus = false
+    /// Episode the page's Play button acts on: draws the progress ring.
+    var isPlayTarget = false
     var focusNamespace: Namespace.ID
+    @FocusState.Binding var focusedEpisodeID: String?
     var onPlay: (BaseItemDto) -> Void
     var onTogglePlayed: (BaseItemDto) -> Void
 
     private let cardWidth: CGFloat = 420
     private let cornerRadius: CGFloat = 12
+    /// Room the ring needs around the artwork. Same offset as `pelagicaFocusRing`, reserved
+    /// constantly so the card does not resize when the ring appears.
+    private let ringMargin: CGFloat = 7
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -120,8 +167,10 @@ private struct EpisodeCard: View {
                 onPlay(episode)
             } label: {
                 thumbnail
+                    .padding(ringMargin)
             }
             .buttonStyle(.card)
+            .focused($focusedEpisodeID, equals: episode.id)
             .prefersDefaultFocus(isDefaultFocus, in: focusNamespace)
             .contextMenu {
                 Button {
@@ -134,19 +183,22 @@ private struct EpisodeCard: View {
                     }
                 }            }
 
-            Text(episodeTitle)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(episodeTitle)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
 
-            if let overview = episode.overview, !overview.isEmpty {
-                Text(overview)
-                    .font(.system(size: 20))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(2)
+                if let overview = episode.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.system(size: 20))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(2)
+                }
+
+                metadataRow
             }
-
-            metadataRow
+            .padding(.horizontal, ringMargin)
         }
         .frame(width: cardWidth, alignment: .leading)
     }
@@ -158,7 +210,7 @@ private struct EpisodeCard: View {
         return number + (episode.name ?? Strings.Common.noTitle)
     }
 
-    private var thumbnailHeight: CGFloat { cardWidth * 9.0 / 16.0 }
+    private var thumbnailHeight: CGFloat { (cardWidth - 2 * ringMargin) * 9.0 / 16.0 }
 
     private var thumbnail: some View {
         ZStack(alignment: .topTrailing) {
@@ -196,9 +248,30 @@ private struct EpisodeCard: View {
                 }
             }
         }
-        .frame(width: cardWidth, height: thumbnailHeight)
+        .frame(width: cardWidth - 2 * ringMargin, height: thumbnailHeight)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .overlay { ring }
+        .animation(.easeOut(duration: 0.14), value: isFocused)
+    }
+
+    /// Focus is read from the shared focus value, not the environment: a button label cannot see
+    /// its own focus on tvOS. Focus takes the ring over from the progress mark.
+    private var isFocused: Bool { focusedEpisodeID == episode.id }
+
+    /// The focused card wears the same ring as the rest of the app. The card the Play button acts
+    /// on keeps a ring of its own while it is not focused, so the page and the button agree.
+    @ViewBuilder
+    private var ring: some View {
+        if isFocused {
+            RoundedRectangle(cornerRadius: cornerRadius + ringMargin)
+                .stroke(Color.white.opacity(0.6), lineWidth: 4.5)
+                .padding(-ringMargin)
+        } else if isPlayTarget {
+            RoundedRectangle(cornerRadius: cornerRadius + ringMargin)
+                .stroke(Color.accentColor, lineWidth: 3)
+                .padding(-ringMargin)
+        }
     }
 
     private func progressBar(_ progress: Double) -> some View {
