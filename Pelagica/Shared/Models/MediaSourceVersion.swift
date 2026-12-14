@@ -76,8 +76,6 @@ extension MediaSourceInfo {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    var versionTitle: String { versionName }
-
     private static func bitrateText(_ bitsPerSecond: Int?) -> String? {
         guard let bitsPerSecond, bitsPerSecond > 0 else { return nil }
         let mbps = Double(bitsPerSecond) / 1_000_000

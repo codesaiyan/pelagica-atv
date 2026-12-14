@@ -136,7 +136,6 @@ struct ItemDetailView: View {
             playLabel: model.playLabel,
             // Movies and episodes are the items that play directly; series and box sets play a child.
             showsVersionButton: model.item.type == .movie || model.item.type == .episode,
-            versionButtonTitle: selectedVersionTitle ?? Strings.Item.versions,
             onShowVersions: showVersions,
             namespace: heroNamespace,
             isPlayButtonFocused: $isPlayButtonFocused,
@@ -144,10 +143,6 @@ struct ItemDetailView: View {
             onToggleFavorite: model.toggleFavorite,
             onTogglePlayed: model.toggleItemPlayed
         )
-    }
-
-    private var selectedVersionTitle: String? {
-        model.versions.first { $0.id == model.selectedVersionID }?.versionTitle
     }
 
     /// Fetches the versions on the first press only, then opens the picker.

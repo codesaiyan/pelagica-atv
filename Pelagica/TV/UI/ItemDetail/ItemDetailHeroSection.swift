@@ -17,7 +17,6 @@ struct ItemDetailHeroSection: View {
     let playLabel: String
     /// Set when the item can have more than one file. Shows the version button.
     var showsVersionButton = false
-    var versionButtonTitle = Strings.Item.versions
     var onShowVersions: () -> Void = {}
     let namespace: Namespace.ID
     var isPlayButtonFocused: FocusState<Bool>.Binding
@@ -194,7 +193,7 @@ struct ItemDetailHeroSection: View {
 
             if showsVersionButton {
                 Button(action: onShowVersions) {
-                    Label(versionButtonTitle, systemImage: "film.stack")
+                    Label(Strings.Item.versions, systemImage: "film.stack")
                 }
                 .buttonStyle(DetailActionButtonStyle(emphasis: .secondary))
             }
