@@ -33,7 +33,7 @@ struct DetailBadgeValue {
 }
 
 enum DetailBadges {
-    static let defaultBadges: [DetailBadge] = [.releaseYear, .communityRating, .ageRating, .episodeNumber]
+    static let defaultBadges: [DetailBadge] = [.releaseYear, .communityRating, .episodeNumber]
 
     static func value(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
         switch type {

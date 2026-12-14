@@ -10,6 +10,8 @@ struct ItemDetailHeroSection: View {
     @EnvironmentObject private var appState: AppState
 
     let item: BaseItemDto
+    /// How much of the screen the artwork takes.
+    var height: CGFloat = 620
     let isFavorite: Bool
     let isTogglingFavorite: Bool
     let isPlayed: Bool
@@ -28,23 +30,81 @@ struct ItemDetailHeroSection: View {
     let onToggleFavorite: () -> Void
     let onTogglePlayed: () -> Void
 
+    /// The synopsis opens the full text in a box. It is a card of its own, so it carries a ring
+    /// when the remote reaches it.
+    @State private var isShowingOverview = false
+    @FocusState private var isOverviewFocused: Bool
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        ZStack(alignment: .bottomLeading) {
+            heroArtwork
+            // A scrim under the text only, so the artwork above it stays at full strength.
+            LinearGradient(
+                colors: [.black.opacity(0.5), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .frame(height: height * 0.45)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            heroContent
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipped()
+        .sheet(isPresented: $isShowingOverview) {
+            ItemOverviewSheet(title: item.name, text: item.overview ?? "")
+        }
+        // The page opens with the remote on Play, whatever else the hero holds.
+        .task {
+            try? await Task.sleep(for: .milliseconds(80))
+            isPlayButtonFocused.wrappedValue = true
+        }
+    }
+
+    // MARK: - Backdrop
+
+    /// The artwork fades into the page's own gradient at the bottom, so there is no hard edge
+    /// and the text below it sits on the colour the page already carries.
+    private var heroArtwork: some View {
+        Color.clear
+            .overlay {
+                CachedAsyncImage(url: backdropURL) { phase in
+                    if let image = phase.image {
+                        image.resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .clipped()
+                    }
+                }
+            }
+            .overlay(Color.black.opacity(0.2))
+            // The artwork holds at full strength behind the whole text block, and starts to fade
+            // only under the buttons, so the gradient takes over after the last control.
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .white, location: 0),
+                        .init(color: .white, location: 0.86),
+                        .init(color: .clear, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+    }
+
+    private var heroContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
             titleBlock
             detailBadgesRow
             genresText
             overviewText
             buttonsRow
         }
-        .frame(maxWidth: 1200, alignment: .leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // Pushed down the screen, so the artwork reads above the title and clear of the tab bar.
-        .padding(.top, 330)
-        .padding(.bottom, 30)
+        .frame(maxWidth: 880, alignment: .leading)
         .padding(.horizontal, 90)
+        .padding(.bottom, 20)
     }
-
-    // MARK: - Backdrop
 
     // MARK: - Title
 
@@ -110,10 +170,22 @@ struct ItemDetailHeroSection: View {
     @ViewBuilder
     private var overviewText: some View {
         if let overview = item.overview, !overview.isEmpty {
-            Text(overview)
-                .font(.system(size: 22))
-                .foregroundStyle(.white)
-                .lineLimit(3)
+            Button { isShowingOverview = true } label: {
+                Text(overview)
+                    .font(.system(size: 22))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.white.opacity(isOverviewFocused ? 0.12 : 0))
+                    )
+                    .overlay { MediaFocusRing(cornerRadius: 12, isFocused: isOverviewFocused) }
+            }
+            .buttonStyle(.plain)
+            .focused($isOverviewFocused)
+            .frame(maxWidth: 760, alignment: .leading)
         }
     }
 
@@ -181,6 +253,10 @@ struct ItemDetailHeroSection: View {
 
     // MARK: - Images
 
+    private var backdropURL: URL? {
+        ItemArtwork.backdropURL(for: item, client: appState.client)
+    }
+
     private var logoURL: URL? {
         guard let id = item.id, let client = appState.client, let tag = item.imageTags?["Logo"] else { return nil }
         let request = Paths.getItemImage(
@@ -192,70 +268,111 @@ struct ItemDetailHeroSection: View {
     }
 }
 
-/// The artwork behind a detail page. It fills the whole page and stays put while the content
-/// scrolls over it, so the page reads as one screen instead of an image strip on black.
+/// The whole synopsis, in a box over the page. Menu closes it.
+struct ItemOverviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String?
+    let text: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                Text(title ?? Strings.Item.overview)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(.white)
+
+                Text(text)
+                    .font(.system(size: 24))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(60)
+        }
+        .frame(maxWidth: 1100)
+        .background(Color.black.opacity(0.3))
+        .onExitCommand { dismiss() }
+    }
+}
+
+/// The page behind a detail screen: four soft radial glows, one per corner of the artwork, taken
+/// from the artwork's own colours. Strimr paints its detail page this way, so the page carries the
+/// title's palette and the hero can fade into it instead of into black.
 struct ItemDetailBackdrop: View {
     @EnvironmentObject private var appState: AppState
     let item: BaseItemDto
 
+    @State private var colors: [Color] = []
+
     var body: some View {
-        Color.black
-            .overlay {
-                CachedAsyncImage(url: backdropURL) { phase in
-                    if let image = phase.image {
-                        image.resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .clipped()
-                    }
-                }
+        GeometryReader { proxy in
+            ZStack {
+                Color.black
+
+                radialGlow(colors.indices.contains(0) ? colors[0] : nil, unitPoint: .topLeading, size: proxy.size)
+                radialGlow(colors.indices.contains(1) ? colors[1] : nil, unitPoint: .topTrailing, size: proxy.size)
+                radialGlow(colors.indices.contains(2) ? colors[2] : nil, unitPoint: .bottomTrailing, size: proxy.size)
+                radialGlow(colors.indices.contains(3) ? colors[3] : nil, unitPoint: .bottomLeading, size: proxy.size)
             }
-            .overlay { scrim }
-            .ignoresSafeArea()
+        }
+        .ignoresSafeArea()
+        .task(id: sampledURL) { await sampleColors() }
     }
 
-    /// Dark enough under the text to read, clear at the top and right where the artwork shows.
-    private var scrim: some View {
-        ZStack {
-            LinearGradient(
-                colors: [.black, .black.opacity(0.75), .black.opacity(0.15)],
-                startPoint: .bottom,
-                endPoint: .top
-            )
-            LinearGradient(
-                colors: [.black.opacity(0.8), .black.opacity(0.2), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
+    @ViewBuilder
+    private func radialGlow(_ color: Color?, unitPoint: UnitPoint, size: CGSize) -> some View {
+        if let color {
+            RadialGradient(
+                gradient: Gradient(colors: [color, .clear]),
+                center: unitPoint,
+                startRadius: 0,
+                endRadius: max(size.width, size.height) * 0.75
             )
         }
     }
 
-    /// The item's own first backdrop, else the one its parent carries (an episode on a series),
-    /// else its primary image, so a title without fanart is not black.
-    private var backdropURL: URL? {
-        guard let client = appState.client else { return nil }
+    /// The four corners are read from a small copy of the artwork, then dimmed, so white text
+    /// over them still reads.
+    private func sampleColors() async {
+        guard colors.isEmpty, let url = sampledURL, let image = await ImageLoader.load(url) else { return }
+        let corners = ArtworkCorners.colors(of: image)
+        guard corners.count == 4, !Task.isCancelled else { return }
+        colors = corners.map { Color(uiColor: $0).opacity(0.65) }
+    }
+
+    private var sampledURL: URL? {
+        guard let itemURL = ItemArtwork.backdropURL(for: item, client: appState.client) else { return nil }
+        guard var components = URLComponents(url: itemURL, resolvingAgainstBaseURL: false) else { return nil }
+        components.queryItems = (components.queryItems ?? [])
+            .filter { $0.name != "fillWidth" && $0.name != "fillHeight" }
+        components.queryItems?.append(URLQueryItem(name: "fillWidth", value: "320"))
+        components.queryItems?.append(URLQueryItem(name: "fillHeight", value: "180"))
+        return components.url
+    }
+}
+
+/// One place for the artwork a detail page asks for: the item's own first backdrop, else the one
+/// its parent carries (an episode on a series), else its primary image, so a title without fanart
+/// is not black.
+enum ItemArtwork {
+    static func backdropURL(for item: BaseItemDto, client: JellyfinClient?) -> URL? {
+        guard let client else { return nil }
         if let id = item.id, let tag = item.backdropImageTags?.first {
-            return backdropURL(itemID: id, tag: tag)
+            return url(itemID: id, type: ImageType.backdrop.rawValue, tag: tag, client: client)
         }
         if let id = item.parentBackdropItemID, let tag = item.parentBackdropImageTags?.first {
-            return backdropURL(itemID: id, tag: tag)
+            return url(itemID: id, type: ImageType.backdrop.rawValue, tag: tag, client: client)
         }
         if let id = item.id, let tag = item.imageTags?["Primary"] {
-            let request = Paths.getItemImage(
-                itemID: id,
-                imageType: ImageType.primary.rawValue,
-                parameters: .init(fillWidth: 1920, fillHeight: 1080, tag: tag)
-            )
-            return client.url(with: request, queryAPIKey: true)
+            return url(itemID: id, type: ImageType.primary.rawValue, tag: tag, client: client)
         }
         return nil
     }
 
-    private func backdropURL(itemID: String, tag: String) -> URL? {
-        guard let client = appState.client else { return nil }
+    private static func url(itemID: String, type: String, tag: String, client: JellyfinClient) -> URL? {
         let request = Paths.getItemImage(
             itemID: itemID,
-            imageType: ImageType.backdrop.rawValue,
+            imageType: type,
             parameters: .init(fillWidth: 1920, fillHeight: 1080, tag: tag)
         )
         return client.url(with: request, queryAPIKey: true)

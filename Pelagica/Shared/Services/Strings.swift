@@ -52,6 +52,7 @@ enum Strings {
         static let markAsPlayed = "Mark as watched"
         static let markAsUnplayed = "Mark as unwatched"
         static let moreLikeThis = "More Like This"
+        static let overview = "Overview"
         static let play = "Play"
         static func playEpisode(_ season: Any, _ episode: Any) -> String {
             "Play S\(season) E\(episode)"

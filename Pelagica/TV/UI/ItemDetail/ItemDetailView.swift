@@ -88,13 +88,13 @@ struct ItemDetailView: View {
     }
 
     private var detailBody: some View {
-        ZStack(alignment: .top) {
-            // The artwork sits behind the whole page, and only scrolls away with nothing.
-            ItemDetailBackdrop(item: model.item)
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                pageBackdrop
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 60) {
-                    heroSection
+                ScrollView {
+                VStack(alignment: .leading, spacing: 40) {
+                    heroSection(height: proxy.size.height * 0.86)
                         .focusScope(heroNamespace)
                         .focusSection()
 
@@ -129,14 +129,20 @@ struct ItemDetailView: View {
                     }
                 }
                 .padding(.bottom, 60)
+                }
             }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
     }
 
-    private var heroSection: some View {
+    private var pageBackdrop: some View {
+        ItemDetailBackdrop(item: model.item)
+    }
+
+    private func heroSection(height: CGFloat) -> some View {
         ItemDetailHeroSection(
             item: model.item,
+            height: height,
             isFavorite: model.isFavorite,
             isTogglingFavorite: model.isTogglingFavorite,
             isPlayed: model.isPlayed,
