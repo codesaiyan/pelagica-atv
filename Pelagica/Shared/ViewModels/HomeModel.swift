@@ -317,10 +317,12 @@ final class HomeModel: ObservableObject {
             user = await appState.ensureCurrentUser(client: client)
         }
         guard let configuration = user?.configuration else { return [] }
-        return Set((configuration.myMediaExcludes ?? []) + (configuration.latestItemsExcludes ?? []))
+        // Only `myMediaExcludes` hides a library from Home. `latestItemsExcludes`
+        // keeps a library out of Recently Added; its own row still belongs on Home.
+        return Set(configuration.myMediaExcludes ?? [])
     }
 
-    /// One row per library, showing its items.
+    /// One row per library, holding that library's own items, newest first.
     private func fetchLibraryRows(client: JellyfinClient) async -> [HomeRow] {
         guard let userID = appState?.currentUser?.id else { return [] }
         let views = await homeVisibleViews(client: client)
@@ -370,20 +372,22 @@ final class HomeModel: ObservableObject {
                     else { return (index, nil, true) }
 
                     do {
-                        // The server keeps a "latest" list per library, so this reads it
-                        // instead of scanning the whole library for every row.
-                        let items = try await client.send(Paths.getLatestMedia(parameters: .init(
+                        // Read the library itself instead of its "latest" list, so the
+                        // row holds the library's own items, newest first.
+                        let result = try await client.send(Paths.getItems(parameters: .init(
                             userID: userID,
+                            limit: Self.rowLimit + 1,
+                            isRecursive: true,
+                            sortOrder: [.descending],
                             parentID: libraryID,
                             includeItemTypes: types,
-                            enableImages: true,
+                            sortBy: [.dateCreated],
+                            enableUserData: true,
                             imageTypeLimit: 1,
                             enableImageTypes: [.primary],
-                            enableUserData: false,
-                            // One extra tells us if the library holds more than the row shows.
-                            limit: Self.rowLimit + 1,
-                            isGroupItems: false
+                            enableImages: true
                         ))).value
+                        let items = result.items ?? []
                         guard !items.isEmpty else { return (index, nil, true) }
                         return (index, HomeRow(
                             title: name,

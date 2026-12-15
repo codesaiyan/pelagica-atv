@@ -24,7 +24,7 @@ final class ImageMemoryCache: @unchecked Sendable {
     private var missCount = 0
     private var evictionCount = 0
 
-    /// Sodalite's budget: 75 MB per GB of RAM, between 150 MB and 300 MB. The budget is a share
+    /// Budget: 75 MB per GB of RAM, between 150 MB and 300 MB. The budget is a share
     /// of what jetsam allows the process, not of the whole RAM.
     static var costLimit: Int {
         let gigabytes = (Double(ProcessInfo.processInfo.physicalMemory) / Double(1 << 30)).rounded()

@@ -1,0 +1,204 @@
+//
+//  ShowcaseRowsView.swift
+//  Pelagica
+//
+//  Showcase rows. In showcase mode one row is pinned near the bottom and
+//  the next row peeks 96pt below it. In carousel mode the rows wait below the
+//  hero and only the first row peeks under the paging dots.
+//
+
+import JellyfinAPI
+import SwiftUI
+
+struct ShowcaseRowsView: View {
+    let rows: [HomeRow]
+    /// True once the viewer has entered the rows from the hero.
+    let isShowcase: Bool
+    var rowDisplayLimit = 10
+    /// Bumped when the hero sends focus into the rows.
+    var focusFirstToken = 0
+    /// Reports the card that took focus, so the hero can show its details.
+    var onItemFocused: (BaseItemDto) -> Void = { _ in }
+    /// Reports the active row's top in the rows' own space, so the hero can put
+    /// its last line 40 pt above the row.
+    var onRowTopChanged: (CGFloat) -> Void = { _ in }
+    /// Up from the top row hands the screen back to the carousel.
+    var onExit: () -> Void = {}
+
+    @State private var activeRow = 0
+    @FocusState private var exitBridgeFocused: Bool
+
+    private static let headingHeight: CGFloat = 36
+    private static let railPadding: CGFloat = 32
+    private static let headingGap: CGFloat = 8
+    private static let gap: CGFloat = PelagicaTheme.rowSpacing
+
+    var body: some View {
+        GeometryReader { proxy in
+            let heights = rows.map(blockHeight)
+            let positions = rowPositions(in: proxy.size.height, heights: heights)
+            let activeTop = positions.indices.contains(activeRow) ? positions[activeRow] : 0
+
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    rowView(row, index: index)
+                        .frame(
+                            width: proxy.size.width,
+                            height: heights.indices.contains(index) ? heights[index] : 0,
+                            alignment: .bottomLeading
+                        )
+                        .offset(y: positions.indices.contains(index) ? positions[index] : proxy.size.height)
+                        .zIndex(index == activeRow ? 2 : 1)
+                }
+            }
+            // Fill the reader, so the mask spans the whole screen and an offset
+            // row near the bottom is not cut off by the mask's own bounds.
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .mask {
+                if isShowcase {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .clear, location: maskLocation(activeTop - 4, height: proxy.size.height)),
+                            .init(
+                                color: .white,
+                                location: maskLocation(
+                                    activeTop + PelagicaTheme.rowMaskFade,
+                                    height: proxy.size.height
+                                )
+                            ),
+                            .init(color: .white, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                } else {
+                    Color.white
+                }
+            }
+            .animation(PelagicaTheme.rowAnimation, value: activeRow)
+            .animation(PelagicaTheme.rowAnimation, value: isShowcase)
+            // Rows take no focus until the hero sends the viewer down into them.
+            .disabled(!isShowcase)
+            .overlay(alignment: .topLeading) {
+                if isShowcase {
+                    Button(action: onExit) {
+                        Color.clear
+                    }
+                    .buttonStyle(.plain)
+                    .focused($exitBridgeFocused)
+                    .frame(width: proxy.size.width, height: 1)
+                    .offset(y: max(0, activeTop - 2))
+                    .accessibilityLabel(Text(Strings.Home.title))
+                    .onChange(of: exitBridgeFocused) { _, focused in
+                        if focused { onExit() }
+                    }
+                }
+            }
+            .onChange(of: activeTop, initial: true) { _, top in
+                onRowTopChanged(proxy.frame(in: .global).minY + top)
+            }
+        }
+        .onChange(of: rows.count) { _, count in
+            if activeRow >= count { activeRow = max(0, count - 1) }
+        }
+    }
+
+    private func maskLocation(_ y: CGFloat, height: CGFloat) -> CGFloat {
+        guard height > 0 else { return 0 }
+        return min(max(y / height, 0), 1)
+    }
+
+    private func blockHeight(_ row: HomeRow) -> CGFloat {
+        let cardHeight: CGFloat
+        switch row.kind {
+        case .poster:
+            cardHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+        case .continueStyle:
+            cardHeight = PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
+        }
+        return Self.headingHeight + Self.headingGap + cardHeight + Self.railPadding
+    }
+
+    private func rowPositions(in height: CGFloat, heights: [CGFloat]) -> [CGFloat] {
+        guard !heights.isEmpty else { return [] }
+        var positions = [CGFloat](repeating: 0, count: heights.count)
+
+        guard isShowcase else {
+            // Carousel mode: the first row peeks under the hero's paging dots.
+            positions[0] = height - PelagicaTheme.heroRowOverlap
+            for index in 1..<heights.count {
+                positions[index] = positions[index - 1] + heights[index - 1] + Self.gap
+            }
+            return positions
+        }
+
+        let index = min(max(activeRow, 0), heights.count - 1)
+        let pinnedBottom = height - PelagicaTheme.rowsBottomPeek
+        positions[index] = pinnedBottom - heights[index] - Self.gap
+
+        if index + 1 < heights.count {
+            for next in (index + 1)..<heights.count {
+                positions[next] = positions[next - 1] + heights[next - 1] + Self.gap
+            }
+        }
+
+        if index > 0 {
+            for previous in stride(from: index - 1, through: 0, by: -1) {
+                let tuck = previous == index - 1 ? PelagicaTheme.leavingRowTuck : 0
+                positions[previous] = positions[previous + 1] - heights[previous] - Self.gap - tuck
+            }
+        }
+
+        return positions
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: HomeRow, index: Int) -> some View {
+        switch row.kind {
+        case .poster(let detailText):
+            HomeSectionRow(title: row.title) {
+                ForEach(row.items.prefix(rowDisplayLimit), id: \.self) { item in
+                    ItemCard(
+                        item: item,
+                        detailText: detailText,
+                        onFocus: { focus(item, row: index) },
+                        focusRequest: index == 0 && item == row.items.first ? focusFirstToken : 0
+                    )
+                }
+
+                if row.items.count > rowDisplayLimit,
+                   let libraryID = row.libraryID, let collectionType = row.collectionType {
+                    HomeSeeAllCard(route: HomeSeeAllRoute(
+                        title: row.title,
+                        libraryID: libraryID,
+                        collectionType: collectionType.rawValue
+                    ))
+                    .frame(width: PelagicaTheme.posterWidth)
+                }
+            }
+
+        case .continueStyle(let titleLine, let detailLines):
+            HomeSectionRow(title: row.title) {
+                ForEach(row.items.indices, id: \.self) { itemIndex in
+                    let item = row.items[itemIndex]
+                    ContinueWatchingCard(
+                        item: item,
+                        titleText: HomeModel.titleLineText(for: item, titleLine: titleLine),
+                        detailText: HomeModel.detailLineText(for: item, lines: detailLines),
+                        showsCaption: false,
+                        onFocus: { focus(item, row: index) },
+                        focusRequest: index == 0 && itemIndex == 0 ? focusFirstToken : 0
+                    )
+                }
+            }
+        }
+    }
+
+    private func focus(_ item: BaseItemDto, row: Int) {
+        if row != activeRow {
+            withAnimation(PelagicaTheme.rowAnimation) { activeRow = row }
+        }
+        onItemFocused(item)
+    }
+}

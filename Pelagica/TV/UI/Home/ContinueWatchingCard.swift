@@ -6,53 +6,54 @@
 import JellyfinAPI
 import SwiftUI
 
+/// A landscape card: the wide picture at the small display size, a
+/// progress bar, and the system tvOS focus effect.
 struct ContinueWatchingCard: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigation: TabNavigationCoordinator
     @Environment(\.displayScale) private var displayScale
+
     let item: BaseItemDto
-    let titleText: String
-    let detailText: String
+    var titleText: String = ""
+    var detailText: String = ""
+    /// The Showcase rows hide labels.
+    var showsCaption: Bool = true
+    var onFocus: (() -> Void)? = nil
+    /// Bumped by the row when this card should take focus.
+    var focusRequest: Int = 0
 
-    private let cornerRadius: CGFloat = 12
-    private let aspectRatio: CGFloat = 16.0 / 9.0
-
-    @State private var measuredWidth: CGFloat?
+    private let width = PelagicaTheme.continueWatchingWidth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            FocusableCard(action: { navigation.openItem(item) }) { isFocused in
-                GeometryReader { proxy in
-                    thumbBody(size: proxy.size)
-                        .onAppear { updateMeasuredWidth(proxy.size.width) }
-                        .onChange(of: proxy.size.width) { _, newValue in
-                            updateMeasuredWidth(newValue)
-                        }
-                }
-                .aspectRatio(aspectRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .overlay { MediaFocusRing(cornerRadius: cornerRadius, isFocused: isFocused) }
+        VStack(alignment: .leading, spacing: PelagicaTheme.cardCaptionSpacing) {
+            FocusableCard(onFocusChange: { focused in
+                if focused { onFocus?() }
+            }, focusRequest: focusRequest, action: { navigation.openItem(item) }) { _ in
+                artwork
             }
+            .frame(width: width, height: width / PelagicaTheme.landscapeAspectRatio)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(titleText)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-
-                if !detailText.isEmpty {
-                    Text(detailText)
-                        .font(.system(size: 18))
-                        .foregroundStyle(.secondary)
+            if showsCaption {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titleText)
+                        .font(.system(size: PelagicaTheme.cardTitleSize, weight: .semibold))
+                        .foregroundStyle(.white)
                         .lineLimit(1)
+
+                    if !detailText.isEmpty {
+                        Text(detailText)
+                            .font(.system(size: PelagicaTheme.cardSubtitleSize))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
+                .frame(width: width, alignment: .leading)
             }
         }
+        .frame(width: width, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func thumbBody(size: CGSize) -> some View {
+    private var artwork: some View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.06)
 
@@ -61,25 +62,28 @@ struct ContinueWatchingCard: View {
                     image
                         .resizable()
                         .scaledToFill()
-                        .frame(width: size.width, height: size.height)
-                        .clipped()
                 } else {
                     SkeletonView()
                 }
             }
-            .animation(nil, value: measuredWidth)
 
             if let progress {
-                GeometryReader { barProxy in
+                GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Color.black.opacity(0.4)
-                        Color.white.frame(width: barProxy.size.width * progress)
+                        Color.white.frame(width: proxy.size.width * progress)
                     }
                 }
                 .frame(height: 6)
             }
         }
-        .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: PelagicaTheme.landscapeCornerRadius, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if item.userData?.isPlayed == true {
+                WatchedBadge()
+                    .padding(PelagicaTheme.watchedBadgeInset)
+            }
+        }
     }
 
     private var progress: CGFloat? {
@@ -90,21 +94,11 @@ struct ContinueWatchingCard: View {
         return min(max(CGFloat(position) / CGFloat(runtime), 0), 1)
     }
 
-    private func updateMeasuredWidth(_ width: CGFloat) {
-        guard width > 0 else { return }
-        if let measuredWidth, abs(measuredWidth - width) < 1 { return }
-        measuredWidth = width
-    }
-
     private var imageURL: URL? {
-        guard let client = appState.client, let measuredWidth else { return nil }
-
-        let pixelWidth = Int((measuredWidth * displayScale).rounded())
-        let pixelHeight = Int((measuredWidth * displayScale / aspectRatio).rounded())
-
-        // Backdrop only, the item's or its show's. No still, no thumb, no poster.
+        guard let client = appState.client else { return nil }
+        let pixelWidth = Int((width * displayScale).rounded())
+        let pixelHeight = Int((width * displayScale / PelagicaTheme.landscapeAspectRatio).rounded())
         let source = ItemImages.backdropLandscape(item)
         return ItemImages.url(source, client: client, width: pixelWidth, height: pixelHeight)
     }
 }
-

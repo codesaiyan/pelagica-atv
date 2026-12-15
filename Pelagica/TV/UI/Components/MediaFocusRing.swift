@@ -19,7 +19,7 @@ struct MediaFocusRing: View {
     /// A plain line, with no glow behind it, so it is set by eye rather than copied.
     static let outset: CGFloat = 5
 
-    /// Sodalite's light accent, not pure white: pure white reads as a hard line on artwork.
+    /// Light accent, not pure white: pure white reads as a hard line on artwork.
     private static let colour = Color(red: 0.898, green: 0.898, blue: 0.918)
 
     var body: some View {

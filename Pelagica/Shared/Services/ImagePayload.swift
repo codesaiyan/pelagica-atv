@@ -12,7 +12,6 @@ import Foundation
 /// The transfer succeeds, and the image decodes at its full size with the lower rows empty, so
 /// neither the byte count nor a decode can tell. Only the container's own end marker can.
 ///
-/// Taken from Sodalite, `ImagePayload.swift`.
 enum ImagePayload {
 
     /// True for a payload that carries its format's end marker, and for one whose format has no

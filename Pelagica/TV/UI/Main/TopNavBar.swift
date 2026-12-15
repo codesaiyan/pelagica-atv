@@ -1,0 +1,105 @@
+//
+//  TopNavBar.swift
+//  Pelagica
+//
+//  The floating top bar: a glass capsule with the top-level destinations and
+//  the gear pinned to the right. The open destination is a white pill.
+//
+
+import SwiftUI
+
+struct TopNavBar: View {
+    @Binding var selection: MainTab
+    /// Down from the bar, so the page can put focus on its first control.
+    var onDown: () -> Void = {}
+
+    private struct Item: Identifiable {
+        let tab: MainTab
+        let title: String
+
+        var id: MainTab { tab }
+    }
+
+    private let items = [
+        Item(tab: .home, title: Strings.Home.title),
+        Item(tab: .favorites, title: Strings.Favorites.title),
+        Item(tab: .search, title: Strings.Common.search),
+    ]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(items) { item in
+                TopNavItem(
+                    title: item.title,
+                    isSelected: selection == item.tab
+                ) {
+                    selection = item.tab
+                }
+            }
+
+            TopNavItem(
+                systemImage: "gearshape",
+                isSelected: selection == .settings,
+                accessibilityLabel: Strings.Settings.title
+            ) {
+                selection = .settings
+            }
+        }
+        .padding(PelagicaTheme.topBarPanelInset)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.top, PelagicaTheme.topBarTopMargin)
+        .focusSection()
+        .onMoveCommand { direction in
+            if direction == .down { onDown() }
+        }
+    }
+}
+
+/// One pill in the bar. The system focus effect is off, so a focused pill keeps
+/// its size and the text next to it never gets covered. Focus fills the pill
+/// solid white. The open tab keeps a faint tint.
+private struct TopNavItem: View {
+    var title: String?
+    var systemImage: String?
+    let isSelected: Bool
+    var accessibilityLabel: String?
+    let action: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                } else if let title {
+                    Text(title)
+                }
+            }
+            .font(.system(size: PelagicaTheme.topBarItemFontSize, weight: .semibold))
+            .foregroundStyle(isFocused ? Color.black : Color.white)
+            .lineLimit(1)
+            .frame(height: PelagicaTheme.topBarItemHeight)
+            .padding(.vertical, 8)
+            .padding(.horizontal, systemImage == nil ? 16 : 10)
+            // Focus is solid white. The open tab is a faint tint.
+            .background(Capsule().fill(isFocused ? Color.white : Color.white.opacity(isSelected ? 0.18 : 0)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(TopNavButtonStyle())
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityLabel(Text(accessibilityLabel ?? title ?? ""))
+    }
+}
+
+private struct TopNavButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}

@@ -10,28 +10,27 @@ struct MainView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var subtitleStyleStore = SubtitleStyleStore()
     @StateObject private var navigationCoordinator = TabNavigationCoordinator()
+    @State private var heroFocusToken = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
-            TabView(selection: tabSelection) {
-                HomeTabView()
-                    .tabItem { Label(Strings.Home.title, systemImage: "house.fill") }
-                    .tag(MainTab.home)
-
-                FavoritesView()
-                    .tabItem { Label(Strings.Favorites.title, systemImage: "heart.fill") }
-                    .tag(MainTab.favorites)
-
-                SearchTabView()
-                    .tabItem { Label(Strings.Common.search, systemImage: "magnifyingglass") }
-                    .tag(MainTab.search)
-
-                SettingsView()
-                    .tabItem { Label(Strings.Settings.title, systemImage: "gearshape.fill") }
-                    .tag(MainTab.settings)
+            ZStack(alignment: .top) {
+                page
+                TopNavBar(selection: tabSelection) {
+                    heroFocusToken += 1
+                }
+                // Hide the top bar while a detail page is pushed: it fades
+                // out and rises 12 pt, takes no focus, and the page gets its top
+                // space back.
+                .opacity(isTopBarHidden ? 0 : 1)
+                .offset(y: isTopBarHidden ? -PelagicaTheme.topBarHiddenOffset : 0)
+                .disabled(isTopBarHidden)
+                .allowsHitTesting(!isTopBarHidden)
+                .accessibilityHidden(isTopBarHidden)
+                .animation(PelagicaTheme.topBarAnimation, value: isTopBarHidden)
             }
-            // Menu is ours at every depth. The tab bar can take focus while a page is still
+            // Menu is ours at every depth. The bar can take focus while a page is still
             // pushed, and a missing handler there lets Menu fall through to the system, which
             // quits the app.
             .onExitCommand(perform: handleExitCommand)
@@ -60,8 +59,36 @@ struct MainView: View {
         }
     }
 
-    /// Re-choosing the open tab pops it to its root, so a pushed page never sits under the tab
-    /// bar where Menu has nothing to pop and quits the app.
+    @ViewBuilder
+    private var page: some View {
+        switch navigationCoordinator.selectedTab {
+        case .home:
+            HomeTabView(heroFocusToken: heroFocusToken)
+        case .favorites:
+            FavoritesView()
+                .padding(.top, isTopBarHidden ? 0 : PelagicaTheme.topBarContentTopInset)
+        case .search:
+            SearchTabView()
+                .padding(.top, isTopBarHidden ? 0 : PelagicaTheme.topBarContentTopInset)
+        case .settings:
+            // Settings keeps the top inset on subpages.
+            SettingsView()
+                .padding(.top, PelagicaTheme.topBarContentTopInset)
+        }
+    }
+
+    /// A pushed detail page hides the top bar.
+    private var isTopBarHidden: Bool {
+        switch navigationCoordinator.selectedTab {
+        case .home: !navigationCoordinator.homePath.isEmpty
+        case .favorites: !navigationCoordinator.favoritesPath.isEmpty
+        case .search: !navigationCoordinator.searchPath.isEmpty
+        case .settings: false
+        }
+    }
+
+    /// Re-choosing the open tab pops it to its root, so a pushed page never sits under the bar
+    /// where Menu has nothing to pop and quits the app.
     private var tabSelection: Binding<MainTab> {
         Binding(
             get: { navigationCoordinator.selectedTab },

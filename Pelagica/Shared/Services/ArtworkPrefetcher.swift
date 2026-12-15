@@ -8,7 +8,7 @@ import JellyfinAPI
 
 /// Warms the artwork of the row below the one on screen, so a scroll down draws at once.
 ///
-/// Sodalite's rule is kept: a prefetch may warm only half the image budget, so it can never push
+/// A prefetch may warm only half the image budget, so it can never push
 /// out the cards on screen. Nothing runs while a title plays, because the player shares this
 /// process budget.
 @MainActor

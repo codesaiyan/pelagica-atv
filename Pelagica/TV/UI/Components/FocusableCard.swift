@@ -5,12 +5,21 @@
 
 import SwiftUI
 
-/// A card that takes focus without being a button.
-///
-/// tvOS draws a wide white halo around a focused button, and no modifier removes it, so a card
-/// that wants a ring of its own must not be a `NavigationLink` or a `Button`. This takes focus on
-/// its own and reports the press, the way Sodalite's `FocusableCard` does.
+/// How a card draws focus.
+enum CardFocusMode {
+    /// The platform's own tvOS focus effect, as Apple's apps use.
+    case system
+    /// Pelagica's own halo, for surfaces that need it.
+    case halo
+}
+
+/// A card that reports focus and a press. The default uses the system focus
+/// effect: tvOS lifts, lights and scales the card itself.
 struct FocusableCard<Content: View>: View {
+    var focusMode: CardFocusMode = .system
+    var onFocusChange: ((Bool) -> Void)? = nil
+    /// A new value asks the card to take focus, used when the viewer enters a row.
+    var focusRequest: Int = 0
     let action: () -> Void
     @ViewBuilder let content: (_ isFocused: Bool) -> Content
 
@@ -19,22 +28,45 @@ struct FocusableCard<Content: View>: View {
     @State private var holdReachedLimit = false
 
     var body: some View {
-        content(isFocused)
-            .contentShape(Rectangle())
-            .focusable()
+        switch focusMode {
+        case .system:
+            Button(action: action) {
+                content(isFocused)
+            }
+            .buttonStyle(.card)
             .focused($isFocused)
-            .focusEffectDisabled()
-            .onLongPressGesture(minimumDuration: Self.holdLimit) {
-                holdReachedLimit = true
-            } onPressingChanged: { pressing in
-                if pressing {
-                    holdReachedLimit = false
-                } else if !holdReachedLimit {
-                    action()
-                }
+            .onChange(of: isFocused) { _, focused in
+                onFocusChange?(focused)
+            }
+            .onChange(of: focusRequest) { _, _ in
+                isFocused = true
             }
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { action() }
+
+        case .halo:
+            content(isFocused)
+                .contentShape(Rectangle())
+                .focusable()
+                .focused($isFocused)
+                .focusEffectDisabled()
+                .onChange(of: isFocused) { _, focused in
+                    onFocusChange?(focused)
+                }
+                .onChange(of: focusRequest) { _, _ in
+                    isFocused = true
+                }
+                .onLongPressGesture(minimumDuration: Self.holdLimit) {
+                    holdReachedLimit = true
+                } onPressingChanged: { pressing in
+                    if pressing {
+                        holdReachedLimit = false
+                    } else if !holdReachedLimit {
+                        action()
+                    }
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { action() }
+        }
     }
 
     private static var holdLimit: TimeInterval { 0.4 }

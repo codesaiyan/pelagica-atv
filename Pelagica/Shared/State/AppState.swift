@@ -66,7 +66,13 @@ final class AppState: ObservableObject {
     /// One request per session: libraries change only when the server changes.
     func userViews(client wantedClient: JellyfinClient) async -> [BaseItemDto]? {
         if let cachedUserViews { return cachedUserViews }
-        guard let views = try? await wantedClient.send(Paths.getUserViews(parameters: .init(userID: currentUser?.id))).value.items else { return nil }
+        // `includeExternalContent` carries the user's external libraries (plugin and
+        // virtual folders), such as "Movies For You". Without it the server hides them.
+        guard let views = try? await wantedClient.send(Paths.getUserViews(parameters: .init(
+            userID: currentUser?.id,
+            isIncludeExternalContent: true,
+            isIncludeHidden: true
+        ))).value.items else { return nil }
         cachedUserViews = views
         return views
     }

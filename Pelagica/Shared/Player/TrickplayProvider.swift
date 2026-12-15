@@ -27,7 +27,7 @@ final class TrickplayProvider {
     private var storedBytes = 0
     /// Sprite sheets are a few hundred KB each, so only the recent ones are kept.
     private var tileOrder: [Int] = []
-    /// Sodalite's budget: 24 MB holds a feature film's whole set of 320 px sprites.
+    /// Trickplay budget: 24 MB holds a feature film's whole set of 320 px sprites.
     private static let storedByteBudget = 24_000_000
     private var inFlight: [Int: Task<Data?, Never>] = [:]
     /// A sprite that came back empty, with when. A server still building its sprites answers 404

@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-/// Where the app keeps answers and artwork between requests. Sizes match Sodalite's.
+/// Where the app keeps answers and artwork between requests.
 enum HTTPCaching {
     static let answerMemory = 10 * 1024 * 1024
     static let answerDisk = 50 * 1024 * 1024
