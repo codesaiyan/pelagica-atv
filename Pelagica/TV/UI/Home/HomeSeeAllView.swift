@@ -57,10 +57,11 @@ struct HomeSeeAllRoute: Hashable {
 /// Shows every title of a home row as a grid, 6 cards per row.
 struct HomeSeeAllView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigation: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
     @StateObject private var model: LibraryItemsModel
 
     private let title: String
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 40), count: 6)
 
     init(route: HomeSeeAllRoute) {
         title = route.title
@@ -73,28 +74,23 @@ struct HomeSeeAllView: View {
         ZStack {
             PelagicaBackground()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    Text(title)
-                        .font(.system(size: 40, weight: .bold))
-                        .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.top, 60)
+                    .padding(.bottom, 32)
 
-                    LazyVGrid(columns: columns, spacing: 60) {
-                        ForEach(model.items) { item in
-                            ItemCard(item: item)
-                                .onAppear { model.loadMoreIfNeeded(current: item) }
-                        }
-
-                        if model.isLoadingMore {
-                            ForEach(0..<model.prefetchThreshold, id: \.self) { _ in
-                                SkeletonView()
-                                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                            }
-                        }
-                    }
-                }
-                .padding(60)
+                TVPosterGrid(
+                    items: model.items,
+                    isLoadingMore: model.isLoadingMore,
+                    prefetchThreshold: model.prefetchThreshold,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onSelect: { navigation.openItem($0) },
+                    onDisplay: { model.loadMoreIfNeeded(current: $0) }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task {

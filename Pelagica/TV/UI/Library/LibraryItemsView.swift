@@ -8,7 +8,9 @@ import SwiftUI
 
 struct LibraryItemsView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigation: TabNavigationCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.displayScale) private var displayScale
     let title: String
     let emptyMessage: String
     let isFilterable: Bool
@@ -22,51 +24,43 @@ struct LibraryItemsView: View {
         isFilterable = library.collectionType == .movies || library.collectionType == .tvshows
     }
 
-    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 280), spacing: 40)] }
-
     var body: some View {
         ZStack {
             PelagicaBackground()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    HStack(spacing: 24) {
-                        Text(title)
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 24) {
+                    Text(title)
+                        .font(.system(size: 40, weight: .bold))
+                        .foregroundStyle(.white)
 
-                        Spacer()
+                    Spacer()
 
-                        if isFilterable {
-                            filterMenu
-                        }
-                    }
-                    .focusSection()
-
-                    if let errorMessage = model.errorMessage {
-                        Text(errorMessage)
-                            .foregroundStyle(.secondary)
-                    } else if (model.items.isEmpty){
-                        emptyState
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 60) {
-                            ForEach(model.items) { item in
-                                ItemCard(item: item)
-                                    .onAppear { model.loadMoreIfNeeded(current: item) }
-                            }
-
-                            if model.isLoadingMore {
-                                ForEach(0..<model.prefetchThreshold, id: \.self) { _ in
-                                    SkeletonView()
-                                        .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                                }
-                            }
-                        }
-                        .focusSection()
+                    if isFilterable {
+                        filterMenu
                     }
                 }
-                .padding(60)
+                .padding(.top, 60)
+                .padding(.bottom, 32)
+                .focusSection()
+
+                if let errorMessage = model.errorMessage {
+                    Text(errorMessage)
+                        .foregroundStyle(.secondary)
+                } else if model.items.isEmpty {
+                    emptyState
+                } else {
+                    TVPosterGrid(
+                        items: model.items,
+                        isLoadingMore: model.isLoadingMore,
+                        prefetchThreshold: model.prefetchThreshold,
+                        client: appState.client,
+                        displayScale: displayScale,
+                        onSelect: { navigation.openItem($0) },
+                        onDisplay: { model.loadMoreIfNeeded(current: $0) }
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .task(id: model.queryKey) {

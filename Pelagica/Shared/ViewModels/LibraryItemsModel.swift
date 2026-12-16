@@ -190,10 +190,10 @@ final class LibraryItemsModel: ObservableObject {
     }
 
     /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
-    /// matches the home rows, which is the size cards ask for.
+    /// matches the grid posters, so warmed images use the same cache keys.
     private func warmFirstScreen(client: JellyfinClient) {
         guard appState?.remoteControl.isPlaying != true else { return }
-        let width: CGFloat = 280
+        let width = PelagicaTheme.posterWidth
         let scale = UIScreen.main.scale
         let pixelWidth = Int((width * scale).rounded())
         let pixelHeight = Int((Double(pixelWidth) / (2.0 / 3.0)).rounded())
