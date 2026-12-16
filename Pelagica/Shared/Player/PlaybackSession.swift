@@ -7,6 +7,7 @@ import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Nuke
 import UIKit
 
 /// Resolves streams with the server, drives the player engine, picks tracks and reports progress.
@@ -518,9 +519,10 @@ final class PlaybackSession: ObservableObject {
             parameters: .init(fillWidth: 640, fillHeight: 960, tag: currentItem.imageTags?["Primary"])
         )
         guard let url = client.url(with: request, queryAPIKey: true) else { return }
-        // The image stack, not a fresh download: a poster already on disk and in memory is used as
-        // it is, and the decode happens off the main actor.
-        guard let image = await ImageLoader.load(url) else { return }
+        // The image pipeline, not a fresh download: a poster already on disk and in memory is used
+        // as it is, and the decode happens on Nuke's queues.
+        guard let artworkRequest = ArtworkImage.request(for: url) else { return }
+        guard let image = try? await ImagePipeline.shared.image(for: artworkRequest) else { return }
         controller.setNowPlayingArtwork(image)
     }
 

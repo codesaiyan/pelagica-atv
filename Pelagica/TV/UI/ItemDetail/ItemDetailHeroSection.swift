@@ -4,6 +4,8 @@
 //
 
 import JellyfinAPI
+import Nuke
+import NukeUI
 import SwiftUI
 
 struct ItemDetailHeroSection: View {
@@ -68,8 +70,8 @@ struct ItemDetailHeroSection: View {
     private var heroArtwork: some View {
         Color.clear
             .overlay {
-                CachedAsyncImage(url: backdropURL) { phase in
-                    if let image = phase.image {
+                LazyImage(request: ArtworkImage.request(for: backdropURL)) { state in
+                    if let image = state.image {
                         image.resizable()
                             .aspectRatio(contentMode: .fill)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -111,8 +113,8 @@ struct ItemDetailHeroSection: View {
     @ViewBuilder
     private var titleBlock: some View {
         if let logoURL {
-            CachedAsyncImage(url: logoURL) { phase in
-                if let image = phase.image {
+            LazyImage(request: ArtworkImage.request(for: logoURL)) { state in
+                if let image = state.image {
                     image.resizable().scaledToFit()
                 } else {
                     titleText
@@ -334,7 +336,9 @@ struct ItemDetailBackdrop: View {
     /// The four corners are read from a small copy of the artwork, then dimmed, so white text
     /// over them still reads.
     private func sampleColors() async {
-        guard colors.isEmpty, let url = sampledURL, let image = await ImageLoader.load(url) else { return }
+        guard colors.isEmpty, let url = sampledURL else { return }
+        guard let request = ArtworkImage.request(for: url) else { return }
+        guard let image = try? await ImagePipeline.shared.image(for: request) else { return }
         let corners = ArtworkCorners.colors(of: image)
         guard corners.count == 4, !Task.isCancelled else { return }
         colors = corners.map { Color(uiColor: $0).opacity(0.65) }

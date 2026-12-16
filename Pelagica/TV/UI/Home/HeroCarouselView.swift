@@ -9,6 +9,8 @@
 
 import Get
 import JellyfinAPI
+import Nuke
+import NukeUI
 import SwiftUI
 import UIKit
 
@@ -191,7 +193,8 @@ struct HeroCarouselView: View {
         .allowsHitTesting(false)
         .task(id: backdropURL) {
             guard let url = backdropURL else { return }
-            guard let image = await ImageLoader.load(url), !Task.isCancelled else { return }
+            guard let request = ArtworkImage.request(for: url) else { return }
+            guard let image = try? await ImagePipeline.shared.image(for: request), !Task.isCancelled else { return }
             // Keep the old picture until the new one is ready, then crossfade.
             let hadPicture = backdropImage != nil
             previousBackdropImage = backdropImage
@@ -231,8 +234,8 @@ struct HeroCarouselView: View {
     private var titleBlock: some View {
         Group {
             if let logoURL {
-                CachedAsyncImage(url: logoURL) { phase in
-                    if let image = phase.image {
+                LazyImage(request: ArtworkImage.request(for: logoURL)) { state in
+                    if let image = state.image {
                         image.resizable().scaledToFit()
                     } else {
                         titleText

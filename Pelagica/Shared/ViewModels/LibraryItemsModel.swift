@@ -7,6 +7,7 @@ import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Nuke
 import UIKit
 
 @MainActor
@@ -50,6 +51,7 @@ final class LibraryItemsModel: ObservableObject {
     private let batchSize = 48
 
     private var appState: AppState?
+    private let artworkPrefetcher = ImagePrefetcher()
 
     init(query: Query) {
         self.query = query
@@ -190,16 +192,22 @@ final class LibraryItemsModel: ObservableObject {
     /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
     /// matches the home rows, which is the size cards ask for.
     private func warmFirstScreen(client: JellyfinClient) {
+        guard appState?.remoteControl.isPlaying != true else { return }
         let width: CGFloat = 280
         let scale = UIScreen.main.scale
         let pixelWidth = Int((width * scale).rounded())
-        ArtworkPrefetcher.warm(
-            items: Array(items.prefix(10)),
-            client: client,
-            pixelWidth: pixelWidth,
-            pixelHeight: Int((Double(pixelWidth) / (2.0 / 3.0)).rounded()),
-            isPlayerActive: appState?.remoteControl.isPlaying ?? false
-        )
+        let pixelHeight = Int((Double(pixelWidth) / (2.0 / 3.0)).rounded())
+        let requests = items.prefix(10).compactMap { item in
+            ArtworkURL.card(
+                for: item,
+                client: client,
+                pixelWidth: pixelWidth,
+                pixelHeight: pixelHeight
+            ).flatMap { ArtworkImage.request(for: $0) }
+        }
+        guard !requests.isEmpty else { return }
+        artworkPrefetcher.stopPrefetching()
+        artworkPrefetcher.startPrefetching(with: requests)
     }
 
     private func fetchInProgressIDs(client: JellyfinClient) async throws -> [String] {

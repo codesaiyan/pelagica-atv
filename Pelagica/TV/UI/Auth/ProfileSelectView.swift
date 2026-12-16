@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import NukeUI
 import SwiftUI
 
 struct ProfileSelectView: View {
@@ -137,13 +138,12 @@ private struct ProfileAvatar: View {
     let url: URL?
 
     var body: some View {
-        CachedAsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
+        LazyImage(request: ArtworkImage.request(for: url)) { state in
+            if let image = state.image {
                 image
                     .resizable()
                     .scaledToFill()
-            default:
+            } else {
                 Image(systemName: "person.crop.circle.fill")
                     .resizable()
                     .scaledToFit()

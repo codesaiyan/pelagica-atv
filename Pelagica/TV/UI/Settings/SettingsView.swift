@@ -4,6 +4,8 @@
 //
 
 import JellyfinAPI
+import Nuke
+import NukeUI
 import SwiftUI
 
 struct SettingsView: View {
@@ -89,15 +91,13 @@ struct SettingsView: View {
             }
             .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
         }
-        .task { cacheBytes = HTTPCaching.diskUsage }
+        .task { cacheBytes = await HTTPCaching.diskUsage() }
     }
 
     private var cacheText: String {
-        let pictures = ImageMemoryCache.shared.residentCount
-        let counters = ImageMemoryCache.shared.counters
+        let pictures = ImageCache.shared.totalCount
         guard cacheBytes > 0 else { return "No posters or rows kept on this device." }
-        return "\(cacheBytes / 1_000_000) MB of posters and rows on disk, \(pictures) posters in memory. "
-            + "\(counters.hits) drawn from memory, \(counters.misses) fetched, \(counters.evictions) dropped."
+        return "\(cacheBytes / 1_000_000) MB of posters and rows on disk, \(pictures) posters in memory."
     }
 
     private var appVersionString: String {
@@ -267,13 +267,12 @@ private struct ProfileImageView: View {
     let url: URL?
     
     var body: some View {
-        CachedAsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
+        LazyImage(request: ArtworkImage.request(for: url)) { state in
+            if let image = state.image {
                 image
                     .resizable()
                     .scaledToFill()
-            default:
+            } else {
                 Image(systemName: "person.crop.circle.fill")
                     .resizable()
                     .scaledToFit()

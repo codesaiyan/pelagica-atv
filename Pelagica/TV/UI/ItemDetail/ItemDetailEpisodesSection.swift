@@ -4,6 +4,7 @@
 //
 
 import JellyfinAPI
+import NukeUI
 import SwiftUI
 
 struct ItemDetailEpisodesSection: View {
@@ -216,13 +217,13 @@ private struct EpisodeCard: View {
         ZStack(alignment: .topTrailing) {
             Color.white.opacity(0.06)
 
-            CachedAsyncImage(url: imageURL) { phase in
+            LazyImage(request: ArtworkImage.request(for: imageURL)) { state in
                 ZStack {
                     SkeletonView()
-                        .opacity(phase.image == nil && !isFailure(phase) ? 1 : 0)
+                        .opacity(state.image == nil && state.error == nil ? 1 : 0)
                     fallbackIcon
-                        .opacity(isFailure(phase) ? 1 : 0)
-                    if let image = phase.image {
+                        .opacity(state.error != nil ? 1 : 0)
+                    if let image = state.image {
                         Color.clear.overlay {
                             image.resizable().scaledToFill()
                         }
@@ -340,8 +341,4 @@ private struct EpisodeCard: View {
         return client.url(with: request, queryAPIKey: true)
     }
 
-    private func isFailure(_ phase: CachedImagePhase) -> Bool {
-        if case .failure = phase { return true }
-        return false
-    }
 }

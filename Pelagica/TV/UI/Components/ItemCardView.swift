@@ -4,6 +4,7 @@
 //
 
 import JellyfinAPI
+import NukeUI
 import SwiftUI
 
 /// A poster card: the artwork alone, at the small display size, with
@@ -63,12 +64,12 @@ struct ItemCard: View {
         ZStack {
             Color.white.opacity(0.06)
 
-            CachedAsyncImage(url: imageURL) { phase in
-                if let image = phase.image {
+            LazyImage(request: ArtworkImage.request(for: imageURL)) { state in
+                if let image = state.image {
                     image
                         .resizable()
                         .scaledToFill()
-                } else if case .failure = phase {
+                } else if state.error != nil {
                     Image(systemName: "film")
                         .font(.system(size: 32))
                         .foregroundStyle(.white.opacity(0.3))

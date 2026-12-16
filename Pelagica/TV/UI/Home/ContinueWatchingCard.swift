@@ -4,6 +4,7 @@
 //
 
 import JellyfinAPI
+import NukeUI
 import SwiftUI
 
 /// A landscape card: the wide picture at the small display size, a
@@ -57,8 +58,8 @@ struct ContinueWatchingCard: View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.06)
 
-            CachedAsyncImage(url: imageURL) { phase in
-                if let image = phase.image {
+            LazyImage(request: ArtworkImage.request(for: imageURL)) { state in
+                if let image = state.image {
                     image
                         .resizable()
                         .scaledToFill()

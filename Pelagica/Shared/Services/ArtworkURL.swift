@@ -19,7 +19,7 @@ enum ArtworkURL {
 
         // `maxWidth` / `maxHeight` ask for a cap on the longest side, which is what the server expects
         // here. `quality` trims the file. A server that honours neither still sends the
-        // original, so `ImageLoader` also caps the decode at the size asked for here.
+        // original, so `ArtworkImage` also caps the decode at the size asked for here.
         let request = Paths.getItemImage(
             itemID: id,
             imageType: ImageType.primary.rawValue,

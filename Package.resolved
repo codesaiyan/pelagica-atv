@@ -1,5 +1,5 @@
 {
-  "originHash" : "387b901afb24aa1cda1ab8b241d9824c853507f7b0ddebe5c911655398a0687f",
+  "originHash" : "3e8e38b1ea2f7f799f781022f90be27ac3dd793634d034fc99b9d163324fac4c",
   "pins" : [
     {
       "identity" : "aetherengine",
@@ -47,12 +47,12 @@
       }
     },
     {
-      "identity" : "lrucache",
+      "identity" : "nuke",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/nicklockwood/LRUCache",
+      "location" : "https://github.com/kean/Nuke",
       "state" : {
-        "revision" : "f0570e943ea4445d258113ba73f50cb2b7e564ac",
-        "version" : "1.3.0"
+        "revision" : "c240552c973374c25dc32dd4b8a426754449b5d3",
+        "version" : "14.0.0"
       }
     },
     {

@@ -10,6 +10,7 @@
 
 import Get
 import JellyfinAPI
+import NukeUI
 import SwiftUI
 
 struct ShowcaseHeroView: View {
@@ -40,8 +41,8 @@ struct ShowcaseHeroView: View {
                 PelagicaBackground()
 
                 if let url = backdropURL {
-                    CachedAsyncImage(url: url) { phase in
-                        if let image = phase.image {
+                    LazyImage(request: ArtworkImage.request(for: url)) { state in
+                        if let image = state.image {
                             image
                                 .resizable()
                                 .scaledToFill()
@@ -135,8 +136,8 @@ struct ShowcaseHeroView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: PelagicaTheme.heroColumnSpacing) {
             if let logoURL {
-                CachedAsyncImage(url: logoURL) { phase in
-                    if let image = phase.image {
+                LazyImage(request: ArtworkImage.request(for: logoURL)) { state in
+                    if let image = state.image {
                         image.resizable().scaledToFit()
                     } else {
                         titleText
