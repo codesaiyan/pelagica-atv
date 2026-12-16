@@ -404,8 +404,8 @@ struct HeroCarouselView: View {
     }
 
     /// One hero pill: a smoked capsule when idle, a white capsule with dark
-    /// ink when focused, a 1.06 lift and a soft shadow. Matches Plozz's clean
-    /// pill. The system focus effect is off so the pill keeps its size.
+    /// ink when focused, a 1.06 lift and a soft shadow. The system focus
+    /// effect is off so the pill keeps its size.
     private func heroPill<Content: View>(
         _ button: HeroButton,
         isIconOnly: Bool = false,

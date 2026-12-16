@@ -14,7 +14,7 @@ enum PelagicaTheme {
     // MARK: - Screen
 
     /// Horizontal edge inset, added to the tvOS safe area. The home aligns to
-    /// the safe-area edge, like Rivulet: no extra inset.
+    /// the safe-area edge: no extra inset.
     static let screenInset: CGFloat = 0
 
     // MARK: - Hero
@@ -93,13 +93,13 @@ enum PelagicaTheme {
 
     /// Small display size is 0.85 of the standard card.
     static let sizeScale: CGFloat = 0.85
-    /// Rivulet grid: 6 posters across with 40 pt gaps.
+    /// Poster grid: 6 posters across with 40 pt gaps.
     /// 2·80 + 6·260 + 5·40 = 1920.
     static let posterWidth: CGFloat = 260
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let landscapeWidth: CGFloat = 480 * sizeScale
     static let landscapeAspectRatio: CGFloat = 16.0 / 9.0
-    /// Rivulet grid: 5 Continue Watching cards across with 40 pt gaps.
+    /// Continue Watching grid: 5 cards across with 40 pt gaps.
     /// 2·80 + 5·320 + 4·40 = 1920.
     static let continueWatchingWidth: CGFloat = 320
     /// Gap between card artwork, from the same grid.
