@@ -50,6 +50,8 @@ struct TopNavBar: View {
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.top, PelagicaTheme.topBarTopMargin)
+        // The bar sits 40 pt from the screen edge, not the safe area edge.
+        .ignoresSafeArea(edges: .top)
         .focusSection()
         .onMoveCommand { direction in
             if direction == .down { onDown() }

@@ -32,10 +32,9 @@ private struct CollectionRow: View {
                 .padding(.leading, 90)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 32) {
+                LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
                     ForEach(items, id: \.id) { item in
                         ItemCard(item: item)
-                            .frame(width: 280)
                             .prefersDefaultFocus(item.id == items.first?.id, in: rowNamespace)
                     }
                 }

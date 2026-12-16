@@ -20,6 +20,8 @@ struct HomeTabView: View {
     @State private var showcaseRowTop: CGFloat?
     @State private var focusFirstRowToken = 0
     @State private var focusPlayToken = 0
+    /// Leading safe-area inset of the page, so the hero copy aligns with the rows.
+    @State private var safeLeading: CGFloat = 0
     /// Down from the top bar: hand focus to the hero action row.
     var heroFocusToken = 0
 
@@ -34,7 +36,7 @@ struct HomeTabView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.mediaBarItems.isEmpty {
                     ScrollView {
-                        ShowcaseRowsView(rows: rows, isShowcase: false)
+                        ShowcaseRowsView(rows: rows, isShowcase: false, leadingInset: safeLeading)
                             .padding(.top, 120)
                             .padding(.bottom, 60)
                     }
@@ -44,13 +46,15 @@ struct HomeTabView: View {
                         showFavoriteButton: model.mediaBarShowFavoriteButton,
                         onEnterShowcase: enterShowcase,
                         focusPlayToken: focusPlayToken,
-                        focusEntryToken: heroFocusToken
+                        focusEntryToken: heroFocusToken,
+                        isActive: !isShowcase,
+                        leadingInset: safeLeading
                     )
                     .opacity(isShowcase ? 0 : 1)
                     .disabled(isShowcase)
 
                     if isShowcase, let showcaseItem {
-                        ShowcaseHeroView(item: showcaseItem, rowTop: showcaseRowTop)
+                        ShowcaseHeroView(item: showcaseItem, rowTop: showcaseRowTop, leadingInset: safeLeading)
                             .transition(.opacity)
                     }
 
@@ -60,7 +64,8 @@ struct HomeTabView: View {
                         focusFirstToken: focusFirstRowToken,
                         onItemFocused: { showcaseItem = $0 },
                         onRowTopChanged: { top in showcaseRowTop = top },
-                        onExit: exitShowcase
+                        onExit: exitShowcase,
+                        leadingInset: safeLeading
                     )
                 }
 
@@ -72,6 +77,7 @@ struct HomeTabView: View {
                         .padding(.top, PelagicaTheme.topBarContentInset)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { safeLeading = $0 }
             .animation(.easeInOut(duration: 0.25), value: isShowcase)
             .navigationDestination(for: HomeSeeAllRoute.self) { route in
                 HomeSeeAllView(route: route)

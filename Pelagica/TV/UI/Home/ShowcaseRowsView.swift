@@ -24,6 +24,8 @@ struct ShowcaseRowsView: View {
     var onRowTopChanged: (CGFloat) -> Void = { _ in }
     /// Up from the top row hands the screen back to the carousel.
     var onExit: () -> Void = {}
+    /// Leading safe-area inset, so rows align with the hero copy.
+    var leadingInset: CGFloat = 0
 
     @State private var activeRow = 0
     @FocusState private var exitBridgeFocused: Bool
@@ -56,17 +58,15 @@ struct ShowcaseRowsView: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .mask {
                 if isShowcase {
+                    // The fade band ends above the active row's title, so a
+                    // leaving row fades out and the title stays fully visible.
+                    let fadeEnd = activeTop - PelagicaTheme.rowTitleLift
+                    let fadeStart = fadeEnd - PelagicaTheme.rowMaskFade
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .clear, location: maskLocation(activeTop - 4, height: proxy.size.height)),
-                            .init(
-                                color: .white,
-                                location: maskLocation(
-                                    activeTop + PelagicaTheme.rowMaskFade,
-                                    height: proxy.size.height
-                                )
-                            ),
+                            .init(color: .clear, location: maskLocation(fadeStart, height: proxy.size.height)),
+                            .init(color: .white, location: maskLocation(fadeEnd, height: proxy.size.height)),
                             .init(color: .white, location: 1),
                         ],
                         startPoint: .top,
@@ -81,7 +81,9 @@ struct ShowcaseRowsView: View {
             // Rows take no focus until the hero sends the viewer down into them.
             .disabled(!isShowcase)
             .overlay(alignment: .topLeading) {
-                if isShowcase {
+                // Only the first row hands focus back to the carousel. On later
+                // rows, Up moves to the row above instead.
+                if isShowcase, activeRow == 0 {
                     Button(action: onExit) {
                         Color.clear
                     }
@@ -99,6 +101,9 @@ struct ShowcaseRowsView: View {
                 onRowTopChanged(proxy.frame(in: .global).minY + top)
             }
         }
+        // Full width so a focused card's bloom can spill into the side safe
+        // areas without being cut by the mask.
+        .ignoresSafeArea(edges: .horizontal)
         .onChange(of: rows.count) { _, count in
             if activeRow >= count { activeRow = max(0, count - 1) }
         }
@@ -157,7 +162,10 @@ struct ShowcaseRowsView: View {
     private func rowView(_ row: HomeRow, index: Int) -> some View {
         switch row.kind {
         case .poster(let detailText):
-            HomeSectionRow(title: row.title) {
+            HomeSectionRow(
+                title: row.title,
+                horizontalInset: PelagicaTheme.screenInset + leadingInset
+            ) {
                 ForEach(row.items.prefix(rowDisplayLimit), id: \.self) { item in
                     ItemCard(
                         item: item,
@@ -179,7 +187,10 @@ struct ShowcaseRowsView: View {
             }
 
         case .continueStyle(let titleLine, let detailLines):
-            HomeSectionRow(title: row.title) {
+            HomeSectionRow(
+                title: row.title,
+                horizontalInset: PelagicaTheme.screenInset + leadingInset
+            ) {
                 ForEach(row.items.indices, id: \.self) { itemIndex in
                     let item = row.items[itemIndex]
                     ContinueWatchingCard(

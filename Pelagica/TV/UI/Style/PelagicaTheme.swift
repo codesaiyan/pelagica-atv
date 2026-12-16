@@ -13,8 +13,9 @@ import SwiftUI
 enum PelagicaTheme {
     // MARK: - Screen
 
-    /// Horizontal edge inset, added to the tvOS safe area.
-    static let screenInset: CGFloat = 60
+    /// Horizontal edge inset, added to the tvOS safe area. The home aligns to
+    /// the safe-area edge, like Rivulet: no extra inset.
+    static let screenInset: CGFloat = 0
 
     // MARK: - Hero
 
@@ -65,8 +66,8 @@ enum PelagicaTheme {
     static let showcaseDescriptionWidth: CGFloat = 820
     /// Clear space between the last copy line and the focused row's top.
     static let showcaseColumnGap: CGFloat = 40
-    /// Width of the showcase artwork, as a share of the screen.
-    static let showcaseArtWidthFraction: CGFloat = 2.0 / 3.0
+    /// Width of the showcase artwork: full screen width.
+    static let showcaseArtWidthFraction: CGFloat = 1.0
 
     // MARK: - Paging dots
 
@@ -82,6 +83,7 @@ enum PelagicaTheme {
     /// How much closer a row's heading sits to its cards.
     static let rowTitleTightening: CGFloat = 22
     static let rowHeadingSize: CGFloat = 30
+    /// The fade band ends this far above the active row's title.
     static let rowTitleLift: CGFloat = 20
     static let leavingRowTuck: CGFloat = 110
     static let rowMaskFade: CGFloat = 24
@@ -91,15 +93,17 @@ enum PelagicaTheme {
 
     /// Small display size is 0.85 of the standard card.
     static let sizeScale: CGFloat = 0.85
-    static let posterWidth: CGFloat = 280 * sizeScale
+    /// Rivulet grid: 6 posters across with 40 pt gaps.
+    /// 2·80 + 6·260 + 5·40 = 1920.
+    static let posterWidth: CGFloat = 260
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let landscapeWidth: CGFloat = 480 * sizeScale
     static let landscapeAspectRatio: CGFloat = 16.0 / 9.0
-    /// The Continue Watching card is 0.8 of a landscape card, so four
-    /// fit with part of a fifth showing.
-    static let continueWatchingWidth: CGFloat = 480 * 0.8
-    /// The gap stays at 24 pt; it does not shrink with the card size.
-    static let cardSpacing: CGFloat = 24
+    /// Rivulet grid: 5 Continue Watching cards across with 40 pt gaps.
+    /// 2·80 + 5·320 + 4·40 = 1920.
+    static let continueWatchingWidth: CGFloat = 320
+    /// Gap between card artwork, from the same grid.
+    static let cardSpacing: CGFloat = 40
     static let cardCornerRadius: CGFloat = 16
     static let landscapeCornerRadius: CGFloat = 18
     static let cardTitleSize: CGFloat = 23 * sizeScale
@@ -114,6 +118,7 @@ enum PelagicaTheme {
 
     // MARK: - Top navigation
 
+    /// From the screen edge, since the bar ignores the top safe area.
     static let topBarTopMargin: CGFloat = 40
     /// Hide motion: fade out and rise 12 pt over 0.22 s.
     static let topBarHiddenOffset: CGFloat = 12

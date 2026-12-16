@@ -10,6 +10,8 @@ import SwiftUI
 struct HomeSectionRow<Content: View>: View {
     let title: String
     var isLoadingTitle: Bool = false
+    /// Horizontal inset for the heading and cards.
+    var horizontalInset: CGFloat = PelagicaTheme.screenInset
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -18,20 +20,20 @@ struct HomeSectionRow<Content: View>: View {
                 SkeletonView()
                     .frame(width: 220, height: 32)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .padding(.horizontal, PelagicaTheme.screenInset)
+                    .padding(.horizontal, horizontalInset)
             } else if !title.isEmpty {
                 Text(title)
                     .font(.system(size: PelagicaTheme.rowHeadingSize, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .padding(.horizontal, PelagicaTheme.screenInset)
+                    .padding(.horizontal, horizontalInset)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: PelagicaTheme.cardSpacing) {
                     content()
                 }
-                .padding(.horizontal, PelagicaTheme.screenInset)
+                .padding(.horizontal, horizontalInset)
                 .padding(.vertical, 16)
             }
             .scrollClipDisabled()

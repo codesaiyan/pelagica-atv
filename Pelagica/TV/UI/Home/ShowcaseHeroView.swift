@@ -18,6 +18,8 @@ struct ShowcaseHeroView: View {
     let item: BaseItemDto
     /// The focused row's top, so the copy sits 40 pt above it.
     var rowTop: CGFloat?
+    /// Leading safe-area inset, so the copy aligns with the rows.
+    var leadingInset: CGFloat = 0
     /// The show, for an episode. Jellyfin leaves genres, year and ratings off
     /// the episode, so the copy takes them from the show.
     @State private var seriesItem: BaseItemDto?
@@ -60,7 +62,7 @@ struct ShowcaseHeroView: View {
                 details
                     .frame(width: PelagicaTheme.showcaseColumnWidth, alignment: .leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(.leading, PelagicaTheme.screenInset)
+                    .padding(.leading, PelagicaTheme.screenInset + leadingInset)
                     .padding(.bottom, bottomInset(proxy: proxy))
             }
             .animation(.easeInOut(duration: 0.25), value: item.id)

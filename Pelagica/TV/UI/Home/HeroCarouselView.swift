@@ -3,13 +3,14 @@
 //  Pelagica
 //
 //  The hero carousel: a full-screen backdrop with the title logo, one
-//  metadata line, a three-line synopsis and glass action pills. It advances on
+//  metadata line, a three-line synopsis and smoked action pills. It advances on
 //  its own, pages with the remote, and pauses while the viewer is in the rows.
 //
 
 import Get
 import JellyfinAPI
 import SwiftUI
+import UIKit
 
 struct HeroCarouselView: View {
     @EnvironmentObject private var appState: AppState
@@ -25,15 +26,32 @@ struct HeroCarouselView: View {
     var focusPlayToken = 0
     /// Bumped when Down is pressed in the top bar, so the action row takes focus.
     var focusEntryToken = 0
+    /// False while the rows own the screen, so auto-advance pauses.
+    var isActive = true
+    /// Leading safe-area inset, so the copy aligns with the rows.
+    var leadingInset: CGFloat = 0
 
     private static let slideDuration: Double = 8
+    /// Auto-advance resumes this long after the last remote input.
+    private static let resumeAfterIdle: Double = 2.5
 
     @State private var index = 0
     @State private var progress: CGFloat = 0
+    @State private var dwellStart = Date()
+    /// Set while auto-advance is paused, by input or by the rows.
+    @State private var pausedAt: Date?
+    /// Bumped on every pause and resume, so the slide timer restarts.
+    @State private var runEpoch = 0
+    @State private var resumeWork: Task<Void, Never>?
+    @State private var backdropImage: UIImage?
+    @State private var previousBackdropImage: UIImage?
+    @State private var backdropFade: Double = 1
+    @State private var didRequestInitialFocus = false
     @StateObject private var model = MediaBarModel()
 
     private enum HeroButton: Hashable {
         case play, watchlist, moreInfo, next
+        case leftGuard, rightGuard
     }
 
     @Namespace private var namespace
@@ -76,8 +94,8 @@ struct HeroCarouselView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, PelagicaTheme.screenInset)
-            .padding(.trailing, PelagicaTheme.screenInset)
+            .padding(.leading, PelagicaTheme.screenInset + leadingInset)
+            .padding(.trailing, PelagicaTheme.screenInset + leadingInset)
             .padding(.bottom, PelagicaTheme.heroBottomInset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -86,11 +104,28 @@ struct HeroCarouselView: View {
         .task(id: currentItem?.id) {
             model.bind(appState: appState)
             await model.show(currentItem)
+            if !didRequestInitialFocus {
+                // On load, keep default focus on Play, not the Home tab.
+                didRequestInitialFocus = true
+                focusedButton = .play
+            }
         }
         .onChange(of: focusedButton) { _, button in
-            if let button {
+            switch button {
+            case .leftGuard:
+                // A swipe left leaves Play, so go to the previous slide.
+                goBack()
+                focusedButton = .play
+            case .rightGuard:
+                // A swipe right leaves Next, so go to the next slide.
+                advance()
+                focusedButton = buttons.last
+            case let button?:
                 lastButton = button
+                noteInteraction()
                 onFocused()
+            case nil:
+                break
             }
         }
         .onChange(of: focusPlayToken) { _, _ in
@@ -100,15 +135,30 @@ struct HeroCarouselView: View {
             // Keep the last used pill, and start on Play.
             focusedButton = buttons.contains(lastButton) ? lastButton : .play
         }
-        .task(id: AutoAdvanceKey(index: index, count: items.count)) {
-            guard items.count > 1 else {
-                setProgress(0, animated: false)
-                return
+        .onChange(of: isActive) { _, active in
+            if active {
+                resumeFromRecede()
+            } else {
+                pauseWhileReceded()
             }
-            setProgress(0, animated: false)
-            withAnimation(.linear(duration: Self.slideDuration)) { progress = 1 }
-            try? await Task.sleep(for: .seconds(Self.slideDuration))
-            guard !Task.isCancelled else { return }
+        }
+        .task(id: AutoAdvanceKey(
+            index: index,
+            count: items.count,
+            isActive: isActive,
+            epoch: runEpoch
+        )) {
+            guard isActive, items.count > 1, pausedAt == nil else { return }
+            let duration = Self.slideDuration
+            let elapsed = Date().timeIntervalSince(dwellStart)
+            let remaining = max(0, duration - elapsed)
+            // The gauge picks up where it is and fills over the remaining time.
+            setProgress(min(max(elapsed / duration, 0), 1), animated: false)
+            if remaining > 0 {
+                withAnimation(.linear(duration: remaining)) { progress = 1 }
+                try? await Task.sleep(for: .seconds(remaining))
+                guard !Task.isCancelled else { return }
+            }
             advance()
         }
     }
@@ -116,31 +166,44 @@ struct HeroCarouselView: View {
     private struct AutoAdvanceKey: Equatable {
         let index: Int
         let count: Int
+        let isActive: Bool
+        let epoch: Int
     }
 
     // MARK: - Backdrop
 
-    @ViewBuilder
     private var backdrop: some View {
         ZStack {
-            if let url = backdropURL {
-                CachedAsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Color.clear
-                    }
-                }
-                .id(currentItem?.id)
-                .transition(.opacity)
+            if let previousBackdropImage {
+                Image(uiImage: previousBackdropImage)
+                    .resizable()
+                    .scaledToFill()
+            }
+            if let backdropImage {
+                Image(uiImage: backdropImage)
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(backdropFade)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
-        .animation(.easeInOut(duration: 0.6), value: index)
         .allowsHitTesting(false)
+        .task(id: backdropURL) {
+            guard let url = backdropURL else { return }
+            guard let image = await ImageLoader.load(url), !Task.isCancelled else { return }
+            // Keep the old picture until the new one is ready, then crossfade.
+            let hadPicture = backdropImage != nil
+            previousBackdropImage = backdropImage
+            backdropImage = image
+            if hadPicture {
+                backdropFade = 0
+                withAnimation(.easeInOut(duration: 0.6)) { backdropFade = 1 }
+                try? await Task.sleep(for: .seconds(0.65))
+                guard !Task.isCancelled else { return }
+            }
+            previousBackdropImage = nil
+        }
     }
 
     private var scrim: some View {
@@ -162,25 +225,29 @@ struct HeroCarouselView: View {
 
     // MARK: - Details
 
+    /// The logo always fills the same fixed box, so the lines below it never
+    /// move when the slide changes.
     @ViewBuilder
     private var titleBlock: some View {
-        if let logoURL {
-            CachedAsyncImage(url: logoURL) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFit()
-                } else {
-                    titleText
+        Group {
+            if let logoURL {
+                CachedAsyncImage(url: logoURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit()
+                    } else {
+                        titleText
+                    }
                 }
+            } else {
+                titleText
             }
-            .frame(
-                maxWidth: PelagicaTheme.heroLogoWidth,
-                maxHeight: PelagicaTheme.heroLogoHeight,
-                alignment: .bottomLeading
-            )
-            .padding(.bottom, PelagicaTheme.heroTitleBottomPadding)
-        } else {
-            titleText
         }
+        .frame(
+            width: PelagicaTheme.heroLogoWidth,
+            height: PelagicaTheme.heroLogoHeight,
+            alignment: .bottomLeading
+        )
+        .padding(.bottom, PelagicaTheme.heroTitleBottomPadding)
     }
 
     private var titleText: some View {
@@ -191,21 +258,19 @@ struct HeroCarouselView: View {
             .minimumScaleFactor(0.5)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: PelagicaTheme.heroTitleWidth, alignment: .leading)
-            .padding(.bottom, PelagicaTheme.heroTitleBottomPadding)
     }
 
         /// The metadata line, with the year first: one 23 pt medium
-    /// line, parts joined with dots, at the hero copy width.
+    /// line, parts joined with dots, at the hero copy width. A blank line keeps
+    /// its height when a slide has no metadata.
     private var metadataRow: some View {
-        Group {
-            if let text = HeroCopy.metadataText(for: currentItem) {
-                Text(text)
-                    .font(.system(size: PelagicaTheme.heroMetadataSize, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .frame(maxWidth: PelagicaTheme.heroDescriptionWidth, alignment: .leading)
-            }
-        }
+        let metadata = HeroCopy.metadataText(for: currentItem)
+        return Text(metadata ?? " ")
+            .font(.system(size: PelagicaTheme.heroMetadataSize, weight: .medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .opacity(metadata == nil ? 0 : 1)
+            .frame(maxWidth: PelagicaTheme.heroDescriptionWidth, alignment: .leading)
     }
 
         private var overviewText: some View {
@@ -220,14 +285,29 @@ struct HeroCarouselView: View {
     // MARK: - Actions
 
     private var buttonRow: some View {
-        HStack(spacing: PelagicaTheme.heroPillSpacing) {
-            ForEach(buttons, id: \.self) { button in
-                buttonView(button)
+        // Invisible 1x1 focus targets on both edges. A native focus move onto
+        // a guard starts the paging, so a move between pills never pages.
+        HStack(spacing: 0) {
+            focusGuard(.leftGuard)
+            HStack(spacing: PelagicaTheme.heroPillSpacing) {
+                ForEach(buttons, id: \.self) { button in
+                    buttonView(button)
+                }
             }
+            focusGuard(.rightGuard)
         }
         .focusScope(namespace)
         .focusSection()
         .onMoveCommand(perform: handleMove)
+    }
+
+    private func focusGuard(_ button: HeroButton) -> some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .focusable(items.count > 1)
+            .focused($focusedButton, equals: button)
+            .focusEffectDisabled()
+            .accessibilityHidden(true)
     }
 
     /// Hero buttons: one labelled Play/Resume pill and round icon pills
@@ -275,6 +355,9 @@ struct HeroCarouselView: View {
                     .frame(width: 34, height: 34)
             }
             .accessibilityLabel(Text(Strings.Home.nextSlide))
+
+        case .leftGuard, .rightGuard:
+            EmptyView()
         }
     }
 
@@ -320,9 +403,9 @@ struct HeroCarouselView: View {
         return hours > 0 ? "\(hours)h \(rest)m" : "\(rest)m"
     }
 
-    /// One hero pill: a glass capsule when idle, a white capsule with dark
-    /// ink when focused, a 1.06 lift and a soft shadow. The system focus effect is
-    /// off so the pill keeps its size.
+    /// One hero pill: a smoked capsule when idle, a white capsule with dark
+    /// ink when focused, a 1.06 lift and a soft shadow. Matches Plozz's clean
+    /// pill. The system focus effect is off so the pill keeps its size.
     private func heroPill<Content: View>(
         _ button: HeroButton,
         isIconOnly: Bool = false,
@@ -364,21 +447,78 @@ struct HeroCarouselView: View {
                 .focusable()
                 .focused($focusedButton, equals: button)
                 .focusEffectDisabled()
-                .onTapGesture(perform: action)
+                .onTapGesture {
+                    noteInteraction()
+                    action()
+                }
                 .accessibilityAddTraits(.isButton)
     }
 
     private func handleMove(_ direction: MoveCommandDirection) {
-        guard let focusedButton else { return }
+        guard focusedButton != nil else { return }
+        noteInteraction()
         if direction == .down {
             onEnterShowcase()
-            return
         }
-        if direction == .right, focusedButton == buttons.last {
-            advance()
-        } else if direction == .left, focusedButton == buttons.first {
-            goBack()
+    }
+
+    // MARK: - Auto-advance
+
+    /// Any remote input pauses auto-advance, and it resumes after a short idle.
+    private func noteInteraction() {
+        guard isActive, items.count > 1 else { return }
+        if pausedAt == nil {
+            freezeProgress()
+            pausedAt = Date()
+            runEpoch += 1
         }
+        resumeWork?.cancel()
+        resumeWork = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.resumeAfterIdle))
+            guard !Task.isCancelled else { return }
+            resumeAfterInteraction()
+        }
+    }
+
+    /// Paused while the rows own the screen. No idle timer is armed.
+    private func pauseWhileReceded() {
+        resumeWork?.cancel()
+        resumeWork = nil
+        guard items.count > 1 else { return }
+        if pausedAt == nil {
+            freezeProgress()
+            pausedAt = Date()
+            runEpoch += 1
+        }
+    }
+
+    /// Back from the rows: start a fresh full dwell.
+    private func resumeFromRecede() {
+        guard isActive, pausedAt != nil else { return }
+        restartDwell()
+        runEpoch += 1
+    }
+
+    /// Back from an input pause: carry on from the frozen point.
+    private func resumeAfterInteraction() {
+        guard isActive, let pausedAt else { return }
+        dwellStart = dwellStart.addingTimeInterval(Date().timeIntervalSince(pausedAt))
+        self.pausedAt = nil
+        resumeWork = nil
+        runEpoch += 1
+    }
+
+    private func restartDwell() {
+        dwellStart = .now
+        pausedAt = nil
+        resumeWork?.cancel()
+        resumeWork = nil
+    }
+
+    /// Stops the gauge at the elapsed fraction without a jump.
+    private func freezeProgress() {
+        let elapsed = Date().timeIntervalSince(dwellStart)
+        setProgress(min(max(CGFloat(elapsed / Self.slideDuration), 0), 1), animated: false)
     }
 
     private var pagingDots: some View {
@@ -433,18 +573,16 @@ struct HeroCarouselView: View {
 
     private func advance() {
         guard items.count > 1 else { return }
+        restartDwell()
         setProgress(0, animated: false)
-        withAnimation(.easeInOut(duration: 0.5)) {
-            index = (index + 1) % items.count
-        }
+        index = (index + 1) % items.count
     }
 
     private func goBack() {
         guard items.count > 1 else { return }
+        restartDwell()
         setProgress(0, animated: false)
-        withAnimation(.easeInOut(duration: 0.5)) {
-            index = (index - 1 + items.count) % items.count
-        }
+        index = (index - 1 + items.count) % items.count
     }
 
     private func setProgress(_ value: CGFloat, animated: Bool) {

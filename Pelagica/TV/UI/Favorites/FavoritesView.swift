@@ -67,12 +67,11 @@ struct FavoritesView: View {
         HomeSectionRow(title: title) {
             ForEach(items) { item in
                 ItemCard(item: item)
-                    .frame(width: 280)
             }
 
             if total > FavoritesModel.rowLimit {
                 HomeSeeAllCard(route: FavoritesSeeAllRoute(title: title, type: type.rawValue))
-                    .frame(width: 280)
+                    .frame(width: PelagicaTheme.posterWidth)
             }
         }
     }
