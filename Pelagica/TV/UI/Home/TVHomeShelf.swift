@@ -167,7 +167,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         case seeAll
     }
 
-    private struct Entry {
+    private struct Entry: Equatable {
         let id: ItemID
         let item: BaseItemDto?
         let seeAllRoute: HomeSeeAllRoute?
@@ -179,6 +179,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var entriesByID: [ItemID: Entry] = [:]
     private var currentIDs: [ItemID] = []
     private var lastFocusRequest = 0
+    private var wantsFirstFocus = false
     private var pendingFirstFocus = false
     private var lastLayoutWidth: CGFloat = -1
     private var lastInset: CGFloat = -1
@@ -313,6 +314,10 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         lastInset = horizontalInset
         lastKind = kind
 
+        let previousEntries = entries
+        let previousSeeAllRoute = seeAllRoute
+        let previousDisplayScale = displayScale
+
         self.kind = kind
         self.detailText = detailText
         self.seeAllRoute = seeAllRoute
@@ -327,6 +332,9 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
         entries = makeEntries(items: items, seeAllRoute: seeAllRoute)
         entriesByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let needsReload = previousEntries != entries
+            || previousSeeAllRoute != seeAllRoute
+            || previousDisplayScale != displayScale
 
         guard isViewLoaded else { return }
         collectionView.isUserInteractionEnabled = isFocusEnabled
@@ -334,25 +342,33 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         if layoutChanged {
             collectionView.collectionViewLayout.invalidateLayout()
         }
-        applyEntries()
+        if needsReload {
+            applyEntries()
+        }
 
         if focusRequest != lastFocusRequest {
             lastFocusRequest = focusRequest
             if focusRequest > 0 {
+                wantsFirstFocus = true
                 DispatchQueue.main.async { [weak self] in
                     self?.focusFirstItem()
                 }
+            }
+        } else if isFocusEnabled && wantsFirstFocus {
+            DispatchQueue.main.async { [weak self] in
+                self?.focusFirstItem()
             }
         }
     }
 
     func focusFirstItem() {
-        guard isFocusEnabled, !entries.isEmpty else { return }
+        guard wantsFirstFocus, isFocusEnabled, !entries.isEmpty else { return }
         collectionView.layoutIfNeeded()
         pendingFirstFocus = true
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
         pendingFirstFocus = false
+        wantsFirstFocus = false
     }
 
     private func makeEntries(items: [BaseItemDto], seeAllRoute: HomeSeeAllRoute?) -> [Entry] {
