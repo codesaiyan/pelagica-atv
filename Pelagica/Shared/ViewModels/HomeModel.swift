@@ -156,12 +156,7 @@ final class HomeModel: ObservableObject {
             }
 
             for await (index, rows) in group where index < slots.count {
-                let oldRows = slots[index].rows
-                slots[index].rows = rows.enumerated().map { offset, row in
-                    var row = row
-                    if offset < oldRows.count { row.id = oldRows[offset].id }
-                    return row
-                }
+                slots[index].rows = rows
                 slots[index].isLoading = false
             }
         }
@@ -527,13 +522,18 @@ enum HomeRowKind {
 }
 
 struct HomeRow: Identifiable {
-    var id = UUID()
     let title: String
     let items: [BaseItemDto]
     let kind: HomeRowKind
     /// Set for library rows, so "See All" can load the full library.
     var libraryID: String?
     var collectionType: CollectionType?
+
+    /// Stable across cache and network refreshes, so focus stays on the same row.
+    var id: String {
+        if let libraryID { return "library-\(libraryID)" }
+        return "row-\(title)"
+    }
 
     var isEmpty: Bool { items.isEmpty }
 }
