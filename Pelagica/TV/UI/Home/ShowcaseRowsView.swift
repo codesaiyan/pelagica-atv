@@ -130,7 +130,11 @@ struct ShowcaseRowsView: View {
                 hasSeeAll: hasSeeAll
             )
         case .continueStyle:
-            cardHeight = PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
+            cardHeight = TVHomeShelfMetrics.contentHeight(
+                items: row.items,
+                kind: .landscape,
+                hasSeeAll: false
+            )
         }
         return Self.headingHeight + Self.headingGap + cardHeight + Self.railPadding
     }
@@ -188,23 +192,22 @@ struct ShowcaseRowsView: View {
                 onSeeAll: { navigationCoordinator.homePath.append($0) }
             )
 
-        case .continueStyle(let titleLine, let detailLines):
-            HomeSectionRow(
+        case .continueStyle:
+            TVHomeShelfRow(
                 title: row.title,
-                horizontalInset: PelagicaTheme.screenInset + leadingInset
-            ) {
-                ForEach(row.items.indices, id: \.self) { itemIndex in
-                    let item = row.items[itemIndex]
-                    ContinueWatchingCard(
-                        item: item,
-                        titleText: HomeModel.titleLineText(for: item, titleLine: titleLine),
-                        detailText: HomeModel.detailLineText(for: item, lines: detailLines),
-                        showsCaption: false,
-                        onFocus: { focus(item, row: index) },
-                        focusRequest: index == 0 && itemIndex == 0 ? focusFirstToken : 0
-                    )
-                }
-            }
+                horizontalInset: PelagicaTheme.screenInset + leadingInset,
+                items: row.items,
+                kind: .landscape,
+                detailText: { _ in "" },
+                seeAllRoute: nil,
+                focusRequest: index == 0 ? focusFirstToken : 0,
+                isFocusEnabled: isShowcase,
+                client: appState.client,
+                displayScale: displayScale,
+                onFocus: { focus($0, row: index) },
+                onSelect: { navigationCoordinator.openItem($0) },
+                onSeeAll: { _ in }
+            )
         }
     }
 

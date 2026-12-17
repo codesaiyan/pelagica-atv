@@ -12,14 +12,17 @@ import SwiftUI
 import TVUIKit
 import UIKit
 
-enum TVHomeShelfKind {
+enum TVHomeShelfKind: Equatable {
     case poster
+    case landscape
 }
 
 enum TVHomeShelfMetrics {
     static let railVerticalPadding: CGFloat = 16
     static let posterWidth = PelagicaTheme.posterWidth
     static let posterHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+    static let landscapeWidth = PelagicaTheme.continueWatchingWidth
+    static let landscapeHeight = PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
     static let cardHeight: CGFloat = {
         let titleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardTitleSize, weight: .semibold).lineHeight
         let subtitleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardSubtitleSize).lineHeight
@@ -35,9 +38,14 @@ enum TVHomeShelfMetrics {
         kind: TVHomeShelfKind,
         hasSeeAll: Bool
     ) -> CGFloat {
-        let hasCaptions = items.contains { !CardLabels.areHidden(inShowcase: false, item: $0) }
-        let posterHeight = hasCaptions ? cardHeight : self.posterHeight
-        return hasSeeAll ? max(posterHeight, seeAllHeight) : posterHeight
+        switch kind {
+        case .poster:
+            let hasCaptions = items.contains { !CardLabels.areHidden(inShowcase: false, item: $0) }
+            let posterHeight = hasCaptions ? cardHeight : self.posterHeight
+            return hasSeeAll ? max(posterHeight, seeAllHeight) : posterHeight
+        case .landscape:
+            return landscapeHeight
+        }
     }
 }
 
@@ -175,6 +183,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var lastLayoutWidth: CGFloat = -1
     private var lastInset: CGFloat = -1
     private var lastItemHeight: CGFloat = -1
+    private var lastKind: TVHomeShelfKind = .poster
 
     private var kind: TVHomeShelfKind = .poster
     private var detailText: (BaseItemDto) -> String = { _ in "" }
@@ -187,6 +196,13 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var onFocus: (BaseItemDto?) -> Void = { _ in }
     private var onSelect: (BaseItemDto) -> Void = { _ in }
     private var onSeeAll: (HomeSeeAllRoute) -> Void = { _ in }
+
+    private var itemWidth: CGFloat {
+        switch kind {
+        case .poster: TVHomeShelfMetrics.posterWidth
+        case .landscape: TVHomeShelfMetrics.landscapeWidth
+        }
+    }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if pendingFirstFocus,
@@ -209,6 +225,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.register(TVHomePosterCell.self, forCellWithReuseIdentifier: TVHomePosterCell.reuseIdentifier)
+        collectionView.register(TVHomeLandscapeCell.self, forCellWithReuseIdentifier: TVHomeLandscapeCell.reuseIdentifier)
         collectionView.register(TVHomeSeeAllCell.self, forCellWithReuseIdentifier: TVHomeSeeAllCell.reuseIdentifier)
 
         view.addSubview(collectionView)
@@ -234,6 +251,21 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                 return cell
             }
             guard let item = entry.item else { return nil }
+            if self.kind == .landscape {
+                let cell = collectionView.dequeueReusableCell(
+                    withReuseIdentifier: TVHomeLandscapeCell.reuseIdentifier,
+                    for: indexPath
+                ) as! TVHomeLandscapeCell
+                cell.configure(
+                    item: item,
+                    client: self.client,
+                    displayScale: self.displayScale,
+                    isFocusEnabled: self.isFocusEnabled,
+                    onFocus: { [weak self] in self?.onFocus(item) },
+                    onSelect: { [weak self] in self?.onSelect(item) }
+                )
+                return cell
+            }
             let cell = collectionView.dequeueReusableCell(
                 withReuseIdentifier: TVHomePosterCell.reuseIdentifier,
                 for: indexPath
@@ -274,9 +306,12 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         onSelect: @escaping (BaseItemDto) -> Void,
         onSeeAll: @escaping (HomeSeeAllRoute) -> Void
     ) {
-        let layoutChanged = abs(lastItemHeight - itemHeight) > 0.5 || abs(lastInset - horizontalInset) > 0.5
+        let layoutChanged = abs(lastItemHeight - itemHeight) > 0.5
+            || abs(lastInset - horizontalInset) > 0.5
+            || lastKind != kind
         lastItemHeight = itemHeight
         lastInset = horizontalInset
+        lastKind = kind
 
         self.kind = kind
         self.detailText = detailText
@@ -365,7 +400,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         UICollectionViewCompositionalLayout { [weak self] _, _ in
             guard let self else { return nil }
             let size = NSCollectionLayoutSize(
-                widthDimension: .absolute(TVHomeShelfMetrics.posterWidth),
+                widthDimension: .absolute(self.itemWidth),
                 heightDimension: .absolute(self.itemHeight)
             )
             let item = NSCollectionLayoutItem(layoutSize: size)
@@ -598,6 +633,216 @@ final class TVHomePosterCell: TVHomeShelfCell {
         fallbackImageView.isHidden = true
         titleLabel.text = nil
         subtitleLabel.text = nil
+        badgeView.isHidden = true
+        onSelect = nil
+        onFocus = nil
+    }
+
+    @objc private func handleSelect() {
+        onSelect?()
+    }
+}
+
+final class TVHomeLandscapeCell: TVHomeShelfCell {
+    static let reuseIdentifier = "TVHomeLandscapeCell"
+
+    private let cardView = TVHomeCardView()
+    private let artworkView = UIView()
+    private let imageView = UIImageView()
+    private let fallbackImageView = UIImageView()
+    private let progressTrack = UIView()
+    private let progressFill = UIView()
+    private let badgeView = UIImageView()
+    private var progressFillWidth: NSLayoutConstraint!
+    private var imageTask: ImageTask?
+    private var imageURLString: String?
+    private var onSelect: (() -> Void)?
+    private var onFocus: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setUp()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func setUp() {
+        clipsToBounds = false
+        contentView.clipsToBounds = false
+
+        cardView.translatesAutoresizingMaskIntoConstraints = false
+        cardView.cardBackgroundColor = .clear
+        cardView.contentSize = CGSize(
+            width: TVHomeShelfMetrics.landscapeWidth,
+            height: TVHomeShelfMetrics.landscapeHeight
+        )
+        cardView.contentViewInsets = .zero
+        cardView.focusSizeIncrease = NSDirectionalEdgeInsets(top: -8, leading: -8, bottom: -8, trailing: -8)
+        cardView.clipsToBounds = false
+        cardView.contentView.clipsToBounds = false
+        cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
+        contentView.addSubview(cardView)
+
+        artworkView.translatesAutoresizingMaskIntoConstraints = false
+        artworkView.clipsToBounds = true
+        artworkView.layer.cornerRadius = PelagicaTheme.landscapeCornerRadius
+        artworkView.layer.cornerCurve = .continuous
+        artworkView.backgroundColor = UIColor.white.withAlphaComponent(0.06)
+        cardView.contentView.addSubview(artworkView)
+
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.backgroundColor = UIColor.white.withAlphaComponent(0.06)
+        artworkView.addSubview(imageView)
+
+        fallbackImageView.translatesAutoresizingMaskIntoConstraints = false
+        fallbackImageView.image = UIImage(systemName: "film")
+        fallbackImageView.tintColor = UIColor.white.withAlphaComponent(0.3)
+        fallbackImageView.contentMode = .scaleAspectFit
+        fallbackImageView.isHidden = true
+        artworkView.addSubview(fallbackImageView)
+
+        progressTrack.translatesAutoresizingMaskIntoConstraints = false
+        progressTrack.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        progressTrack.isHidden = true
+        artworkView.addSubview(progressTrack)
+
+        progressFill.translatesAutoresizingMaskIntoConstraints = false
+        progressFill.backgroundColor = .white
+        progressTrack.addSubview(progressFill)
+
+        badgeView.translatesAutoresizingMaskIntoConstraints = false
+        badgeView.image = UIImage(systemName: "checkmark.circle.fill")
+        badgeView.tintColor = UIColor(red: 0.19, green: 0.78, blue: 0.35, alpha: 1)
+        badgeView.contentMode = .scaleAspectFit
+        artworkView.addSubview(badgeView)
+
+        progressFillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
+
+        NSLayoutConstraint.activate([
+            cardView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            cardView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            cardView.widthAnchor.constraint(equalToConstant: TVHomeShelfMetrics.landscapeWidth),
+            cardView.heightAnchor.constraint(equalToConstant: TVHomeShelfMetrics.landscapeHeight),
+
+            artworkView.topAnchor.constraint(equalTo: cardView.contentView.topAnchor),
+            artworkView.leadingAnchor.constraint(equalTo: cardView.contentView.leadingAnchor),
+            artworkView.trailingAnchor.constraint(equalTo: cardView.contentView.trailingAnchor),
+            artworkView.bottomAnchor.constraint(equalTo: cardView.contentView.bottomAnchor),
+
+            imageView.topAnchor.constraint(equalTo: artworkView.topAnchor),
+            imageView.leadingAnchor.constraint(equalTo: artworkView.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: artworkView.trailingAnchor),
+            imageView.bottomAnchor.constraint(equalTo: artworkView.bottomAnchor),
+
+            fallbackImageView.centerXAnchor.constraint(equalTo: artworkView.centerXAnchor),
+            fallbackImageView.centerYAnchor.constraint(equalTo: artworkView.centerYAnchor),
+            fallbackImageView.widthAnchor.constraint(equalToConstant: 44),
+            fallbackImageView.heightAnchor.constraint(equalToConstant: 44),
+
+            progressTrack.leadingAnchor.constraint(equalTo: artworkView.leadingAnchor),
+            progressTrack.trailingAnchor.constraint(equalTo: artworkView.trailingAnchor),
+            progressTrack.bottomAnchor.constraint(equalTo: artworkView.bottomAnchor),
+            progressTrack.heightAnchor.constraint(equalToConstant: 6),
+
+            progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
+            progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
+            progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
+            progressFillWidth,
+
+            badgeView.topAnchor.constraint(equalTo: artworkView.topAnchor, constant: PelagicaTheme.watchedBadgeInset),
+            badgeView.trailingAnchor.constraint(equalTo: artworkView.trailingAnchor, constant: -PelagicaTheme.watchedBadgeInset),
+            badgeView.widthAnchor.constraint(equalToConstant: PelagicaTheme.watchedBadgeSize),
+            badgeView.heightAnchor.constraint(equalToConstant: PelagicaTheme.watchedBadgeSize),
+        ])
+    }
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if let next = context.nextFocusedView, next.isDescendant(of: self) {
+            onFocus?()
+        }
+    }
+
+    func configure(
+        item: BaseItemDto,
+        client: JellyfinClient?,
+        displayScale: CGFloat,
+        isFocusEnabled: Bool,
+        onFocus: @escaping () -> Void,
+        onSelect: @escaping () -> Void
+    ) {
+        self.onFocus = onFocus
+        self.onSelect = onSelect
+        applyFocusEnabled(isFocusEnabled)
+        cardView.isFocusEnabled = isFocusEnabled
+        cardView.isUserInteractionEnabled = isFocusEnabled
+
+        let progress = progress(for: item)
+        progressTrack.isHidden = progress == nil
+        progressFillWidth.constant = TVHomeShelfMetrics.landscapeWidth * (progress ?? 0)
+        badgeView.isHidden = item.userData?.isPlayed != true
+
+        let url = imageURL(item: item, client: client, displayScale: displayScale)
+        let urlString = url?.absoluteString
+        guard urlString != imageURLString else { return }
+        imageURLString = urlString
+        imageTask?.cancel()
+        imageTask = nil
+        imageView.image = nil
+        fallbackImageView.isHidden = true
+
+        guard let url, let request = ArtworkImage.request(for: url) else {
+            fallbackImageView.isHidden = false
+            return
+        }
+
+        let task = ImagePipeline.shared.imageTask(with: request)
+        imageTask = task
+        Task { [weak self] in
+            let image = try? await task.image
+            guard !Task.isCancelled, let self, self.imageTask === task else { return }
+            if let image {
+                self.imageView.image = image
+                self.fallbackImageView.isHidden = true
+            } else {
+                self.fallbackImageView.isHidden = false
+            }
+        }
+    }
+
+    private func progress(for item: BaseItemDto) -> CGFloat? {
+        guard
+            let runtime = item.runTimeTicks, runtime > 0,
+            let position = item.userData?.playbackPositionTicks
+        else { return nil }
+        return min(max(CGFloat(position) / CGFloat(runtime), 0), 1)
+    }
+
+    private func imageURL(item: BaseItemDto, client: JellyfinClient?, displayScale: CGFloat) -> URL? {
+        guard let client else { return nil }
+        let pixelWidth = Int((TVHomeShelfMetrics.landscapeWidth * displayScale).rounded())
+        let pixelHeight = Int((TVHomeShelfMetrics.landscapeHeight * displayScale).rounded())
+        return ItemImages.url(
+            ItemImages.backdropLandscape(item),
+            client: client,
+            width: pixelWidth,
+            height: pixelHeight
+        )
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        imageTask?.cancel()
+        imageTask = nil
+        imageURLString = nil
+        imageView.image = nil
+        fallbackImageView.isHidden = true
+        progressTrack.isHidden = true
+        progressFillWidth.constant = 0
         badgeView.isHidden = true
         onSelect = nil
         onFocus = nil
