@@ -8,18 +8,17 @@ import SwiftUI
 
 struct ItemDetailView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
 
     @StateObject private var model: ItemDetailModel
 
     @Namespace private var heroNamespace
     @Namespace private var seasonsNamespace
     @Namespace private var episodesNamespace
-    @Namespace private var similarNamespace
     @FocusState private var isPlayButtonFocused: Bool
     @FocusState private var focusedEpisodeID: String?
     @State private var showingVersions = false
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 40), count: 6)
 
     init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
         _model = StateObject(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
@@ -60,29 +59,23 @@ struct ItemDetailView: View {
         ZStack {
             PelagicaBackground()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    Text(model.item.name ?? Strings.Common.noTitle)
-                        .font(.system(size: 40, weight: .bold))
-                        .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(model.item.name ?? Strings.Common.noTitle)
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.top, 60)
+                    .padding(.bottom, 32)
 
-                    LazyVGrid(columns: columns, spacing: 60) {
-                        ForEach(model.boxSetItems) { item in
-                            ItemCard(item: item)
-                                .onAppear { model.loadMoreBoxSetItemsIfNeeded(current: item) }
-                        }
-
-                        if model.isLoadingMoreBoxSetItems {
-                            ForEach(0..<6, id: \.self) { _ in
-                                SkeletonView()
-                                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                            }
-                        }
-                    }
-                    .focusSection()
-                }
-                .padding(60)
+                TVPosterGrid(
+                    items: model.boxSetItems,
+                    isLoadingMore: model.isLoadingMoreBoxSetItems,
+                    prefetchThreshold: 6,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    onDisplay: { model.loadMoreBoxSetItemsIfNeeded(current: $0) }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -125,7 +118,7 @@ struct ItemDetailView: View {
                     }
 
                     if !model.similarItems.isEmpty {
-                        ItemDetailSimilarSection(items: model.similarItems, namespace: similarNamespace)
+                        ItemDetailSimilarSection(items: model.similarItems)
                     }
                 }
                 .padding(.bottom, 60)

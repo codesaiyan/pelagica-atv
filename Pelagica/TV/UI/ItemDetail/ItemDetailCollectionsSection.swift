@@ -19,30 +19,32 @@ struct ItemDetailCollectionsSection: View {
 }
 
 private struct CollectionRow: View {
+    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
+
     let name: String
     let items: [BaseItemDto]
 
-    @Namespace private var rowNamespace
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Text(name)
-                .font(.system(size: 34, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(.leading, 90)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
-                    ForEach(items, id: \.id) { item in
-                        ItemCard(item: item)
-                            .prefersDefaultFocus(item.id == items.first?.id, in: rowNamespace)
-                    }
-                }
-                .padding(.horizontal, 90)
-            }
-            .scrollClipDisabled()
-        }
-        .focusScope(rowNamespace)
+        TVHomeShelfRow(
+            title: name,
+            horizontalInset: 90,
+            items: items,
+            kind: .poster,
+            detailText: { item in
+                item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
+            },
+            titleFontSize: 34,
+            showsSeeAll: false,
+            focusRequest: 0,
+            isFocusEnabled: true,
+            client: appState.client,
+            displayScale: displayScale,
+            onFocus: { _ in },
+            onSelect: { navigationCoordinator.openItem($0) },
+            onSeeAll: {}
+        )
         .focusSection()
     }
 }
