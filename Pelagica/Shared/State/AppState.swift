@@ -293,7 +293,7 @@ final class AppState: ObservableObject {
     func signOut() {
         guard let profile = activeProfile else { return }
         // The stored answers and rows carry this user's watched state, so they go with the sign-in.
-        HTTPCaching.clearAll()
+        Task { await HTTPCaching.clearAll() }
         ShelfCache.clear()
         let signedOutClient = client
         switchProfile()

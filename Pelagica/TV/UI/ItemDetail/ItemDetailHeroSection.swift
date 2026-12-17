@@ -339,7 +339,7 @@ struct ItemDetailBackdrop: View {
         guard colors.isEmpty, let url = sampledURL else { return }
         guard let request = ArtworkImage.request(for: url) else { return }
         guard let image = try? await ImagePipeline.shared.image(for: request) else { return }
-        let corners = ArtworkCorners.colors(of: image)
+        let corners = await ArtworkCorners.colors(of: image)
         guard corners.count == 4, !Task.isCancelled else { return }
         colors = corners.map { Color(uiColor: $0).opacity(0.65) }
     }

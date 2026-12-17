@@ -56,8 +56,8 @@ nonisolated enum ShelfCache {
     static func loadJSONAsync<T: Decodable & Sendable>(
         _ type: T.Type, key: String, server: String, user: String
     ) async -> T? {
-        let url = fileURL(server: server, user: user, key: key)
         return await Task.detached(priority: .userInitiated) {
+            let url = fileURL(server: server, user: user, key: key)
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             guard size > 0, size <= maxReadBytes else { return nil }
             guard let data = try? Data(contentsOf: url) else { return nil }
@@ -68,8 +68,8 @@ nonisolated enum ShelfCache {
     /// Encode, write and trim happen off the main actor: the trim walks the whole directory, and
     /// the caller is a view model drawing a screen.
     static func saveJSON<T: Encodable & Sendable>(_ value: T, key: String, server: String, user: String) {
-        let url = fileURL(server: server, user: user, key: key)
         Task.detached(priority: .utility) {
+            let url = fileURL(server: server, user: user, key: key)
             guard let data = try? JSONEncoder().encode(value) else { return }
             await Writer.shared.write(data, to: url)
         }

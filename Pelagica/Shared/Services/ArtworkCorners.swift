@@ -8,7 +8,7 @@ import UIKit
 /// The four corner colours of an artwork, in the order top left, top right, bottom right, bottom
 /// left. A detail page paints its background from them, so the page carries the title's palette.
 nonisolated enum ArtworkCorners {
-    static func colors(of image: UIImage) -> [UIColor] {
+    @concurrent static func colors(of image: UIImage) async -> [UIColor] {
         guard let cgImage = image.cgImage else { return [] }
         let width = 4
         let height = 4

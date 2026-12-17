@@ -85,7 +85,7 @@ struct SettingsView: View {
             Spacer()
 
             Button("Clear") {
-                HTTPCaching.clearAll()
+                Task { await HTTPCaching.clearAll() }
                 ShelfCache.clear()
                 cacheBytes = 0
             }

@@ -37,7 +37,7 @@ nonisolated enum HTTPCaching {
     /// Nuke clears its memory cache at once. The disk stores are wiped on a background task:
     /// the button that got here should not wait on files. The old image `URLCache` is also
     /// cleared once, so files from older versions do not stay behind.
-    nonisolated static func clearAll() {
+    @concurrent nonisolated static func clearAll() async {
         ImagePipeline.shared.cache.removeAll()
         let answerCache = sessionConfiguration.urlCache
         Task.detached(priority: .utility) {
