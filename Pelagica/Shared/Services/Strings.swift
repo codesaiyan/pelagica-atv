@@ -29,7 +29,7 @@ enum Strings {
 
     enum Home {
         static let continueWatching = "Continue Watching"
-        static let moreInfo = "More Info"
+        static let details = "Details"
         static let play = "Watch Now"
         static let playNow = "Play"
         static let watchlist = "Watchlist"

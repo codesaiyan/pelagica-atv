@@ -24,7 +24,7 @@ struct HeroCarouselView: View {
     var onFocused: () -> Void = {}
     /// Down from the pills enters the rows and the showcase.
     var onEnterShowcase: () -> Void = {}
-    /// Bumped when the rows hand the screen back, so Play takes focus again.
+    /// Bumped when the rows hand the screen back, so Details takes focus again.
     var focusPlayToken = 0
     /// Bumped when Down is pressed in the top bar, so the action row takes focus.
     var focusEntryToken = 0
@@ -52,23 +52,22 @@ struct HeroCarouselView: View {
     @StateObject private var model = MediaBarModel()
 
     private enum HeroButton: Hashable {
-        case play, watchlist, moreInfo, next
+        case details, watchlist, next
         case leftGuard, rightGuard
     }
 
     @Namespace private var namespace
     @FocusState private var focusedButton: HeroButton?
     /// The pill focus returns to on re-entry, 
-    @State private var lastButton: HeroButton = .play
+    @State private var lastButton: HeroButton = .details
 
     private var currentItem: BaseItemDto? {
         items.indices.contains(index) ? items[index] : nil
     }
 
     private var buttons: [HeroButton] {
-        var result: [HeroButton] = [.play]
+        var result: [HeroButton] = [.details]
         if showFavoriteButton { result.append(.watchlist) }
-        result.append(.moreInfo)
         if items.count > 1 { result.append(.next) }
         return result
     }
@@ -102,22 +101,22 @@ struct HeroCarouselView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .ignoresSafeArea()
-        .defaultFocus($focusedButton, .play)
+        .defaultFocus($focusedButton, .details)
         .task(id: currentItem?.id) {
             model.bind(appState: appState)
-            await model.show(currentItem)
+            model.show(currentItem)
             if !didRequestInitialFocus {
-                // On load, keep default focus on Play, not the Home tab.
+                // On load, keep default focus on Details, not the Home tab.
                 didRequestInitialFocus = true
-                focusedButton = .play
+                focusedButton = .details
             }
         }
         .onChange(of: focusedButton) { _, button in
             switch button {
             case .leftGuard:
-                // A swipe left leaves Play, so go to the previous slide.
+                // A swipe left leaves Details, so go to the previous slide.
                 goBack()
-                focusedButton = .play
+                focusedButton = .details
             case .rightGuard:
                 // A swipe right leaves Next, so go to the next slide.
                 advance()
@@ -131,11 +130,11 @@ struct HeroCarouselView: View {
             }
         }
         .onChange(of: focusPlayToken) { _, _ in
-            focusedButton = .play
+            focusedButton = .details
         }
         .onChange(of: focusEntryToken) { _, _ in
-            // Keep the last used pill, and start on Play.
-            focusedButton = buttons.contains(lastButton) ? lastButton : .play
+            // Keep the last used pill, and start on Details.
+            focusedButton = buttons.contains(lastButton) ? lastButton : .details
         }
         .onChange(of: isActive) { _, active in
             if active {
@@ -313,23 +312,16 @@ struct HeroCarouselView: View {
             .accessibilityHidden(true)
     }
 
-    /// Hero buttons: one labelled Play/Resume pill and round icon pills
-    /// for Watchlist, More Info and Next. The icon pills carry no text.
+    /// Hero buttons: one labelled Details pill and round icon pills for
+    /// Watchlist and Next. The icon pills carry no text.
     @ViewBuilder
     private func buttonView(_ button: HeroButton) -> some View {
         switch button {
-        case .play:
-            heroPill(.play, action: play) {
+        case .details:
+            heroPill(.details, action: openDetail) {
                 HStack(spacing: 16) {
-                    Image(systemName: "play.fill")
-                    if let progress = resumeProgress {
-                        ResumeBar(progress: progress, onLight: focusedButton == .play)
-                        if let trailing = resumeTrailing {
-                            Text(trailing)
-                        }
-                    } else {
-                        Text(playTitle)
-                    }
+                    Image(systemName: "info.circle")
+                    Text(Strings.Home.details)
                 }
             }
             .prefersDefaultFocus(true, in: namespace)
@@ -343,14 +335,6 @@ struct HeroCarouselView: View {
             .accessibilityLabel(Text(model.isFavorite ? "Remove from Watchlist" : "Add to Watchlist"))
             .disabled(model.isTogglingFavorite)
 
-        case .moreInfo:
-            heroPill(.moreInfo, isIconOnly: true, action: openDetail) {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 28, weight: .semibold))
-                    .frame(width: 34, height: 34)
-            }
-            .accessibilityLabel(Text(Strings.Home.moreInfo))
-
         case .next:
             heroPill(.next, isIconOnly: true, action: advance) {
                 Image(systemName: "chevron.forward")
@@ -362,48 +346,6 @@ struct HeroCarouselView: View {
         case .leftGuard, .rightGuard:
             EmptyView()
         }
-    }
-
-    /// The in-progress fraction, only when the title is really part-watched.
-    private var resumeProgress: Double? {
-        guard let ticks = currentItem?.runTimeTicks, ticks > 0 else { return nil }
-        let position = Double(currentItem?.userData?.playbackPositionTicks ?? 0)
-        guard position > 0 else { return nil }
-        let fraction = position / Double(ticks)
-        guard fraction > 0, fraction < 1 else { return nil }
-        return fraction
-    }
-
-    private var playTitle: String {
-        if resumeProgress != nil { return Strings.Common.resume }
-        if let seasonEpisodeText { return "\(Strings.Home.playNow) \(seasonEpisodeText)" }
-        return Strings.Home.playNow
-    }
-
-    /// Resume trailing: "S5 E12 • 43m", or just the time left.
-    private var resumeTrailing: String? {
-        let parts = [seasonEpisodeText, remainingText].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
-    }
-
-    private var seasonEpisodeText: String? {
-        guard
-            let item = currentItem,
-            item.type == .episode,
-            let season = item.parentIndexNumber,
-            let episode = item.indexNumber
-        else { return nil }
-        return "S\(season) E\(episode)"
-    }
-
-    private var remainingText: String? {
-        guard let ticks = currentItem?.runTimeTicks, ticks > 0 else { return nil }
-        let position = currentItem?.userData?.playbackPositionTicks ?? 0
-        let minutes = Int((Double(ticks - position) / 600_000_000).rounded())
-        guard minutes > 0 else { return nil }
-        let hours = minutes / 60
-        let rest = minutes % 60
-        return hours > 0 ? "\(hours)h \(rest)m" : "\(rest)m"
     }
 
     /// One hero pill: a smoked capsule when idle, a white capsule with dark
@@ -552,23 +494,6 @@ struct HeroCarouselView: View {
 
     // MARK: - Actions
 
-    private func play() {
-        guard let item = currentItem else { return }
-        if item.type == .series, let next = model.nextEpisode {
-            navigation.playbackTarget = PlaybackTarget(
-                item: next,
-                startTicks: next.userData?.playbackPositionTicks ?? 0
-            )
-        } else if item.type == .movie || item.type == .episode {
-            navigation.playbackTarget = PlaybackTarget(
-                item: item,
-                startTicks: item.userData?.playbackPositionTicks ?? 0
-            )
-        } else {
-            openDetail()
-        }
-    }
-
     private func openDetail() {
         guard let item = currentItem else { return }
         navigation.openItem(item)
@@ -624,33 +549,6 @@ struct HeroCarouselView: View {
             parameters: .init(fillWidth: 800, tag: tag)
         )
         return client.url(with: request, queryAPIKey: true)
-    }
-}
-
-/// Resume bar: a 75 by 10 pt capsule between the play glyph and the time
-/// left. Dark ink on the white focused pill, light ink when idle.
-private struct ResumeBar: View {
-    let progress: Double
-    let onLight: Bool
-
-    private let width: CGFloat = 75
-    private let height: CGFloat = 10
-
-    var body: some View {
-        Capsule()
-            .fill(onLight ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
-            .frame(width: width, height: height)
-            .overlay(alignment: .leading) {
-                GeometryReader { proxy in
-                    Capsule()
-                        .fill(onLight ? Color.black.opacity(0.85) : Color.white)
-                        .frame(
-                            width: min(proxy.size.width, max(height, proxy.size.width * progress)),
-                            height: height
-                        )
-                }
-            }
-            .animation(.easeInOut(duration: 0.2), value: onLight)
     }
 }
 
