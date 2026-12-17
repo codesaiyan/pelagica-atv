@@ -642,6 +642,7 @@ final class TVHomePosterCell: TVHomeShelfCell {
         }
 
         let task = ImagePipeline.shared.imageTask(with: request)
+        task.priority = .high
         imageTask = task
         Task { [weak self] in
             let image = try? await task.image
@@ -848,6 +849,7 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
         }
 
         let task = ImagePipeline.shared.imageTask(with: request)
+        task.priority = .high
         imageTask = task
         Task { [weak self] in
             let image = try? await task.image
