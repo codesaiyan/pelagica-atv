@@ -17,7 +17,6 @@ struct ItemDetailView: View {
     @Namespace private var seasonsNamespace
     @Namespace private var episodesNamespace
     @FocusState private var isPlayButtonFocused: Bool
-    @FocusState private var focusedEpisodeID: String?
     @State private var showingVersions = false
 
     init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
@@ -101,7 +100,6 @@ struct ItemDetailView: View {
                             focusEpisodeID: model.rowFocusEpisodeID,
                             pendingFocusEpisodeID: model.pendingFocusEpisodeID,
                             playTargetEpisodeID: model.playTargetEpisodeID,
-                            focusedEpisodeID: $focusedEpisodeID,
                             onFocusHandled: model.clearPendingFocusEpisode,
                             onPlayEpisode: model.startPlayback,
                             onTogglePlayed: model.togglePlayed,
