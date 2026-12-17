@@ -483,7 +483,7 @@ class TVHomeShelfCell: UICollectionViewCell {
     }
 }
 
-final class TVHomeCardView: TVCardView {
+final class TVHomeCardView: PelagicaCardView {
     var isFocusEnabled = true
 
     override var canBecomeFocused: Bool { isFocusEnabled }
@@ -529,6 +529,7 @@ final class TVHomePosterCell: TVHomeShelfCell {
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: PelagicaTheme.cardCornerRadius)
 
         posterImageView.translatesAutoresizingMaskIntoConstraints = false
         posterImageView.contentMode = .scaleAspectFill
@@ -597,7 +598,9 @@ final class TVHomePosterCell: TVHomeShelfCell {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        if let next = context.nextFocusedView, next.isDescendant(of: self) {
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+        if focused {
             onFocus?()
         }
     }
@@ -672,6 +675,7 @@ final class TVHomePosterCell: TVHomeShelfCell {
         titleLabel.text = nil
         subtitleLabel.text = nil
         badgeView.isHidden = true
+        cardView.setFocusRing(false)
         onSelect = nil
         onFocus = nil
     }
@@ -723,6 +727,7 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: PelagicaTheme.landscapeCornerRadius)
 
         artworkView.translatesAutoresizingMaskIntoConstraints = false
         artworkView.clipsToBounds = true
@@ -801,7 +806,9 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        if let next = context.nextFocusedView, next.isDescendant(of: self) {
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+        if focused {
             onFocus?()
         }
     }
@@ -883,6 +890,7 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
         progressTrack.isHidden = true
         progressFillWidth.constant = 0
         badgeView.isHidden = true
+        cardView.setFocusRing(false)
         onSelect = nil
         onFocus = nil
     }
@@ -926,6 +934,7 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: PelagicaTheme.cardCornerRadius)
 
         placeholderView.translatesAutoresizingMaskIntoConstraints = false
         placeholderView.backgroundColor = UIColor.white.withAlphaComponent(0.06)
@@ -956,6 +965,12 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
         ])
     }
 
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+    }
+
     func configure(isFocusEnabled: Bool, onSelect: @escaping () -> Void) {
         self.onSelect = onSelect
         applyFocusEnabled(isFocusEnabled)
@@ -965,6 +980,7 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        cardView.setFocusRing(false)
         onSelect = nil
     }
 

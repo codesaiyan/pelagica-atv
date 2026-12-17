@@ -302,7 +302,7 @@ final class TVEpisodeShelfViewController: UIViewController, UICollectionViewDele
 final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegate {
     static let reuseIdentifier = "TVEpisodeCell"
 
-    private let cardView = TVCardView()
+    private let cardView = PelagicaCardView()
     private let artworkView = UIView()
     private let imageView = UIImageView()
     private let fallbackImageView = UIImageView()
@@ -347,6 +347,7 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handlePlay), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: 12)
 
         artworkView.translatesAutoresizingMaskIntoConstraints = false
         artworkView.clipsToBounds = true
@@ -578,6 +579,12 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         }
     }
 
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         imageTask?.cancel()
@@ -591,6 +598,7 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         titleLabel.text = nil
         overviewLabel.text = nil
         metadataLabel.text = nil
+        cardView.setFocusRing(false)
         onPlay = nil
         onTogglePlayed = nil
     }

@@ -310,7 +310,7 @@ final class TVPosterCell: UICollectionViewCell {
     private static let posterWidth = PelagicaTheme.posterWidth
     private static let posterHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
 
-    private let cardView = TVCardView()
+    private let cardView = PelagicaCardView()
     private let posterImageView = UIImageView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
@@ -340,6 +340,7 @@ final class TVPosterCell: UICollectionViewCell {
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: PelagicaTheme.cardCornerRadius)
 
         posterImageView.translatesAutoresizingMaskIntoConstraints = false
         posterImageView.contentMode = .scaleAspectFill
@@ -433,6 +434,12 @@ final class TVPosterCell: UICollectionViewCell {
         }
     }
 
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         imageTask?.cancel()
@@ -441,6 +448,7 @@ final class TVPosterCell: UICollectionViewCell {
         titleLabel.text = nil
         subtitleLabel.text = nil
         badgeView.isHidden = true
+        cardView.setFocusRing(false)
         onSelect = nil
     }
 

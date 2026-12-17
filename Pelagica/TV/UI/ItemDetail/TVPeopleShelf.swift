@@ -197,7 +197,7 @@ final class TVPeopleShelfViewController: UIViewController, UICollectionViewDeleg
 final class TVPersonCell: UICollectionViewCell {
     static let reuseIdentifier = "TVPersonCell"
 
-    private let cardView = TVCardView()
+    private let cardView = PelagicaCardView()
     private let imageView = UIImageView()
     private let fallbackImageView = UIImageView()
     private let titleLabel = UILabel()
@@ -231,6 +231,7 @@ final class TVPersonCell: UICollectionViewCell {
         cardView.contentView.clipsToBounds = false
         cardView.addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
         contentView.addSubview(cardView)
+        cardView.installFocusRing(cornerRadius: TVPeopleShelfMetrics.cardWidth / 2)
 
         imageView.translatesAutoresizingMaskIntoConstraints = false
         imageView.contentMode = .scaleAspectFill
@@ -339,6 +340,12 @@ final class TVPersonCell: UICollectionViewCell {
         return client.url(with: request, queryAPIKey: true)
     }
 
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        cardView.setFocusRing(focused, coordinator: coordinator)
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         imageTask?.cancel()
@@ -348,6 +355,7 @@ final class TVPersonCell: UICollectionViewCell {
         fallbackImageView.isHidden = true
         titleLabel.text = nil
         subtitleLabel.text = nil
+        cardView.setFocusRing(false)
         onSelect = nil
     }
 
