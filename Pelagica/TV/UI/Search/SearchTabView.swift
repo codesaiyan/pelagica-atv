@@ -9,55 +9,60 @@ import SwiftUI
 struct SearchTabView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
-    
-    @Namespace private var namespace
-    @FocusState private var isGridFocused: Bool
-    
-    @StateObject private var model = SearchModel()
+    @Environment(\.displayScale) private var displayScale
 
-    private let columns = [GridItem(.adaptive(minimum: 280), spacing: 40)]
+    @StateObject private var model = SearchModel()
 
     var body: some View {
         NavigationStack(path: $navigationCoordinator.searchPath) {
             ZStack {
                 PelagicaBackground()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        if let errorMessage = model.errorMessage {
-                            Text(errorMessage)
-                                .foregroundStyle(.secondary)
-                        } else if model.hasNoResults {
-                            if isQueryEmpty {
-                                searchPrompt
-                                    .focusSection()
-                            } else if model.isLoading {
-                                LazyVGrid(columns: columns, spacing: 60) {
-                                    ForEach(0..<10, id: \.self) { _ in
-                                        SkeletonView()
-                                            .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    }
-                                }
+                if let errorMessage = model.errorMessage {
+                    ScrollView {
+                        Text(errorMessage)
+                            .foregroundStyle(.secondary)
+                            .padding(60)
+                    }
+                } else if model.hasNoResults {
+                    if isQueryEmpty {
+                        ScrollView {
+                            searchPrompt
                                 .focusSection()
-                            } else {
-                                noResultsState
-                                    .focusSection()
-                            }
-                        } else {
-                            if !model.results.isEmpty {
-                                AdaptiveGridLayout(minimumItemWidth: 280) {
-                                    ForEach(model.results.indices, id: \.self) { index in
-                                        ItemCard(item: model.results[index], detailText: Self.yearText)
-                                            .prefersDefaultFocus(index == 0, in: namespace)
-                                    }
-                                }
-                                .focusScope(namespace)
+                                .padding(60)
+                        }
+                    } else if model.isLoading {
+                        TVPosterGrid(
+                            items: [],
+                            isLoadingMore: true,
+                            prefetchThreshold: 12,
+                            client: appState.client,
+                            displayScale: displayScale,
+                            onSelect: { _ in },
+                            onDisplay: { _ in }
+                        )
+                        .padding(.horizontal, 60)
+                        .padding(.top, 60)
+                    } else {
+                        ScrollView {
+                            noResultsState
                                 .focusSection()
-                            }
+                                .padding(60)
                         }
                     }
-                    .padding(60)
+                } else if !model.results.isEmpty {
+                    TVPosterGrid(
+                        items: model.results,
+                        isLoadingMore: false,
+                        prefetchThreshold: 0,
+                        client: appState.client,
+                        displayScale: displayScale,
+                        detailText: Self.yearText,
+                        onSelect: { navigationCoordinator.openItem($0) },
+                        onDisplay: { _ in }
+                    )
+                    .padding(.horizontal, 60)
+                    .padding(.top, 60)
                 }
             }
             .pelagicaDestinations()

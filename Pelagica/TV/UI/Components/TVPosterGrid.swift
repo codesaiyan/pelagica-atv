@@ -17,6 +17,9 @@ struct TVPosterGrid: UIViewControllerRepresentable {
     let prefetchThreshold: Int
     let client: JellyfinClient?
     let displayScale: CGFloat
+    var detailText: (BaseItemDto) -> String = { item in
+        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
+    }
     let onSelect: (BaseItemDto) -> Void
     let onDisplay: (BaseItemDto) -> Void
 
@@ -28,6 +31,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
             prefetchThreshold: prefetchThreshold,
             client: client,
             displayScale: displayScale,
+            detailText: detailText,
             onSelect: onSelect,
             onDisplay: onDisplay
         )
@@ -41,6 +45,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
             prefetchThreshold: prefetchThreshold,
             client: client,
             displayScale: displayScale,
+            detailText: detailText,
             onSelect: onSelect,
             onDisplay: onDisplay
         )
@@ -76,6 +81,9 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
     private var prefetchThreshold = 8
     private var client: JellyfinClient?
     private var displayScale: CGFloat = 1
+    private var detailText: (BaseItemDto) -> String = { item in
+        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
+    }
     private var onSelect: (BaseItemDto) -> Void = { _ in }
     private var onDisplay: (BaseItemDto) -> Void = { _ in }
 
@@ -111,6 +119,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
                 ) as! TVPosterCell
                 cell.configure(
                     item: item,
+                    subtitle: self.detailText(item),
                     client: self.client,
                     displayScale: self.displayScale,
                     onSelect: { [weak self] in self?.select(item) }
@@ -145,6 +154,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         prefetchThreshold: Int,
         client: JellyfinClient?,
         displayScale: CGFloat,
+        detailText: @escaping (BaseItemDto) -> String,
         onSelect: @escaping (BaseItemDto) -> Void,
         onDisplay: @escaping (BaseItemDto) -> Void
     ) {
@@ -153,6 +163,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         self.prefetchThreshold = prefetchThreshold
         self.client = client
         self.displayScale = displayScale
+        self.detailText = detailText
         self.onSelect = onSelect
         self.onDisplay = onDisplay
         if isViewLoaded {
@@ -224,7 +235,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
                 repeatingSubitem: item,
                 count: self.columns
             )
-            group.interItemSpacing = .fixed(spacing)
+            group.interItemSpacing = .flexible(spacing)
 
             let section = NSCollectionLayoutSection(group: group)
             section.contentInsets = NSDirectionalEdgeInsets(
@@ -351,6 +362,7 @@ final class TVPosterCell: UICollectionViewCell {
 
     func configure(
         item: BaseItemDto,
+        subtitle: String,
         client: JellyfinClient?,
         displayScale: CGFloat,
         onSelect: @escaping () -> Void
@@ -361,11 +373,10 @@ final class TVPosterCell: UICollectionViewCell {
         posterImageView.image = nil
 
         let hidesLabels = CardLabels.areHidden(inShowcase: false, item: item)
-        let year = item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
         titleLabel.text = item.name ?? Strings.Common.noTitle
-        subtitleLabel.text = year
+        subtitleLabel.text = subtitle
         titleLabel.isHidden = hidesLabels
-        subtitleLabel.isHidden = hidesLabels || year.isEmpty
+        subtitleLabel.isHidden = hidesLabels || subtitle.isEmpty
         badgeView.isHidden = item.userData?.isPlayed != true
 
         guard let client,
