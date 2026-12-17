@@ -207,8 +207,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if pendingFirstFocus,
-           let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: 0)) {
-            return [cell]
+           let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: 0)) as? TVHomeShelfCell {
+            return [cell.focusView]
         }
         return [collectionView]
     }
@@ -453,6 +453,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
 class TVHomeShelfCell: UICollectionViewCell {
     var isFocusEnabled = true
+    var focusView: UIView { self }
 
     override var canBecomeFocused: Bool { isFocusEnabled }
 
@@ -472,6 +473,7 @@ final class TVHomePosterCell: TVHomeShelfCell {
     static let reuseIdentifier = "TVHomePosterCell"
 
     private let cardView = TVHomeCardView()
+    override var focusView: UIView { cardView }
     private let posterImageView = UIImageView()
     private let fallbackImageView = UIImageView()
     private let titleLabel = UILabel()
@@ -663,6 +665,7 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
     static let reuseIdentifier = "TVHomeLandscapeCell"
 
     private let cardView = TVHomeCardView()
+    override var focusView: UIView { cardView }
     private let artworkView = UIView()
     private let imageView = UIImageView()
     private let fallbackImageView = UIImageView()
@@ -873,6 +876,7 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
     static let reuseIdentifier = "TVHomeSeeAllCell"
 
     private let cardView = TVHomeCardView()
+    override var focusView: UIView { cardView }
     private let placeholderView = UIView()
     private let chevronView = UIImageView()
     private var onSelect: (() -> Void)?
