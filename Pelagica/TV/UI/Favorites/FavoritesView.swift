@@ -32,7 +32,7 @@ struct FavoritesView: View {
                             row(
                                 title: Strings.Favorites.movies,
                                 items: model.movies,
-                                total: model.movieTotal,
+                                hasMore: model.movieHasMore,
                                 type: .movie
                             )
                         }
@@ -41,7 +41,7 @@ struct FavoritesView: View {
                             row(
                                 title: Strings.Favorites.shows,
                                 items: model.shows,
-                                total: model.showTotal,
+                                hasMore: model.showHasMore,
                                 type: .series
                             )
                         }
@@ -64,8 +64,8 @@ struct FavoritesView: View {
         }
     }
 
-    private func row(title: String, items: [BaseItemDto], total: Int, type: BaseItemKind) -> some View {
-        let route = total > FavoritesModel.rowLimit
+    private func row(title: String, items: [BaseItemDto], hasMore: Bool, type: BaseItemKind) -> some View {
+        let route = hasMore
             ? FavoritesSeeAllRoute(title: title, type: type.rawValue)
             : nil
         return TVHomeShelfRow(

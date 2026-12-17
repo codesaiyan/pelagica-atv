@@ -237,11 +237,15 @@ final class ItemDetailModel: ObservableObject {
         isLoadingVersions = true
         defer { isLoadingVersions = false }
         do {
-            let result = try await client.send(Paths.getItems(parameters: .init(
+            var parameters = Paths.GetItemsParameters(
                 userID: userID,
                 fields: [.mediaSources],
                 ids: [id]
-            ))).value
+            )
+            parameters.enableImages = false
+            parameters.enableUserData = false
+            parameters.enableTotalRecordCount = false
+            let result = try await client.send(Paths.getItems(parameters: parameters)).value
             versions = (result.items?.first?.mediaSources ?? []).filter { $0.id != nil }
             if versions.count < 2 { versions = [] }
         } catch {
@@ -341,7 +345,7 @@ final class ItemDetailModel: ObservableObject {
     private func loadNextEpisode() async {
         guard let client, let seriesID = item.id else { return }
         do {
-            nextEpisode = try await ItemActions.nextEpisode(seriesID: seriesID, fields: [.overview], client: client, userID: userID)
+            nextEpisode = try await ItemActions.nextEpisode(seriesID: seriesID, client: client, userID: userID)
         } catch {
             // The Play button just falls back to a generic label.
         }
@@ -351,7 +355,9 @@ final class ItemDetailModel: ObservableObject {
         guard let client, let seriesID = item.id else { return }
         do {
             let result = try await client.send(Paths.getSeasons(seriesID: seriesID, parameters: .init(
-                userID: userID
+                userID: userID,
+                enableImages: false,
+                enableUserData: false
             ))).value
             seasons = result.items ?? []
             // The episode the user came from decides the season.
@@ -402,7 +408,7 @@ final class ItemDetailModel: ObservableObject {
                 startIndex: boxSetItems.count,
                 limit: Self.boxSetPageSize,
                 parentID: boxSetID,
-                enableUserData: false
+                enableUserData: true
             )
             parameters.enableTotalRecordCount = false
             // The cards draw the poster only.
@@ -443,14 +449,16 @@ final class ItemDetailModel: ObservableObject {
             for coll in colls {
                 guard let collName = coll.name else { continue }
                 // A row, not the whole collection: big collections must not slow the page down.
-                let result = try await client.send(Paths.getItems(parameters: .init(
+                var parameters = Paths.GetItemsParameters(
                     locationTypes: [LocationType.fileSystem],
                     limit: 20,
                     parentID: coll.id,
                     enableUserData: false,
                     imageTypeLimit: 1,
                     enableImageTypes: [.primary]
-                ))).value
+                )
+                parameters.enableTotalRecordCount = false
+                let result = try await client.send(Paths.getItems(parameters: parameters)).value
                 guard let items = result.items else { continue }
                 if items.isEmpty { continue }
                 collectionItems[collName] = items

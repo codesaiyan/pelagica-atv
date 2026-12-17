@@ -13,8 +13,8 @@ import JellyfinAPI
 final class FavoritesModel: ObservableObject {
     @Published private(set) var movies: [BaseItemDto] = []
     @Published private(set) var shows: [BaseItemDto] = []
-    @Published private(set) var movieTotal = 0
-    @Published private(set) var showTotal = 0
+    @Published private(set) var movieHasMore = false
+    @Published private(set) var showHasMore = false
 
     static let rowLimit = 10
 
@@ -28,23 +28,25 @@ final class FavoritesModel: ObservableObject {
         guard let client = appState?.client else { return }
         async let moviePage = fetch(type: .movie, client: client)
         async let showPage = fetch(type: .series, client: client)
-        let (movieResult, showResult) = await (moviePage, showPage)
-        movies = movieResult?.items ?? []
-        movieTotal = movieResult?.totalRecordCount ?? movies.count
-        shows = showResult?.items ?? []
-        showTotal = showResult?.totalRecordCount ?? shows.count
+        let (movieItems, showItems) = await (moviePage, showPage)
+        movies = Array(movieItems.prefix(Self.rowLimit))
+        movieHasMore = movieItems.count > Self.rowLimit
+        shows = Array(showItems.prefix(Self.rowLimit))
+        showHasMore = showItems.count > Self.rowLimit
     }
 
-    private func fetch(type: BaseItemKind, client: JellyfinClient) async -> BaseItemDtoQueryResult? {
-        try? await client.send(Paths.getItems(parameters: .init(
+    private func fetch(type: BaseItemKind, client: JellyfinClient) async -> [BaseItemDto] {
+        let result = try? await client.send(Paths.getItems(parameters: .init(
             userID: appState?.currentUser?.id,
-            limit: Self.rowLimit,
+            limit: Self.rowLimit + 1,
             isRecursive: true,
             includeItemTypes: [type],
             filters: [.isFavorite],
             enableUserData: false,
             imageTypeLimit: 1,
-            enableImageTypes: [.primary]
+            enableImageTypes: [.primary],
+            enableTotalRecordCount: false
         ))).value
+        return result?.items ?? []
     }
 }

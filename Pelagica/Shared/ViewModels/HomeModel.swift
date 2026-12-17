@@ -241,7 +241,7 @@ final class HomeModel: ObservableObject {
                     limit: limit,
                     enableUserData: true,
                     imageTypeLimit: 1,
-                    enableImageTypes: [.backdrop, .primary],
+                    enableImageTypes: [.backdrop],
                     includeItemTypes: [.movie, .episode],
                     enableTotalRecordCount: false
                 ))).value
@@ -272,7 +272,7 @@ final class HomeModel: ObservableObject {
                 userID: userID,
                 limit: limit,
                 imageTypeLimit: 1,
-                enableImageTypes: [.backdrop, .primary],
+                enableImageTypes: [.backdrop],
                 enableUserData: true,
                 enableTotalRecordCount: false
             ))).value
