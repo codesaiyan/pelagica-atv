@@ -572,7 +572,11 @@ private struct HeroBackdropView: View {
         }
         let task = ImagePipeline.shared.imageTask(with: request)
         task.priority = .high
-        let image = try? await task.image
+        let image = await withTaskCancellationHandler {
+            try? await task.image
+        } onCancel: {
+            task.cancel()
+        }
         guard !Task.isCancelled else { return }
         guard let image else {
             showFallback(target: target)
