@@ -180,7 +180,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var lastSelection: (id: ItemID, time: Date)?
     private var lastFocusRequest = 0
     private var wantsFirstFocus = false
-    private var pendingFirstFocus = false
+    private var preferredFirstFocusView: UIView?
+    private var focusAttempts = 0
     private var lastLayoutWidth: CGFloat = -1
     private var lastInset: CGFloat = -1
     private var lastItemHeight: CGFloat = -1
@@ -206,9 +207,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        if pendingFirstFocus,
-           let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: 0)) as? TVHomeShelfCell {
-            return [cell.focusView]
+        if let preferredFirstFocusView {
+            return [preferredFirstFocusView]
         }
         return [collectionView]
     }
@@ -339,6 +339,11 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         guard isViewLoaded else { return }
         collectionView.isUserInteractionEnabled = isFocusEnabled
         applyFocusEnabledToVisibleCells()
+        if !isFocusEnabled {
+            wantsFirstFocus = false
+            preferredFirstFocusView = nil
+            focusAttempts = 0
+        }
         if layoutChanged {
             collectionView.collectionViewLayout.invalidateLayout()
         }
@@ -350,6 +355,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
             lastFocusRequest = focusRequest
             if focusRequest > 0 {
                 wantsFirstFocus = true
+                focusAttempts = 0
                 DispatchQueue.main.async { [weak self] in
                     self?.focusFirstItem()
                 }
@@ -363,15 +369,22 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
     func focusFirstItem() {
         guard wantsFirstFocus, isFocusEnabled, !entries.isEmpty else { return }
-        view.layoutIfNeeded()
         collectionView.layoutIfNeeded()
         let target = IndexPath(item: 0, section: 0)
-        collectionView.scrollToItem(at: target, at: .left, animated: false)
-        pendingFirstFocus = true
-        self.setNeedsFocusUpdate()
-        self.updateFocusIfNeeded()
-        pendingFirstFocus = false
+        guard let cell = collectionView.cellForItem(at: target) as? TVHomeShelfCell else {
+            focusAttempts += 1
+            if focusAttempts <= 5 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                    self?.focusFirstItem()
+                }
+            } else {
+                wantsFirstFocus = false
+            }
+            return
+        }
+        preferredFirstFocusView = cell.focusView
         wantsFirstFocus = false
+        setNeedsFocusUpdate()
     }
 
     private func makeEntries(items: [BaseItemDto], showsSeeAll: Bool) -> [Entry] {
@@ -463,6 +476,9 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
         with coordinator: UIFocusAnimationCoordinator
     ) {
+        if context.nextFocusedIndexPath != nil {
+            preferredFirstFocusView = nil
+        }
         guard let indexPath = context.nextFocusedIndexPath,
               let id = dataSource.itemIdentifier(for: indexPath),
               let entry = entriesByID[id] else { return }

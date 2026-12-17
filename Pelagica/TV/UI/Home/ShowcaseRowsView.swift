@@ -35,6 +35,7 @@ struct ShowcaseRowsView: View {
 
     @State private var activeRow = 0
     @State private var rowFocusRequests: [Int: Int] = [:]
+    @State private var hasFocusedRow = false
     @FocusState private var exitBridgeFocused: Bool
 
     private static let headingHeight: CGFloat = 36
@@ -89,8 +90,9 @@ struct ShowcaseRowsView: View {
             .disabled(!isShowcase)
             .overlay(alignment: .topLeading) {
                 // Only the first row hands focus back to the carousel. On later
-                // rows, Up moves to the row above instead.
-                if isShowcase, activeRow == 0 {
+                // rows, Up moves to the row above instead. Wait until a card is
+                // focused, so the bridge cannot take the first focus on entry.
+                if isShowcase, activeRow == 0, hasFocusedRow {
                     Button(action: onExit) {
                         Color.clear
                     }
@@ -116,6 +118,9 @@ struct ShowcaseRowsView: View {
         }
         .onChange(of: focusActiveToken) { _, _ in
             requestFocus(row: activeRow)
+        }
+        .onChange(of: isShowcase) { _, show in
+            if !show { hasFocusedRow = false }
         }
     }
 
@@ -248,6 +253,7 @@ struct ShowcaseRowsView: View {
     }
 
     private func focus(_ item: BaseItemDto?, row: Int) {
+        hasFocusedRow = true
         if row != activeRow {
             withAnimation(PelagicaTheme.rowAnimation) { activeRow = row }
         }

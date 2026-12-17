@@ -143,7 +143,6 @@ struct HeroCarouselView: View {
             if active {
                 resumeFromRecede()
             } else {
-                focusedButton = nil
                 pauseWhileReceded()
             }
         }
