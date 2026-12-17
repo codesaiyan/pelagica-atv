@@ -51,7 +51,7 @@ final class LibraryItemsModel: ObservableObject {
     private let batchSize = 48
 
     private var appState: AppState?
-    private let artworkPrefetcher = ImagePrefetcher()
+    private let artworkPrefetcher = ImagePrefetcher(destination: .diskCache)
 
     init(query: Query) {
         self.query = query
@@ -197,14 +197,15 @@ final class LibraryItemsModel: ObservableObject {
     }
 
     /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
-    /// matches the grid posters, so warmed images use the same cache keys.
+    /// matches the grid posters, so warmed images use the same cache keys. Prefetching writes to
+    /// the disk cache only, so the posters are not decoded until they are visible.
     private func warmFirstScreen(client: JellyfinClient) {
         guard appState?.remoteControl.isPlaying != true else { return }
         let width = PelagicaTheme.posterWidth
         let scale = UIScreen.main.scale
         let pixelWidth = Int((width * scale).rounded())
         let pixelHeight = Int((Double(pixelWidth) / (2.0 / 3.0)).rounded())
-        let requests = items.prefix(10).compactMap { item in
+        let requests = items.prefix(18).compactMap { item in
             ArtworkURL.card(
                 for: item,
                 client: client,
