@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum Strings {
+nonisolated enum Strings {
     enum Common {
         static let back = "Back"
         static let close = "Close"

@@ -283,10 +283,10 @@ final class HomeModel: ObservableObject {
     }
 
     /// Same count as the row shows. See All asks the server on its own.
-    private static let rowLimit = 10
+    nonisolated private static let rowLimit = 10
     private static let mediaBarLimit = 10
 
-    private static let libraryItemTypes: [CollectionType: [BaseItemKind]] = [
+    nonisolated private static let libraryItemTypes: [CollectionType: [BaseItemKind]] = [
         .movies: [.movie],
         .tvshows: [.series],
         .boxsets: [.boxSet],

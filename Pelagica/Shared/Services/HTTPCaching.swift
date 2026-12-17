@@ -8,7 +8,7 @@ import JellyfinAPI
 import Nuke
 
 /// Where the app keeps answers and artwork between requests.
-enum HTTPCaching {
+nonisolated enum HTTPCaching {
     static let answerMemory = 10 * 1024 * 1024
     static let answerDisk = 50 * 1024 * 1024
 

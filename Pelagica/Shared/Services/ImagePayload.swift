@@ -12,7 +12,7 @@ import Foundation
 /// The transfer succeeds, and the image decodes at its full size with the lower rows empty, so
 /// neither the byte count nor a decode can tell. Only the container's own end marker can.
 ///
-enum ImagePayload {
+nonisolated enum ImagePayload {
 
     /// True for a payload that carries its format's end marker, and for one whose format has no
     /// cheap marker to look for. False is a refusal, so it is only returned on evidence.
@@ -81,7 +81,7 @@ enum ImagePayload {
 }
 
 private extension Array where Element == UInt8 {
-    func contains(subsequence pattern: [UInt8]) -> Bool {
+    nonisolated func contains(subsequence pattern: [UInt8]) -> Bool {
         guard pattern.count <= count else { return false }
         let first = pattern[0]
         for start in 0...(count - pattern.count) where self[start] == first {

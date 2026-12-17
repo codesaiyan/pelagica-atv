@@ -17,7 +17,7 @@ nonisolated struct CachedHomeRow: Codable, Sendable {
 
 /// The home rows from the last visit, so a cold launch draws them before the server answers.
 /// Nothing here is a source of truth: the network answer replaces it as soon as it lands.
-enum ShelfCache {
+nonisolated enum ShelfCache {
     /// Bump when the row shape changes; an old file then misses and is overwritten.
     private static let version = "v1"
     /// Identities kept, each its own file. A file holds one home screen, not one per library.

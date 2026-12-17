@@ -202,7 +202,9 @@ struct SettingsView: View {
             if let error {
                 print("Failed to change icon: \(error.localizedDescription)")
             } else {
-                currentIconName = iconName
+                Task { @MainActor in
+                    currentIconName = iconName
+                }
             }
         }
     }
