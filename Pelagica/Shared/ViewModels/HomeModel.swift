@@ -227,6 +227,7 @@ final class HomeModel: ObservableObject {
                 // the item. Without this the bar has a title and buttons but no picture.
                 imageTypeLimit: 3,
                 enableImageTypes: [.backdrop, .logo, .primary],
+                enableTotalRecordCount: false,
                 enableImages: true
             ))).value
             return result.items ?? []
@@ -246,7 +247,8 @@ final class HomeModel: ObservableObject {
                     enableUserData: true,
                     imageTypeLimit: 1,
                     enableImageTypes: [.backdrop, .primary],
-                    includeItemTypes: [.movie, .episode]
+                    includeItemTypes: [.movie, .episode],
+                    enableTotalRecordCount: false
                 ))).value
                 return result.items ?? []
             } catch {
@@ -276,7 +278,8 @@ final class HomeModel: ObservableObject {
                 limit: limit,
                 imageTypeLimit: 1,
                 enableImageTypes: [.backdrop, .primary],
-                enableUserData: true
+                enableUserData: true,
+                enableTotalRecordCount: false
             ))).value
             return result.items ?? []
         } catch {
@@ -385,6 +388,7 @@ final class HomeModel: ObservableObject {
                             enableUserData: true,
                             imageTypeLimit: 1,
                             enableImageTypes: [.primary],
+                            enableTotalRecordCount: false,
                             enableImages: true
                         ))).value
                         let items = result.items ?? []

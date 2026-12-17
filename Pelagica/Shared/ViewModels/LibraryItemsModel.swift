@@ -154,21 +154,28 @@ final class LibraryItemsModel: ObservableObject {
         }
         do {
             if watchFilter == .inProgress {
-                let ids: [String]
-                if let inProgressIDs {
-                    ids = inProgressIDs
-                } else {
-                    ids = try await fetchInProgressIDs(client: client)
-                    guard requestedQueryKey == queryKey else { return }
-                    inProgressIDs = ids
+                switch query {
+                case .library(_, let collectionType) where collectionType == .movies:
+                    parameters.filters = [.isResumable]
+                case .library(_, let collectionType) where collectionType == .tvshows:
+                    let ids: [String]
+                    if let inProgressIDs {
+                        ids = inProgressIDs
+                    } else {
+                        ids = try await fetchInProgressSeriesIDs(client: client)
+                        guard requestedQueryKey == queryKey else { return }
+                        inProgressIDs = ids
+                    }
+                    guard !ids.isEmpty else {
+                        loadedQueryKey = requestedQueryKey
+                        totalCount = 0
+                        lastPageWasFull = false
+                        return
+                    }
+                    parameters.ids = ids
+                default:
+                    parameters.filters = [.isResumable]
                 }
-                guard !ids.isEmpty else {
-                    loadedQueryKey = requestedQueryKey
-                    totalCount = 0
-                    lastPageWasFull = false
-                    return
-                }
-                parameters.ids = ids
             }
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             guard requestedQueryKey == queryKey else { return }
@@ -210,33 +217,19 @@ final class LibraryItemsModel: ObservableObject {
         artworkPrefetcher.startPrefetching(with: requests)
     }
 
-    private func fetchInProgressIDs(client: JellyfinClient) async throws -> [String] {
-        let userID = appState?.currentUser?.id
-        let query = query
-        func fetch(types: [BaseItemKind], filter: ItemFilter) async throws -> [BaseItemDto] {
-            var parameters = Paths.GetItemsParameters(userID: userID)
-            parameters.isRecursive = true
-            parameters.includeItemTypes = types
-            parameters.filters = [filter]
-            parameters.enableUserData = false
-            parameters.enableImages = false
-            if case .library(let id, _) = query {
-                parameters.parentID = id
-            }
-            return try await client.send(Paths.getItems(parameters: parameters)).value.items ?? []
-        }
-
-        let resumable = try await fetch(types: [.movie, .episode], filter: .isResumable)
-        let playedEpisodes = try await fetch(types: [.episode], filter: .isPlayed)
-
-        var ids = Set<String>()
-        for item in resumable + playedEpisodes {
-            if item.type == .episode {
-                if let seriesID = item.seriesID { ids.insert(seriesID) }
-            } else if let id = item.id {
-                ids.insert(id)
-            }
-        }
-        return Array(ids)
+    /// Series with a resumable episode. Only the episode ids are needed, so the request
+    /// skips images, user data and the total count.
+    private func fetchInProgressSeriesIDs(client: JellyfinClient) async throws -> [String] {
+        guard case .library(let id, _) = query else { return [] }
+        var parameters = Paths.GetItemsParameters(userID: appState?.currentUser?.id)
+        parameters.isRecursive = true
+        parameters.includeItemTypes = [.episode]
+        parameters.filters = [.isResumable]
+        parameters.enableUserData = false
+        parameters.enableImages = false
+        parameters.enableTotalRecordCount = false
+        parameters.parentID = id
+        let items = try await client.send(Paths.getItems(parameters: parameters)).value.items ?? []
+        return Array(Set(items.compactMap(\.seriesID)))
     }
 }
