@@ -38,6 +38,7 @@ struct HeroCarouselView: View {
     private static let resumeAfterIdle: Double = 2.5
 
     @State private var index = 0
+    @State private var displayedIndex = 0
     @State private var progress: CGFloat = 0
     @State private var dwellStart = Date()
     /// Set while auto-advance is paused, by input or by the rows.
@@ -65,6 +66,10 @@ struct HeroCarouselView: View {
         items.indices.contains(index) ? items[index] : nil
     }
 
+    private var displayedItem: BaseItemDto? {
+        items.indices.contains(displayedIndex) ? items[displayedIndex] : nil
+    }
+
     private var buttons: [HeroButton] {
         var result: [HeroButton] = [.details]
         if showFavoriteButton { result.append(.watchlist) }
@@ -83,7 +88,7 @@ struct HeroCarouselView: View {
                 overviewText
                 // Hero layout: the ratings row fills a
                 // 36 pt box, and the pills get 12 pt column spacing plus 16 pt more.
-                HeroRatingsRow(item: currentItem)
+                HeroRatingsRow(item: displayedItem)
                     .frame(height: PelagicaTheme.heroRatingsHeight, alignment: .leading)
                 buttonRow
                     .padding(.top, PelagicaTheme.heroPillsTopPadding)
@@ -102,9 +107,9 @@ struct HeroCarouselView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .ignoresSafeArea()
         .defaultFocus($focusedButton, .details)
-        .task(id: currentItem?.id) {
+        .task(id: displayedItem?.id) {
             model.bind(appState: appState)
-            model.show(currentItem)
+            model.show(displayedItem)
             if !didRequestInitialFocus {
                 // On load, keep default focus on Details, not the Home tab.
                 didRequestInitialFocus = true
@@ -171,6 +176,11 @@ struct HeroCarouselView: View {
         let epoch: Int
     }
 
+    private struct BackdropTaskKey: Equatable {
+        let index: Int
+        let url: URL?
+    }
+
     // MARK: - Backdrop
 
     private var backdrop: some View {
@@ -190,18 +200,30 @@ struct HeroCarouselView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .allowsHitTesting(false)
-        .task(id: backdropURL) {
-            guard let url = backdropURL else { return }
-            guard let request = ArtworkImage.request(for: url) else { return }
-            guard let image = try? await ImagePipeline.shared.image(for: request), !Task.isCancelled else { return }
-            // Keep the old picture until the new one is ready, then crossfade.
+        .task(id: BackdropTaskKey(index: index, url: backdropURL)) {
+            let targetIndex = index
+            guard let url = backdropURL,
+                  let request = ArtworkImage.request(for: url),
+                  let image = try? await ImagePipeline.shared.image(for: request),
+                  !Task.isCancelled,
+                  index == targetIndex
+            else {
+                guard index == targetIndex else { return }
+                previousBackdropImage = nil
+                backdropImage = nil
+                backdropFade = 1
+                displayedIndex = targetIndex
+                return
+            }
+            // Keep the old slide until the new picture is ready, then change both.
             let hadPicture = backdropImage != nil
             previousBackdropImage = backdropImage
             backdropImage = image
+            displayedIndex = targetIndex
             if hadPicture {
                 backdropFade = 0
-                withAnimation(.easeInOut(duration: 0.6)) { backdropFade = 1 }
-                try? await Task.sleep(for: .seconds(0.65))
+                withAnimation(.easeInOut(duration: 0.25)) { backdropFade = 1 }
+                try? await Task.sleep(for: .seconds(0.3))
                 guard !Task.isCancelled else { return }
             }
             previousBackdropImage = nil
@@ -253,7 +275,7 @@ struct HeroCarouselView: View {
     }
 
     private var titleText: some View {
-        Text(currentItem?.seriesName ?? currentItem?.name ?? "")
+        Text(displayedItem?.seriesName ?? displayedItem?.name ?? "")
             .font(.system(size: PelagicaTheme.heroTitleSize, weight: .bold))
             .foregroundStyle(.white)
             .lineLimit(2)
@@ -266,7 +288,7 @@ struct HeroCarouselView: View {
     /// line, parts joined with dots, at the hero copy width. A blank line keeps
     /// its height when a slide has no metadata.
     private var metadataRow: some View {
-        let metadata = HeroCopy.metadataText(for: currentItem)
+        let metadata = HeroCopy.metadataText(for: displayedItem)
         return Text(metadata ?? " ")
             .font(.system(size: PelagicaTheme.heroMetadataSize, weight: .medium))
             .foregroundStyle(.white)
@@ -276,7 +298,7 @@ struct HeroCarouselView: View {
     }
 
         private var overviewText: some View {
-        Text(currentItem?.overview ?? "")
+        Text(displayedItem?.overview ?? "")
             .font(.system(size: PelagicaTheme.heroDescriptionSize))
             .lineSpacing(PelagicaTheme.heroDescriptionLineSpacing)
             .foregroundStyle(.white)
@@ -469,7 +491,7 @@ struct HeroCarouselView: View {
     private var pagingDots: some View {
         HStack(spacing: PelagicaTheme.dotSpacing) {
             ForEach(items.indices, id: \.self) { position in
-                if position == index {
+                if position == displayedIndex {
                     Capsule()
                         .fill(.white.opacity(0.35))
                         .frame(width: PelagicaTheme.activeDotWidth, height: PelagicaTheme.dotSize)
@@ -495,7 +517,7 @@ struct HeroCarouselView: View {
     // MARK: - Actions
 
     private func openDetail() {
-        guard let item = currentItem else { return }
+        guard let item = displayedItem else { return }
         navigation.openItem(item)
     }
 
@@ -538,7 +560,7 @@ struct HeroCarouselView: View {
 
     private var logoURL: URL? {
         guard
-            let item = currentItem,
+            let item = displayedItem,
             let id = item.id,
             let client = appState.client,
             let tag = item.imageTags?["Logo"]
