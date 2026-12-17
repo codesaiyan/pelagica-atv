@@ -18,7 +18,7 @@ class PelagicaCardView: TVCardView {
         ringView.layer.cornerRadius = cornerRadius
         ringView.layer.cornerCurve = .continuous
         ringView.layer.borderWidth = lineWidth
-        ringView.layer.borderColor = UIColor(red: 0x5A / 255, green: 0xC8 / 255, blue: 0xB0 / 255, alpha: 1).cgColor
+        ringView.layer.borderColor = UIColor(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255, alpha: 1).cgColor
         ringView.layer.zPosition = 1
         ringView.alpha = 0
         contentView.addSubview(ringView)
