@@ -384,6 +384,7 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
 
         progressTrack.translatesAutoresizingMaskIntoConstraints = false
         progressTrack.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        progressTrack.layer.zPosition = 2
         artworkView.addSubview(progressTrack)
 
         progressFill.translatesAutoresizingMaskIntoConstraints = false

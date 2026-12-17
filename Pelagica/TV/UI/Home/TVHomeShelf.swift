@@ -751,6 +751,7 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
 
         progressTrack.translatesAutoresizingMaskIntoConstraints = false
         progressTrack.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        progressTrack.layer.zPosition = 2
         progressTrack.isHidden = true
         artworkView.addSubview(progressTrack)
 

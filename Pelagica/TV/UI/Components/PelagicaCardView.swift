@@ -11,23 +11,33 @@ import UIKit
 class PelagicaCardView: TVCardView {
     private let ringView = UIView()
 
-    func installFocusRing(cornerRadius: CGFloat, inset: CGFloat = 5, lineWidth: CGFloat = 5) {
+    func installFocusRing(cornerRadius: CGFloat, lineWidth: CGFloat = 5) {
         ringView.translatesAutoresizingMaskIntoConstraints = false
         ringView.isUserInteractionEnabled = false
         ringView.backgroundColor = .clear
-        ringView.layer.cornerRadius = cornerRadius + inset
+        ringView.layer.cornerRadius = cornerRadius
         ringView.layer.cornerCurve = .continuous
         ringView.layer.borderWidth = lineWidth
         ringView.layer.borderColor = UIColor.white.cgColor
+        ringView.layer.zPosition = 1
         ringView.alpha = 0
         contentView.addSubview(ringView)
 
         NSLayoutConstraint.activate([
-            ringView.topAnchor.constraint(equalTo: contentView.topAnchor, constant: -inset),
-            ringView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: -inset),
-            ringView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: inset),
-            ringView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: inset),
+            ringView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            ringView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            ringView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            ringView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
         ])
+    }
+
+    override func didUpdateFocus(
+        in context: UIFocusUpdateContext,
+        with coordinator: UIFocusAnimationCoordinator
+    ) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let focused = context.nextFocusedView.map { $0 === self || $0.isDescendant(of: self) } ?? false
+        setFocusRing(focused, coordinator: coordinator)
     }
 
     func setFocusRing(_ focused: Bool, coordinator: UIFocusAnimationCoordinator? = nil) {
