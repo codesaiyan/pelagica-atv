@@ -93,6 +93,18 @@ final class TabNavigationCoordinator: ObservableObject {
         }
     }
 
+    func openPerson(id: String, name: String?) {
+        let route = PersonDetailRoute(id: id, name: name)
+        switch selectedTab {
+        case .favorites:
+            favoritesPath.append(route)
+        case .search:
+            searchPath.append(route)
+        default:
+            homePath.append(route)
+        }
+    }
+
     private func push<Route: Hashable>(_ route: Route) {
         var path = NavigationPath()
         path.append(route)
