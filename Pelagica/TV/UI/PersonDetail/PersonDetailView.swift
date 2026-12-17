@@ -9,16 +9,17 @@ import SwiftUI
 
 struct PersonDetailView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
 
     @StateObject private var model: PersonDetailModel
     @State private var isShowingBiography = false
+    @State private var filmographyWidth: CGFloat = 0
 
     @Namespace private var heroNamespace
     @FocusState private var isHeroFocused: Bool
 
     private static let topScrollAnchor = "personTop"
-
-    private let columns = [GridItem(.adaptive(minimum: 280), spacing: 40)]
 
     init(route: PersonDetailRoute) {
         _model = StateObject(wrappedValue: PersonDetailModel(route: route))
@@ -142,24 +143,31 @@ struct PersonDetailView: View {
     @ViewBuilder
     private var filmographySection: some View {
         if model.isLoadingFilmography || !model.filmography.isEmpty {
+            let items = model.isLoadingFilmography ? [] : model.filmography
+            let skeletonCount = max(TVPosterGridMetrics.columnCount(for: filmographyWidth), 1)
+            let height = TVPosterGridMetrics.contentHeight(
+                items: items,
+                isLoadingMore: model.isLoadingFilmography,
+                prefetchThreshold: skeletonCount,
+                width: filmographyWidth
+            )
             VStack(alignment: .leading, spacing: 24) {
                 Text(Strings.Item.filmography)
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(.white)
 
-                LazyVGrid(columns: columns, spacing: 60) {
-                    if model.isLoadingFilmography {
-                        ForEach(0..<6, id: \.self) { _ in
-                            SkeletonView()
-                                .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        }
-                    } else {
-                        ForEach(model.filmography, id: \.id) { item in
-                            ItemCard(item: item)
-                        }
-                    }
-                }
+                TVPosterGrid(
+                    items: items,
+                    isLoadingMore: model.isLoadingFilmography,
+                    prefetchThreshold: skeletonCount,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    isScrollEnabled: false,
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    onDisplay: { _ in }
+                )
+                .frame(height: height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { filmographyWidth = $0 }
             }
             .focusSection()
         }

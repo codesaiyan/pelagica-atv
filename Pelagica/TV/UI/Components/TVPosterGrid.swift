@@ -9,6 +9,44 @@ import SwiftUI
 import TVUIKit
 import UIKit
 
+enum TVPosterGridMetrics {
+    static let verticalSpacing: CGFloat = 60
+    static let posterHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+    static var cardHeight: CGFloat {
+        let titleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardTitleSize, weight: .semibold).lineHeight
+        let subtitleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardSubtitleSize).lineHeight
+        return posterHeight + PelagicaTheme.cardCaptionSpacing + titleHeight + 2 + subtitleHeight
+    }
+
+    static func columnCount(for width: CGFloat) -> Int {
+        let spacing = PelagicaTheme.cardSpacing
+        let cardWidth = PelagicaTheme.posterWidth
+        return max(1, Int((max(width, 1) + spacing) / (cardWidth + spacing)))
+    }
+
+    static func contentHeight(
+        items: [BaseItemDto],
+        isLoadingMore: Bool = false,
+        prefetchThreshold: Int = 0,
+        width: CGFloat
+    ) -> CGFloat {
+        guard width > 0 else { return 0 }
+        let columnCount = columnCount(for: width)
+        let total = items.count + (isLoadingMore ? max(prefetchThreshold, 1) : 0)
+        guard total > 0 else { return 0 }
+        var height: CGFloat = 0
+        var start = 0
+        while start < total {
+            let end = min(start + columnCount, total)
+            let rowItems = items.indices.contains(start) ? Array(items[start..<min(end, items.count)]) : []
+            let hasCaptions = rowItems.contains { !CardLabels.areHidden(inShowcase: false, item: $0) }
+            height += (hasCaptions ? cardHeight : posterHeight) + verticalSpacing
+            start = end
+        }
+        return max(height - verticalSpacing, 0)
+    }
+}
+
 /// Library and See All grid, drawn by a UIKit collection view with TVUIKit
 /// cards. Keeps cell reuse, prefetching and focus inside UIKit.
 struct TVPosterGrid: UIViewControllerRepresentable {
@@ -20,6 +58,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
     var detailText: (BaseItemDto) -> String = { item in
         item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
     }
+    var isScrollEnabled: Bool = true
     let onSelect: (BaseItemDto) -> Void
     let onDisplay: (BaseItemDto) -> Void
 
@@ -32,6 +71,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
             client: client,
             displayScale: displayScale,
             detailText: detailText,
+            isScrollEnabled: isScrollEnabled,
             onSelect: onSelect,
             onDisplay: onDisplay
         )
@@ -46,6 +86,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
             client: client,
             displayScale: displayScale,
             detailText: detailText,
+            isScrollEnabled: isScrollEnabled,
             onSelect: onSelect,
             onDisplay: onDisplay
         )
@@ -62,14 +103,6 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         case skeleton(Int)
     }
 
-    private static let verticalSpacing: CGFloat = 60
-    private static let posterHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
-    private static var cardHeight: CGFloat {
-        let titleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardTitleSize, weight: .semibold).lineHeight
-        let subtitleHeight = UIFont.systemFont(ofSize: PelagicaTheme.cardSubtitleSize).lineHeight
-        return posterHeight + PelagicaTheme.cardCaptionSpacing + titleHeight + 2 + subtitleHeight
-    }
-
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, GridItem>!
     private var lastLayoutWidth: CGFloat = 0
@@ -84,6 +117,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
     private var detailText: (BaseItemDto) -> String = { item in
         item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
     }
+    private var isScrollEnabled = true
     private var onSelect: (BaseItemDto) -> Void = { _ in }
     private var onDisplay: (BaseItemDto) -> Void = { _ in }
 
@@ -108,6 +142,8 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         self.collectionView = collectionView
+        collectionView.isScrollEnabled = isScrollEnabled
+        collectionView.clipsToBounds = isScrollEnabled
 
         dataSource = UICollectionViewDiffableDataSource<Section, GridItem>(collectionView: collectionView) { [weak self] collectionView, indexPath, identifier in
             guard let self else { return nil }
@@ -140,7 +176,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         super.viewDidLayoutSubviews()
         guard abs(view.bounds.width - lastLayoutWidth) > 0.5 else { return }
         lastLayoutWidth = view.bounds.width
-        let newColumns = columnCount(for: view.bounds.width)
+        let newColumns = TVPosterGridMetrics.columnCount(for: view.bounds.width)
         if newColumns != columns {
             columns = newColumns
             applySnapshot()
@@ -155,6 +191,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         client: JellyfinClient?,
         displayScale: CGFloat,
         detailText: @escaping (BaseItemDto) -> String,
+        isScrollEnabled: Bool,
         onSelect: @escaping (BaseItemDto) -> Void,
         onDisplay: @escaping (BaseItemDto) -> Void
     ) {
@@ -164,17 +201,14 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         self.client = client
         self.displayScale = displayScale
         self.detailText = detailText
+        self.isScrollEnabled = isScrollEnabled
         self.onSelect = onSelect
         self.onDisplay = onDisplay
         if isViewLoaded {
+            collectionView.isScrollEnabled = isScrollEnabled
+            collectionView.clipsToBounds = isScrollEnabled
             applySnapshot()
         }
-    }
-
-    private func columnCount(for width: CGFloat) -> Int {
-        let spacing = PelagicaTheme.cardSpacing
-        let cardWidth = PelagicaTheme.posterWidth
-        return max(1, Int((max(width, 1) + spacing) / (cardWidth + spacing)))
     }
 
     private func makeRows(columns: Int) -> [[GridItem]] {
@@ -193,7 +227,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
             guard case .item(let item) = entry else { return false }
             return !CardLabels.areHidden(inShowcase: false, item: item)
         }
-        return hasCaptions ? Self.cardHeight : Self.posterHeight
+        return hasCaptions ? TVPosterGridMetrics.cardHeight : TVPosterGridMetrics.posterHeight
     }
 
     private func applySnapshot() {
@@ -219,7 +253,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
             guard let self else { return nil }
             let rowHeight = self.rowHeights.indices.contains(sectionIndex)
                 ? self.rowHeights[sectionIndex]
-                : Self.posterHeight
+                : TVPosterGridMetrics.posterHeight
 
             let itemSize = NSCollectionLayoutSize(
                 widthDimension: .absolute(cardWidth),
@@ -241,7 +275,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 0,
                 leading: 0,
-                bottom: Self.verticalSpacing,
+                bottom: TVPosterGridMetrics.verticalSpacing,
                 trailing: 0
             )
             return section
