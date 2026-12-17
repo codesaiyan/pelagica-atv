@@ -10,8 +10,10 @@
 
 import Get
 import JellyfinAPI
+import Nuke
 import NukeUI
 import SwiftUI
+import UIKit
 
 struct ShowcaseHeroView: View {
     @EnvironmentObject private var appState: AppState
@@ -24,6 +26,8 @@ struct ShowcaseHeroView: View {
     /// The show, for an episode. Jellyfin leaves genres, year and ratings off
     /// the episode, so the copy takes them from the show.
     @State private var seriesItem: BaseItemDto?
+    @State private var seriesCache: [String: BaseItemDto] = [:]
+    @State private var backdropImage: UIImage?
 
     private var detailsItem: BaseItemDto {
         item.type == .episode ? (seriesItem ?? item) : item
@@ -40,24 +44,16 @@ struct ShowcaseHeroView: View {
             ZStack(alignment: .topTrailing) {
                 PelagicaBackground()
 
-                if let url = backdropURL {
-                    LazyImage(request: ArtworkImage.request(for: url)) { state in
-                        if let image = state.image {
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(width: artWidth, height: artHeight)
-                    .clipped()
-                    // Browse fade: the picture melts into the page on the
-                    // left and at the bottom instead of ending at a hard edge.
-                    .mask(browseFade)
-                    .overlay(legibilityScrim)
-                    .id(item.id)
-                    .transition(.opacity)
+                if let backdropImage {
+                    Image(uiImage: backdropImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: artWidth, height: artHeight)
+                        .clipped()
+                        // Browse fade: the picture melts into the page on the
+                        // left and at the bottom instead of ending at a hard edge.
+                        .mask(browseFade)
+                        .overlay(legibilityScrim)
                 }
 
                 details
@@ -66,20 +62,41 @@ struct ShowcaseHeroView: View {
                     .padding(.leading, PelagicaTheme.screenInset + leadingInset)
                     .padding(.bottom, bottomInset(proxy: proxy))
             }
-            .animation(.easeInOut(duration: 0.25), value: item.id)
         }
         .ignoresSafeArea()
+        .task(id: backdropURL) {
+            guard let url = backdropURL, let request = ArtworkImage.request(for: url) else {
+                backdropImage = nil
+                return
+            }
+            let task = ImagePipeline.shared.imageTask(with: request)
+            task.priority = .high
+            guard let image = try? await task.image, !Task.isCancelled else { return }
+            backdropImage = image
+        }
         .task(id: item.seriesID ?? item.id) {
-            seriesItem = nil
             guard
                 item.type == .episode,
                 let seriesID = item.seriesID,
                 let client = appState.client,
                 let userID = appState.currentUser?.id
-            else { return }
-            seriesItem = try? await client.send(
+            else {
+                seriesItem = nil
+                return
+            }
+            if seriesItem?.id == seriesID { return }
+            let key = "\(appState.activeProfile?.serverURL.absoluteString ?? "")|\(userID)|\(seriesID)"
+            if let cached = seriesCache[key] {
+                seriesItem = cached
+                return
+            }
+            seriesItem = nil
+            guard let fetched = try? await client.send(
                 Paths.getItem(itemID: seriesID, userID: userID)
-            ).value
+            ).value, !Task.isCancelled, item.seriesID == seriesID else { return }
+            if seriesCache.count >= 100 { seriesCache.removeAll() }
+            seriesCache[key] = fetched
+            seriesItem = fetched
         }
     }
 

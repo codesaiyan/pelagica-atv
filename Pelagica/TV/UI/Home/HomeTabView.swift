@@ -20,6 +20,7 @@ struct HomeTabView: View {
     @State private var showcaseRowTop: CGFloat?
     @State private var focusFirstRowToken = 0
     @State private var focusPlayToken = 0
+    @State private var showcaseFocusWork: Task<Void, Never>?
     /// Leading safe-area inset of the page, so the hero copy aligns with the rows.
     @State private var safeLeading: CGFloat = 0
     /// Down from the top bar: hand focus to the hero action row.
@@ -62,7 +63,7 @@ struct HomeTabView: View {
                         rows: rows,
                         isShowcase: isShowcase,
                         focusFirstToken: focusFirstRowToken,
-                        onItemFocused: { showcaseItem = $0 },
+                        onItemFocused: { focusShowcaseItem($0) },
                         onRowTopChanged: { top in showcaseRowTop = top },
                         onExit: exitShowcase,
                         leadingInset: safeLeading
@@ -85,6 +86,8 @@ struct HomeTabView: View {
             .pelagicaDestinations()
         }
         .onDisappear {
+            showcaseFocusWork?.cancel()
+            showcaseFocusWork = nil
             navigationCoordinator.homePath = NavigationPath()
         }
         .task {
@@ -102,7 +105,7 @@ struct HomeTabView: View {
 
     private func enterShowcase() {
         guard !isShowcase, let first = rows.first?.items.first else { return }
-        showcaseItem = first
+        focusShowcaseItem(first, immediate: true)
         withAnimation(.easeInOut(duration: 0.25)) {
             isShowcase = true
         }
@@ -111,10 +114,28 @@ struct HomeTabView: View {
 
     private func exitShowcase() {
         guard isShowcase else { return }
+        showcaseFocusWork?.cancel()
+        showcaseFocusWork = nil
         withAnimation(.easeInOut(duration: 0.25)) {
             isShowcase = false
         }
         focusPlayToken += 1
+    }
+
+    /// Focus changes settle before the showcase swaps its artwork and copy.
+    private func focusShowcaseItem(_ item: BaseItemDto, immediate: Bool = false) {
+        guard immediate || showcaseItem?.id != item.id else { return }
+        showcaseFocusWork?.cancel()
+        showcaseFocusWork = nil
+        if immediate || showcaseItem == nil {
+            showcaseItem = item
+            return
+        }
+        showcaseFocusWork = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            showcaseItem = item
+        }
     }
 }
 
