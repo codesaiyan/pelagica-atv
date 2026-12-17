@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct LicensesView: View {
+    @State private var licenses: [OpenSourceLicense] = []
+
     var body: some View {
         ZStack {
             PelagicaBackground()
@@ -23,7 +25,7 @@ struct LicensesView: View {
                     }
 
                     VStack(spacing: 16) {
-                        ForEach(OpenSourceLicense.all) { license in
+                        ForEach(licenses) { license in
                             NavigationLink {
                                 LicenseDetailView(license: license)
                             } label: {
@@ -36,6 +38,9 @@ struct LicensesView: View {
                 .padding(60)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+        }
+        .task {
+            licenses = await OpenSourceLicense.load()
         }
     }
 }
