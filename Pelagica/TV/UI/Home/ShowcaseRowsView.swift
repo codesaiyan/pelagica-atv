@@ -17,6 +17,8 @@ struct ShowcaseRowsView: View {
     var rowDisplayLimit = 10
     /// Bumped when the hero sends focus into the rows.
     var focusFirstToken = 0
+    /// Bumped when the top bar sends focus into the active row.
+    var focusActiveToken = 0
     /// Reports the card that took focus, so the hero can show its details.
     var onItemFocused: (BaseItemDto) -> Void = { _ in }
     /// Reports the active row's top in the rows' own space, so the hero can put
@@ -32,6 +34,7 @@ struct ShowcaseRowsView: View {
     @Environment(\.displayScale) private var displayScale
 
     @State private var activeRow = 0
+    @State private var rowFocusRequests: [Int: Int] = [:]
     @FocusState private var exitBridgeFocused: Bool
 
     private static let headingHeight: CGFloat = 36
@@ -111,6 +114,19 @@ struct ShowcaseRowsView: View {
         .onChange(of: rows.count) { _, count in
             if activeRow >= count { activeRow = max(0, count - 1) }
         }
+        .onChange(of: focusActiveToken) { _, _ in
+            requestFocus(row: activeRow)
+        }
+    }
+
+    private func requestFocus(row: Int) {
+        guard rows.indices.contains(row) else { return }
+        rowFocusRequests[row, default: 0] += 1
+    }
+
+    private func focusRequest(for row: Int) -> Int {
+        let activeRequest = rowFocusRequests[row] ?? 0
+        return row == 0 ? focusFirstToken + activeRequest : activeRequest
     }
 
     private func maskLocation(_ y: CGFloat, height: CGFloat) -> CGFloat {
@@ -185,7 +201,7 @@ struct ShowcaseRowsView: View {
                 detailText: detailText,
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: route != nil,
-                focusRequest: index == 0 ? focusFirstToken : 0,
+                focusRequest: focusRequest(for: index),
                 isFocusEnabled: isShowcase,
                 client: appState.client,
                 displayScale: displayScale,
@@ -207,7 +223,7 @@ struct ShowcaseRowsView: View {
                 detailText: { _ in "" },
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: false,
-                focusRequest: index == 0 ? focusFirstToken : 0,
+                focusRequest: focusRequest(for: index),
                 isFocusEnabled: isShowcase,
                 client: appState.client,
                 displayScale: displayScale,

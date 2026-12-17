@@ -19,6 +19,7 @@ struct HomeTabView: View {
     @State private var showcaseItem: BaseItemDto?
     @State private var showcaseRowTop: CGFloat?
     @State private var focusFirstRowToken = 0
+    @State private var focusActiveRowToken = 0
     @State private var focusPlayToken = 0
     @State private var showcaseFocusWork: Task<Void, Never>?
     /// Leading safe-area inset of the page, so the hero copy aligns with the rows.
@@ -42,27 +43,30 @@ struct HomeTabView: View {
                             .padding(.bottom, 60)
                     }
                 } else {
-                    HeroCarouselView(
-                        items: model.mediaBarItems,
-                        showFavoriteButton: model.mediaBarShowFavoriteButton,
-                        onEnterShowcase: enterShowcase,
-                        focusPlayToken: focusPlayToken,
-                        focusEntryToken: heroFocusToken,
-                        isActive: !isShowcase,
-                        leadingInset: safeLeading
-                    )
-                    .opacity(isShowcase ? 0 : 1)
-                    .disabled(isShowcase)
+                    Group {
+                        HeroCarouselView(
+                            items: model.mediaBarItems,
+                            showFavoriteButton: model.mediaBarShowFavoriteButton,
+                            onEnterShowcase: enterShowcase,
+                            focusPlayToken: focusPlayToken,
+                            isActive: !isShowcase,
+                            leadingInset: safeLeading
+                        )
+                        .opacity(isShowcase ? 0 : 1)
+                        .disabled(isShowcase)
 
-                    if isShowcase, let showcaseItem {
-                        ShowcaseHeroView(item: showcaseItem, rowTop: showcaseRowTop, leadingInset: safeLeading)
-                            .transition(.opacity)
+                        if isShowcase, let showcaseItem {
+                            ShowcaseHeroView(item: showcaseItem, rowTop: showcaseRowTop, leadingInset: safeLeading)
+                                .transition(.opacity)
+                        }
                     }
+                    .animation(.easeInOut(duration: 0.25), value: isShowcase)
 
                     ShowcaseRowsView(
                         rows: rows,
                         isShowcase: isShowcase,
                         focusFirstToken: focusFirstRowToken,
+                        focusActiveToken: focusActiveRowToken,
                         onItemFocused: { focusShowcaseItem($0) },
                         onRowTopChanged: { top in showcaseRowTop = top },
                         onExit: exitShowcase,
@@ -79,7 +83,6 @@ struct HomeTabView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { safeLeading = $0 }
-            .animation(.easeInOut(duration: 0.25), value: isShowcase)
             .navigationDestination(for: HomeSeeAllRoute.self) { route in
                 HomeSeeAllView(route: route)
             }
@@ -96,6 +99,13 @@ struct HomeTabView: View {
         }
         .onChange(of: appState.watchStateVersion) {
             Task { await model.refreshProgressRows() }
+        }
+        .onChange(of: heroFocusToken) { _, _ in
+            if isShowcase {
+                focusActiveRowToken += 1
+            } else {
+                focusPlayToken += 1
+            }
         }
     }
 

@@ -26,8 +26,6 @@ struct HeroCarouselView: View {
     var onEnterShowcase: () -> Void = {}
     /// Bumped when the rows hand the screen back, so Details takes focus again.
     var focusPlayToken = 0
-    /// Bumped when Down is pressed in the top bar, so the action row takes focus.
-    var focusEntryToken = 0
     /// False while the rows own the screen, so auto-advance pauses.
     var isActive = true
     /// Leading safe-area inset, so the copy aligns with the rows.
@@ -46,9 +44,6 @@ struct HeroCarouselView: View {
     /// Bumped on every pause and resume, so the slide timer restarts.
     @State private var runEpoch = 0
     @State private var resumeWork: Task<Void, Never>?
-    @State private var backdropImage: UIImage?
-    @State private var previousBackdropImage: UIImage?
-    @State private var backdropFade: Double = 1
     @State private var didRequestInitialFocus = false
     @StateObject private var model = MediaBarModel()
 
@@ -79,7 +74,12 @@ struct HeroCarouselView: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            backdrop
+            HeroBackdropView(
+                targetIndex: index,
+                url: backdropURL,
+                isActive: isActive,
+                displayedIndex: $displayedIndex
+            )
             scrim
 
             VStack(alignment: .leading, spacing: PelagicaTheme.heroColumnSpacing) {
@@ -120,10 +120,12 @@ struct HeroCarouselView: View {
             switch button {
             case .leftGuard:
                 // A swipe left leaves Details, so go to the previous slide.
+                guard isActive else { return }
                 goBack()
                 focusedButton = .details
             case .rightGuard:
                 // A swipe right leaves Next, so go to the next slide.
+                guard isActive else { return }
                 advance()
                 focusedButton = buttons.last
             case let button?:
@@ -136,10 +138,6 @@ struct HeroCarouselView: View {
         }
         .onChange(of: focusPlayToken) { _, _ in
             focusedButton = .details
-        }
-        .onChange(of: focusEntryToken) { _, _ in
-            // Keep the last used pill, and start on Details.
-            focusedButton = buttons.contains(lastButton) ? lastButton : .details
         }
         .onChange(of: isActive) { _, active in
             if active {
@@ -176,59 +174,7 @@ struct HeroCarouselView: View {
         let epoch: Int
     }
 
-    private struct BackdropTaskKey: Equatable {
-        let index: Int
-        let url: URL?
-    }
-
     // MARK: - Backdrop
-
-    private var backdrop: some View {
-        ZStack {
-            if let previousBackdropImage {
-                Image(uiImage: previousBackdropImage)
-                    .resizable()
-                    .scaledToFill()
-            }
-            if let backdropImage {
-                Image(uiImage: backdropImage)
-                    .resizable()
-                    .scaledToFill()
-                    .opacity(backdropFade)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-        .allowsHitTesting(false)
-        .task(id: BackdropTaskKey(index: index, url: backdropURL)) {
-            let targetIndex = index
-            guard let url = backdropURL,
-                  let request = ArtworkImage.request(for: url),
-                  let image = try? await ImagePipeline.shared.image(for: request),
-                  !Task.isCancelled,
-                  index == targetIndex
-            else {
-                guard index == targetIndex else { return }
-                previousBackdropImage = nil
-                backdropImage = nil
-                backdropFade = 1
-                displayedIndex = targetIndex
-                return
-            }
-            // Keep the old slide until the new picture is ready, then change both.
-            let hadPicture = backdropImage != nil
-            previousBackdropImage = backdropImage
-            backdropImage = image
-            displayedIndex = targetIndex
-            if hadPicture {
-                backdropFade = 0
-                withAnimation(.easeInOut(duration: 0.25)) { backdropFade = 1 }
-                try? await Task.sleep(for: .seconds(0.3))
-                guard !Task.isCancelled else { return }
-            }
-            previousBackdropImage = nil
-        }
-    }
 
     private var scrim: some View {
         ZStack {
@@ -328,7 +274,7 @@ struct HeroCarouselView: View {
     private func focusGuard(_ button: HeroButton) -> some View {
         Color.clear
             .frame(width: 1, height: 1)
-            .focusable(items.count > 1)
+            .focusable(items.count > 1 && isActive)
             .focused($focusedButton, equals: button)
             .focusEffectDisabled()
             .accessibilityHidden(true)
@@ -571,6 +517,89 @@ struct HeroCarouselView: View {
             parameters: .init(fillWidth: 800, tag: tag)
         )
         return client.url(with: request, queryAPIKey: true)
+    }
+}
+
+/// The hero backdrop. It keeps the old slide on screen until the next picture is
+/// ready, then switches the picture and the copy together.
+private struct HeroBackdropView: View {
+    let targetIndex: Int
+    let url: URL?
+    let isActive: Bool
+    @Binding var displayedIndex: Int
+
+    @State private var backdropImage: UIImage?
+    @State private var previousBackdropImage: UIImage?
+    @State private var backdropFade: Double = 1
+
+    private struct TaskKey: Equatable {
+        let index: Int
+        let url: URL?
+        let isActive: Bool
+    }
+
+    var body: some View {
+        ZStack {
+            if let previousBackdropImage {
+                Image(uiImage: previousBackdropImage)
+                    .resizable()
+                    .scaledToFill()
+            }
+            if let backdropImage {
+                Image(uiImage: backdropImage)
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(backdropFade)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .allowsHitTesting(false)
+        .task(id: TaskKey(index: targetIndex, url: url, isActive: isActive)) {
+            await load()
+        }
+    }
+
+    @MainActor
+    private func load() async {
+        let target = targetIndex
+        guard isActive else {
+            previousBackdropImage = nil
+            backdropImage = nil
+            backdropFade = 1
+            return
+        }
+        guard let url, let request = ArtworkImage.request(for: url) else {
+            showFallback(target: target)
+            return
+        }
+        let task = ImagePipeline.shared.imageTask(with: request)
+        task.priority = .high
+        let image = try? await task.image
+        guard !Task.isCancelled else { return }
+        guard let image else {
+            showFallback(target: target)
+            return
+        }
+        let hadPicture = backdropImage != nil
+        previousBackdropImage = backdropImage
+        backdropImage = image
+        displayedIndex = target
+        if hadPicture {
+            backdropFade = 0
+            withAnimation(.easeInOut(duration: 0.25)) { backdropFade = 1 }
+            try? await Task.sleep(for: .seconds(0.3))
+            guard !Task.isCancelled else { return }
+        }
+        previousBackdropImage = nil
+    }
+
+    @MainActor
+    private func showFallback(target: Int) {
+        previousBackdropImage = nil
+        backdropImage = nil
+        backdropFade = 1
+        displayedIndex = target
     }
 }
 

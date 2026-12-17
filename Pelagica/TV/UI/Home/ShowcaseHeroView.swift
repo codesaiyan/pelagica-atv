@@ -26,7 +26,6 @@ struct ShowcaseHeroView: View {
     /// The show, for an episode. Jellyfin leaves genres, year and ratings off
     /// the episode, so the copy takes them from the show.
     @State private var seriesItem: BaseItemDto?
-    @State private var seriesCache: [String: BaseItemDto] = [:]
     @State private var backdropImage: UIImage?
 
     private var detailsItem: BaseItemDto {
@@ -86,7 +85,7 @@ struct ShowcaseHeroView: View {
             }
             if seriesItem?.id == seriesID { return }
             let key = "\(appState.activeProfile?.serverURL.absoluteString ?? "")|\(userID)|\(seriesID)"
-            if let cached = seriesCache[key] {
+            if let cached = ShowcaseSeriesCache.items[key] {
                 seriesItem = cached
                 return
             }
@@ -94,8 +93,8 @@ struct ShowcaseHeroView: View {
             guard let fetched = try? await client.send(
                 Paths.getItem(itemID: seriesID, userID: userID)
             ).value, !Task.isCancelled, item.seriesID == seriesID else { return }
-            if seriesCache.count >= 100 { seriesCache.removeAll() }
-            seriesCache[key] = fetched
+            if ShowcaseSeriesCache.items.count >= 100 { ShowcaseSeriesCache.items.removeAll() }
+            ShowcaseSeriesCache.items[key] = fetched
             seriesItem = fetched
         }
     }
@@ -227,4 +226,9 @@ struct ShowcaseHeroView: View {
         }
         return nil
     }
+}
+
+@MainActor
+private enum ShowcaseSeriesCache {
+    static var items: [String: BaseItemDto] = [:]
 }
