@@ -47,7 +47,7 @@ struct HomeTabView: View {
                         HeroCarouselView(
                             items: model.mediaBarItems,
                             showFavoriteButton: model.mediaBarShowFavoriteButton,
-                            onEnterShowcase: enterShowcase,
+                            onEnterShowcase: { enterShowcase() },
                             focusPlayToken: focusPlayToken,
                             isActive: !isShowcase,
                             leadingInset: safeLeading
@@ -67,7 +67,13 @@ struct HomeTabView: View {
                         isShowcase: isShowcase,
                         focusFirstToken: focusFirstRowToken,
                         focusActiveToken: focusActiveRowToken,
-                        onItemFocused: { focusShowcaseItem($0) },
+                        onItemFocused: { item in
+                            if isShowcase {
+                                focusShowcaseItem(item)
+                            } else {
+                                enterShowcase(with: item)
+                            }
+                        },
                         onRowTopChanged: { top in showcaseRowTop = top },
                         onExit: exitShowcase,
                         leadingInset: safeLeading
@@ -113,13 +119,12 @@ struct HomeTabView: View {
         model.slots.flatMap(\.rows).filter { !$0.isEmpty }
     }
 
-    private func enterShowcase() {
-        guard !isShowcase, let first = rows.first?.items.first else { return }
-        focusShowcaseItem(first, immediate: true)
+    private func enterShowcase(with item: BaseItemDto? = nil) {
+        guard !isShowcase, let target = item ?? rows.first?.items.first else { return }
+        focusShowcaseItem(target, immediate: true)
         withAnimation(.easeInOut(duration: 0.25)) {
             isShowcase = true
         }
-        focusFirstRowToken += 1
     }
 
     private func exitShowcase() {

@@ -86,8 +86,6 @@ struct ShowcaseRowsView: View {
             }
             .animation(PelagicaTheme.rowAnimation, value: activeRow)
             .animation(PelagicaTheme.rowAnimation, value: isShowcase)
-            // Rows take no focus until the hero sends the viewer down into them.
-            .disabled(!isShowcase)
             .overlay(alignment: .topLeading) {
                 // Only the first row hands focus back to the carousel. On later
                 // rows, Up moves to the row above instead. Wait until a card is
@@ -207,7 +205,7 @@ struct ShowcaseRowsView: View {
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: route != nil,
                 focusRequest: focusRequest(for: index),
-                isFocusEnabled: isShowcase,
+                isFocusEnabled: true,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },
@@ -229,7 +227,7 @@ struct ShowcaseRowsView: View {
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: false,
                 focusRequest: focusRequest(for: index),
-                isFocusEnabled: isShowcase,
+                isFocusEnabled: true,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },

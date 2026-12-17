@@ -370,9 +370,6 @@ struct HeroCarouselView: View {
     private func handleMove(_ direction: MoveCommandDirection) {
         guard focusedButton != nil else { return }
         noteInteraction()
-        if direction == .down {
-            onEnterShowcase()
-        }
     }
 
     // MARK: - Auto-advance
