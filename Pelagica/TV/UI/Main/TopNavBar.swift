@@ -46,7 +46,13 @@ struct TopNavBar: View {
             }
         }
         .padding(PelagicaTheme.topBarPanelInset)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background {
+            if DeviceCapabilities.usesSolidEffects {
+                Capsule().fill(Color.black.opacity(0.72))
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+            }
+        }
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.top, PelagicaTheme.topBarTopMargin)

@@ -441,9 +441,9 @@ struct HeroCarouselView: View {
                 .clipShape(Capsule())
                 .scaleEffect(selected ? PelagicaTheme.heroPillFocusScale : 1)
                 .shadow(
-                    color: .black.opacity(selected ? 0.30 : 0),
-                    radius: selected ? 14 : 0,
-                    y: selected ? 8 : 0
+                    color: .black.opacity(selected ? (DeviceCapabilities.usesSolidEffects ? 0.20 : 0.30) : 0),
+                    radius: selected ? (DeviceCapabilities.usesSolidEffects ? 4 : 14) : 0,
+                    y: selected ? (DeviceCapabilities.usesSolidEffects ? 2 : 8) : 0
                 )
                 .animation(.easeOut(duration: 0.16), value: selected)
                 .contentShape(Capsule())

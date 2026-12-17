@@ -121,7 +121,11 @@ struct PersonDetailView: View {
             RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.85), radius: 40, y: 25)
+        .shadow(
+            color: .black.opacity(0.85),
+            radius: DeviceCapabilities.usesSolidEffects ? 12 : 40,
+            y: DeviceCapabilities.usesSolidEffects ? 8 : 25
+        )
     }
 
     private var biographySheet: some View {

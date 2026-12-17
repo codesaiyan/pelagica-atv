@@ -24,7 +24,15 @@ private struct RemoteMessageOverlay: ViewModifier {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 14)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background {
+                        if DeviceCapabilities.usesSolidEffects {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(Color.black.opacity(0.82))
+                        } else {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(.regularMaterial)
+                        }
+                    }
                     .padding(.top, 20)
                     .padding(.horizontal)
                     .allowsHitTesting(false)

@@ -384,7 +384,15 @@ struct PlayerControlsOverlay: View {
         .frame(width: 640)
         .frame(maxHeight: 560)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+        .background {
+            if DeviceCapabilities.usesSolidEffects {
+                RoundedRectangle(cornerRadius: 24)
+                    .fill(Color.black.opacity(0.82))
+            } else {
+                RoundedRectangle(cornerRadius: 24)
+                    .fill(.ultraThinMaterial)
+            }
+        }
         .clipped()
         .focusSection()
     }
@@ -574,7 +582,7 @@ private struct ScrubPreview: View {
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.7), lineWidth: 2))
-                .shadow(color: .black.opacity(0.5), radius: 16)
+                .shadow(color: .black.opacity(0.5), radius: DeviceCapabilities.usesSolidEffects ? 4 : 16)
             }
 
             Text(ScrubberBar.format(seconds))
