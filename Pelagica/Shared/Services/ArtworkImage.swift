@@ -58,7 +58,7 @@ nonisolated enum ArtworkImage {
 }
 
 /// Rejects a half-written Jellyfin image before Nuke decodes and displays it.
-private struct CompletenessCheckingDecoder: ImageDecoding, Sendable {
+private struct CompletenessCheckingDecoder: ImageDecoding {
     private let base: ImageDecoders.Default
 
     init?(context: ImageDecodingContext) {
@@ -72,10 +72,10 @@ private struct CompletenessCheckingDecoder: ImageDecoding, Sendable {
     }
 }
 
-private struct IncompleteArtworkError: Error, Sendable {}
+private struct IncompleteArtworkError: Error {}
 
 /// Stops an incomplete payload from entering Nuke's disk and memory caches.
-private final class CacheGuard: Sendable {}
+private final class CacheGuard {}
 
 extension CacheGuard: ImagePipeline.Delegate {
     @ImagePipelineActor

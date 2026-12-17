@@ -85,7 +85,7 @@ final class LibraryItemsModel: ObservableObject {
         await loadMore()
     }
 
-    nonisolated private struct CachedPage: Codable, Sendable {
+    nonisolated private struct CachedPage: Codable {
         let items: [BaseItemDto]
         let totalCount: Int?
     }
