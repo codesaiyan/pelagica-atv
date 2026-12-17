@@ -371,7 +371,9 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         guard wantsFirstFocus, isFocusEnabled, !entries.isEmpty else { return }
         collectionView.layoutIfNeeded()
         let target = IndexPath(item: 0, section: 0)
-        guard let cell = collectionView.cellForItem(at: target) as? TVHomeShelfCell else {
+        guard let cell = collectionView.cellForItem(at: target) as? TVHomeShelfCell,
+              let focusSystem = UIFocusSystem.focusSystem(for: cell.focusView)
+        else {
             focusAttempts += 1
             if focusAttempts <= 5 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
@@ -384,7 +386,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         }
         preferredFirstFocusView = cell.focusView
         wantsFirstFocus = false
-        setNeedsFocusUpdate()
+        focusSystem.requestFocusUpdate(to: cell.focusView)
     }
 
     private func makeEntries(items: [BaseItemDto], showsSeeAll: Bool) -> [Entry] {
