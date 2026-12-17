@@ -176,20 +176,26 @@ struct ShowcaseRowsView: View {
     private func rowView(_ row: HomeRow, index: Int) -> some View {
         switch row.kind {
         case .poster(let detailText):
+            let route = seeAllRoute(for: row)
             TVHomeShelfRow(
                 title: row.title,
                 horizontalInset: PelagicaTheme.screenInset + leadingInset,
                 items: Array(row.items.prefix(rowDisplayLimit)),
                 kind: .poster,
                 detailText: detailText,
-                seeAllRoute: seeAllRoute(for: row),
+                titleFontSize: PelagicaTheme.rowHeadingSize,
+                showsSeeAll: route != nil,
                 focusRequest: index == 0 ? focusFirstToken : 0,
                 isFocusEnabled: isShowcase,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },
                 onSelect: { navigationCoordinator.openItem($0) },
-                onSeeAll: { navigationCoordinator.homePath.append($0) }
+                onSeeAll: {
+                    if let route {
+                        navigationCoordinator.homePath.append(route)
+                    }
+                }
             )
 
         case .continueStyle:
@@ -199,14 +205,15 @@ struct ShowcaseRowsView: View {
                 items: row.items,
                 kind: .landscape,
                 detailText: { _ in "" },
-                seeAllRoute: nil,
+                titleFontSize: PelagicaTheme.rowHeadingSize,
+                showsSeeAll: false,
                 focusRequest: index == 0 ? focusFirstToken : 0,
                 isFocusEnabled: isShowcase,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },
                 onSelect: { navigationCoordinator.openItem($0) },
-                onSeeAll: { _ in }
+                onSeeAll: {}
             )
         }
     }

@@ -55,20 +55,21 @@ struct TVHomeShelfRow: View {
     let items: [BaseItemDto]
     let kind: TVHomeShelfKind
     let detailText: (BaseItemDto) -> String
-    let seeAllRoute: HomeSeeAllRoute?
+    var titleFontSize: CGFloat = PelagicaTheme.rowHeadingSize
+    let showsSeeAll: Bool
     let focusRequest: Int
     let isFocusEnabled: Bool
     let client: JellyfinClient?
     let displayScale: CGFloat
     let onFocus: (BaseItemDto?) -> Void
     let onSelect: (BaseItemDto) -> Void
-    let onSeeAll: (HomeSeeAllRoute) -> Void
+    let onSeeAll: () -> Void
 
     private var contentHeight: CGFloat {
         TVHomeShelfMetrics.contentHeight(
             items: items,
             kind: kind,
-            hasSeeAll: seeAllRoute != nil
+            hasSeeAll: showsSeeAll
         )
     }
 
@@ -76,7 +77,7 @@ struct TVHomeShelfRow: View {
         VStack(alignment: .leading, spacing: 8) {
             if !title.isEmpty {
                 Text(title)
-                    .font(.system(size: PelagicaTheme.rowHeadingSize, weight: .bold))
+                    .font(.system(size: titleFontSize, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.horizontal, horizontalInset)
@@ -86,7 +87,7 @@ struct TVHomeShelfRow: View {
                 items: items,
                 kind: kind,
                 detailText: detailText,
-                seeAllRoute: seeAllRoute,
+                showsSeeAll: showsSeeAll,
                 itemHeight: contentHeight,
                 horizontalInset: horizontalInset,
                 focusRequest: focusRequest,
@@ -98,7 +99,6 @@ struct TVHomeShelfRow: View {
                 onSeeAll: onSeeAll
             )
             .frame(height: contentHeight + 2 * TVHomeShelfMetrics.railVerticalPadding)
-            .ignoresSafeArea(edges: .horizontal)
         }
     }
 }
@@ -107,7 +107,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
     let items: [BaseItemDto]
     let kind: TVHomeShelfKind
     let detailText: (BaseItemDto) -> String
-    let seeAllRoute: HomeSeeAllRoute?
+    let showsSeeAll: Bool
     let itemHeight: CGFloat
     let horizontalInset: CGFloat
     let focusRequest: Int
@@ -116,7 +116,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
     let displayScale: CGFloat
     let onFocus: (BaseItemDto?) -> Void
     let onSelect: (BaseItemDto) -> Void
-    let onSeeAll: (HomeSeeAllRoute) -> Void
+    let onSeeAll: () -> Void
 
     func makeUIViewController(context: Context) -> TVHomeShelfViewController {
         let controller = TVHomeShelfViewController()
@@ -124,7 +124,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             items: items,
             kind: kind,
             detailText: detailText,
-            seeAllRoute: seeAllRoute,
+            showsSeeAll: showsSeeAll,
             itemHeight: itemHeight,
             horizontalInset: horizontalInset,
             focusRequest: focusRequest,
@@ -143,7 +143,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             items: items,
             kind: kind,
             detailText: detailText,
-            seeAllRoute: seeAllRoute,
+            showsSeeAll: showsSeeAll,
             itemHeight: itemHeight,
             horizontalInset: horizontalInset,
             focusRequest: focusRequest,
@@ -170,7 +170,6 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private struct Entry: Equatable {
         let id: ItemID
         let item: BaseItemDto?
-        let seeAllRoute: HomeSeeAllRoute?
     }
 
     private var collectionView: UICollectionView!
@@ -189,7 +188,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
     private var kind: TVHomeShelfKind = .poster
     private var detailText: (BaseItemDto) -> String = { _ in "" }
-    private var seeAllRoute: HomeSeeAllRoute?
+    private var showsSeeAll = false
     private var itemHeight: CGFloat = TVHomeShelfMetrics.posterHeight
     private var horizontalInset: CGFloat = 0
     private var isFocusEnabled = true
@@ -197,7 +196,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var displayScale: CGFloat = 1
     private var onFocus: (BaseItemDto?) -> Void = { _ in }
     private var onSelect: (BaseItemDto) -> Void = { _ in }
-    private var onSeeAll: (HomeSeeAllRoute) -> Void = { _ in }
+    private var onSeeAll: () -> Void = {}
 
     private var itemWidth: CGFloat {
         switch kind {
@@ -242,7 +241,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
         dataSource = UICollectionViewDiffableDataSource<Section, ItemID>(collectionView: collectionView) { [weak self] collectionView, indexPath, identifier in
             guard let self, let entry = self.entriesByID[identifier] else { return nil }
-            if entry.seeAllRoute != nil {
+            if identifier == .seeAll {
                 let cell = collectionView.dequeueReusableCell(
                     withReuseIdentifier: TVHomeSeeAllCell.reuseIdentifier,
                     for: indexPath
@@ -297,7 +296,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         items: [BaseItemDto],
         kind: TVHomeShelfKind,
         detailText: @escaping (BaseItemDto) -> String,
-        seeAllRoute: HomeSeeAllRoute?,
+        showsSeeAll: Bool,
         itemHeight: CGFloat,
         horizontalInset: CGFloat,
         focusRequest: Int,
@@ -306,7 +305,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         displayScale: CGFloat,
         onFocus: @escaping (BaseItemDto?) -> Void,
         onSelect: @escaping (BaseItemDto) -> Void,
-        onSeeAll: @escaping (HomeSeeAllRoute) -> Void
+        onSeeAll: @escaping () -> Void
     ) {
         let layoutChanged = abs(lastItemHeight - itemHeight) > 0.5
             || abs(lastInset - horizontalInset) > 0.5
@@ -316,12 +315,12 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         lastKind = kind
 
         let previousEntries = entries
-        let previousSeeAllRoute = seeAllRoute
+        let previousShowsSeeAll = self.showsSeeAll
         let previousDisplayScale = displayScale
 
         self.kind = kind
         self.detailText = detailText
-        self.seeAllRoute = seeAllRoute
+        self.showsSeeAll = showsSeeAll
         self.itemHeight = itemHeight
         self.horizontalInset = horizontalInset
         self.isFocusEnabled = isFocusEnabled
@@ -331,10 +330,10 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         self.onSelect = onSelect
         self.onSeeAll = onSeeAll
 
-        entries = makeEntries(items: items, seeAllRoute: seeAllRoute)
+        entries = makeEntries(items: items, showsSeeAll: showsSeeAll)
         entriesByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         let needsReload = previousEntries != entries
-            || previousSeeAllRoute != seeAllRoute
+            || previousShowsSeeAll != showsSeeAll
             || previousDisplayScale != displayScale
 
         guard isViewLoaded else { return }
@@ -372,7 +371,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         wantsFirstFocus = false
     }
 
-    private func makeEntries(items: [BaseItemDto], seeAllRoute: HomeSeeAllRoute?) -> [Entry] {
+    private func makeEntries(items: [BaseItemDto], showsSeeAll: Bool) -> [Entry] {
         var seen = Set<ItemID>()
         var result: [Entry] = []
         for (index, item) in items.enumerated() {
@@ -382,10 +381,10 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                 id = .item("\(base)-\(index)")
             }
             seen.insert(id)
-            result.append(Entry(id: id, item: item, seeAllRoute: nil))
+            result.append(Entry(id: id, item: item))
         }
-        if let seeAllRoute, !seen.contains(.seeAll) {
-            result.append(Entry(id: .seeAll, item: nil, seeAllRoute: seeAllRoute))
+        if showsSeeAll, !seen.contains(.seeAll) {
+            result.append(Entry(id: .seeAll, item: nil))
         }
         return result
     }
@@ -449,8 +448,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         }
         lastSelection = (id, now)
         guard let entry = entriesByID[id] else { return }
-        if let route = entry.seeAllRoute {
-            onSeeAll(route)
+        if id == .seeAll {
+            onSeeAll()
         } else if let item = entry.item {
             onSelect(item)
         }
@@ -464,7 +463,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         guard let indexPath = context.nextFocusedIndexPath,
               let id = dataSource.itemIdentifier(for: indexPath),
               let entry = entriesByID[id] else { return }
-        if entry.seeAllRoute != nil {
+        if id == .seeAll {
             onFocus(nil)
         } else if let item = entry.item {
             onFocus(item)

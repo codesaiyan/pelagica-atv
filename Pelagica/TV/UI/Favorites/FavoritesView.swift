@@ -17,6 +17,7 @@ struct FavoritesSeeAllRoute: Hashable {
 struct FavoritesView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
 
     @StateObject private var model = FavoritesModel()
 
@@ -64,16 +65,31 @@ struct FavoritesView: View {
     }
 
     private func row(title: String, items: [BaseItemDto], total: Int, type: BaseItemKind) -> some View {
-        HomeSectionRow(title: title) {
-            ForEach(items) { item in
-                ItemCard(item: item)
+        let route = total > FavoritesModel.rowLimit
+            ? FavoritesSeeAllRoute(title: title, type: type.rawValue)
+            : nil
+        return TVHomeShelfRow(
+            title: title,
+            horizontalInset: PelagicaTheme.screenInset,
+            items: items,
+            kind: .poster,
+            detailText: { item in
+                item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
+            },
+            titleFontSize: PelagicaTheme.rowHeadingSize,
+            showsSeeAll: route != nil,
+            focusRequest: 0,
+            isFocusEnabled: true,
+            client: appState.client,
+            displayScale: displayScale,
+            onFocus: { _ in },
+            onSelect: { navigationCoordinator.openItem($0) },
+            onSeeAll: {
+                if let route {
+                    navigationCoordinator.favoritesPath.append(route)
+                }
             }
-
-            if total > FavoritesModel.rowLimit {
-                HomeSeeAllCard(route: FavoritesSeeAllRoute(title: title, type: type.rawValue))
-                    .frame(width: PelagicaTheme.posterWidth)
-            }
-        }
+        )
     }
 }
 
