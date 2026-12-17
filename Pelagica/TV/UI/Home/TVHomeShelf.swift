@@ -363,10 +363,13 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
     func focusFirstItem() {
         guard wantsFirstFocus, isFocusEnabled, !entries.isEmpty else { return }
+        view.layoutIfNeeded()
         collectionView.layoutIfNeeded()
+        let target = IndexPath(item: 0, section: 0)
+        collectionView.scrollToItem(at: target, at: .left, animated: false)
         pendingFirstFocus = true
-        setNeedsFocusUpdate()
-        updateFocusIfNeeded()
+        self.setNeedsFocusUpdate()
+        self.updateFocusIfNeeded()
         pendingFirstFocus = false
         wantsFirstFocus = false
     }
