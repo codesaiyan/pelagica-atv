@@ -178,6 +178,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var entries: [Entry] = []
     private var entriesByID: [ItemID: Entry] = [:]
     private var currentIDs: [ItemID] = []
+    private var lastSelection: (id: ItemID, time: Date)?
     private var lastFocusRequest = 0
     private var wantsFirstFocus = false
     private var pendingFirstFocus = false
@@ -241,13 +242,13 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
 
         dataSource = UICollectionViewDiffableDataSource<Section, ItemID>(collectionView: collectionView) { [weak self] collectionView, indexPath, identifier in
             guard let self, let entry = self.entriesByID[identifier] else { return nil }
-            if let route = entry.seeAllRoute {
+            if entry.seeAllRoute != nil {
                 let cell = collectionView.dequeueReusableCell(
                     withReuseIdentifier: TVHomeSeeAllCell.reuseIdentifier,
                     for: indexPath
                 ) as! TVHomeSeeAllCell
                 cell.configure(isFocusEnabled: self.isFocusEnabled) { [weak self] in
-                    self?.onSeeAll(route)
+                    self?.select(identifier)
                 }
                 return cell
             }
@@ -263,7 +264,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                     displayScale: self.displayScale,
                     isFocusEnabled: self.isFocusEnabled,
                     onFocus: { [weak self] in self?.onFocus(item) },
-                    onSelect: { [weak self] in self?.onSelect(item) }
+                    onSelect: { [weak self] in self?.select(identifier) }
                 )
                 return cell
             }
@@ -278,7 +279,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                 displayScale: self.displayScale,
                 isFocusEnabled: self.isFocusEnabled,
                 onFocus: { [weak self] in self?.onFocus(item) },
-                onSelect: { [weak self] in self?.onSelect(item) }
+                onSelect: { [weak self] in self?.select(identifier) }
             )
             return cell
         }
@@ -432,6 +433,26 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                 trailing: self.horizontalInset
             )
             return section
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        collectionView.deselectItem(at: indexPath, animated: false)
+        select(id)
+    }
+
+    private func select(_ id: ItemID) {
+        let now = Date()
+        if let lastSelection, lastSelection.id == id, now.timeIntervalSince(lastSelection.time) < 0.5 {
+            return
+        }
+        lastSelection = (id, now)
+        guard let entry = entriesByID[id] else { return }
+        if let route = entry.seeAllRoute {
+            onSeeAll(route)
+        } else if let item = entry.item {
+            onSelect(item)
         }
     }
 
