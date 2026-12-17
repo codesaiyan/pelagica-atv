@@ -515,6 +515,12 @@ final class TVHomePosterCell: TVHomeShelfCell {
 
     private let cardView = TVHomeCardView()
     override var focusView: UIView { cardView }
+
+    override func applyFocusEnabled(_ enabled: Bool) {
+        super.applyFocusEnabled(enabled)
+        cardView.isFocusEnabled = enabled
+        cardView.isUserInteractionEnabled = enabled
+    }
     private let posterImageView = UIImageView()
     private let fallbackImageView = UIImageView()
     private let titleLabel = UILabel()
@@ -712,6 +718,12 @@ final class TVHomeLandscapeCell: TVHomeShelfCell {
 
     private let cardView = TVHomeCardView()
     override var focusView: UIView { cardView }
+
+    override func applyFocusEnabled(_ enabled: Bool) {
+        super.applyFocusEnabled(enabled)
+        cardView.isFocusEnabled = enabled
+        cardView.isUserInteractionEnabled = enabled
+    }
     private let artworkView = UIView()
     private let imageView = UIImageView()
     private let fallbackImageView = UIImageView()
@@ -929,6 +941,12 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
 
     private let cardView = TVHomeCardView()
     override var focusView: UIView { cardView }
+
+    override func applyFocusEnabled(_ enabled: Bool) {
+        super.applyFocusEnabled(enabled)
+        cardView.isFocusEnabled = enabled
+        cardView.isUserInteractionEnabled = enabled
+    }
     private let placeholderView = UIView()
     private let chevronView = UIImageView()
     private var onSelect: (() -> Void)?
