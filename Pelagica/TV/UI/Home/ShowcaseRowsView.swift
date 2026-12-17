@@ -27,6 +27,10 @@ struct ShowcaseRowsView: View {
     /// Leading safe-area inset, so rows align with the hero copy.
     var leadingInset: CGFloat = 0
 
+    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(\.displayScale) private var displayScale
+
     @State private var activeRow = 0
     @FocusState private var exitBridgeFocused: Bool
 
@@ -118,7 +122,13 @@ struct ShowcaseRowsView: View {
         let cardHeight: CGFloat
         switch row.kind {
         case .poster:
-            cardHeight = PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+            let items = Array(row.items.prefix(rowDisplayLimit))
+            let hasSeeAll = seeAllRoute(for: row) != nil
+            cardHeight = TVHomeShelfMetrics.contentHeight(
+                items: items,
+                kind: .poster,
+                hasSeeAll: hasSeeAll
+            )
         case .continueStyle:
             cardHeight = PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
         }
@@ -162,29 +172,21 @@ struct ShowcaseRowsView: View {
     private func rowView(_ row: HomeRow, index: Int) -> some View {
         switch row.kind {
         case .poster(let detailText):
-            HomeSectionRow(
+            TVHomeShelfRow(
                 title: row.title,
-                horizontalInset: PelagicaTheme.screenInset + leadingInset
-            ) {
-                ForEach(row.items.prefix(rowDisplayLimit), id: \.self) { item in
-                    ItemCard(
-                        item: item,
-                        detailText: detailText,
-                        onFocus: { focus(item, row: index) },
-                        focusRequest: index == 0 && item == row.items.first ? focusFirstToken : 0
-                    )
-                }
-
-                if row.items.count > rowDisplayLimit,
-                   let libraryID = row.libraryID, let collectionType = row.collectionType {
-                    HomeSeeAllCard(route: HomeSeeAllRoute(
-                        title: row.title,
-                        libraryID: libraryID,
-                        collectionType: collectionType.rawValue
-                    ))
-                    .frame(width: PelagicaTheme.posterWidth)
-                }
-            }
+                horizontalInset: PelagicaTheme.screenInset + leadingInset,
+                items: Array(row.items.prefix(rowDisplayLimit)),
+                kind: .poster,
+                detailText: detailText,
+                seeAllRoute: seeAllRoute(for: row),
+                focusRequest: index == 0 ? focusFirstToken : 0,
+                isFocusEnabled: isShowcase,
+                client: appState.client,
+                displayScale: displayScale,
+                onFocus: { focus($0, row: index) },
+                onSelect: { navigationCoordinator.openItem($0) },
+                onSeeAll: { navigationCoordinator.homePath.append($0) }
+            )
 
         case .continueStyle(let titleLine, let detailLines):
             HomeSectionRow(
@@ -206,10 +208,25 @@ struct ShowcaseRowsView: View {
         }
     }
 
-    private func focus(_ item: BaseItemDto, row: Int) {
+    private func seeAllRoute(for row: HomeRow) -> HomeSeeAllRoute? {
+        guard case .poster = row.kind,
+              row.items.count > rowDisplayLimit,
+              let libraryID = row.libraryID,
+              let collectionType = row.collectionType
+        else { return nil }
+        return HomeSeeAllRoute(
+            title: row.title,
+            libraryID: libraryID,
+            collectionType: collectionType.rawValue
+        )
+    }
+
+    private func focus(_ item: BaseItemDto?, row: Int) {
         if row != activeRow {
             withAnimation(PelagicaTheme.rowAnimation) { activeRow = row }
         }
-        onItemFocused(item)
+        if let item {
+            onItemFocused(item)
+        }
     }
 }
