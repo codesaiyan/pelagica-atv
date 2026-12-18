@@ -1030,8 +1030,20 @@ actor MirrorDatabase {
         return items.first
     }
 
+    /// Series children are only complete after the TV library's detail walk.
+    private nonisolated static func seriesDetailSynced(seriesID: String, in db: Database) throws -> Bool {
+        guard let libraryID = try String.fetchOne(
+            db,
+            sql: "SELECT library_id FROM items WHERE id = ?",
+            arguments: [seriesID]
+        ) else { return false }
+        if try MirrorSQL.meta("library_detail_synced_\(libraryID)", in: db) != nil { return true }
+        return try MirrorSQL.meta("last_full_sync", in: db) != nil
+    }
+
     func seasons(seriesID: String) async -> [BaseItemDto]? {
         await read({ db in
+            guard try Self.seriesDetailSynced(seriesID: seriesID, in: db) else { return nil }
             let items = try MirrorSQL.queryItemSQL(
                 db,
                 """
@@ -1054,6 +1066,7 @@ actor MirrorDatabase {
             )
             let storedSeries: String? = season?["series_id"]
             let resolvedSeries = storedSeries ?? seriesID
+            guard try Self.seriesDetailSynced(seriesID: resolvedSeries, in: db) else { return nil }
             let seasonIndex: Int? = season?["index_number"]
             let items: [BaseItemDto]
             if let seasonIndex {

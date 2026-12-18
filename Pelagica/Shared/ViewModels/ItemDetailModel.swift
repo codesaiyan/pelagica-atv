@@ -28,7 +28,7 @@ final class ItemDetailModel: ObservableObject {
     /// Episode the row scrolls to and rings: the one the page opened from, then the one that just played.
     @Published private(set) var rowFocusEpisodeID: String?
 
-    /// Episode that takes live focus once the row has drawn it, after the player closes.
+    /// Episode that takes live focus once the row has drawn it, on page open or after the player closes.
     @Published private(set) var pendingFocusEpisodeID: String?
 
     @Published private(set) var boxSetItems: [BaseItemDto] = []
@@ -75,6 +75,11 @@ final class ItemDetailModel: ObservableObject {
         await loadSimilarItems()
         if item.type == .series {
             await loadNextEpisode()
+            // Open on the episode the viewer came from, else the one to watch now.
+            if focusEpisode == nil {
+                rowFocusEpisodeID = nextEpisode?.id
+            }
+            pendingFocusEpisodeID = rowFocusEpisodeID
             await loadSeasons()
         }
         if item.type == .movie {

@@ -139,7 +139,6 @@ final class TVEpisodeShelfViewController: UIViewController, UICollectionViewDele
             ) as! TVEpisodeCell
             cell.configure(
                 episode: episode,
-                isPlayTarget: episode.id == self.playTargetEpisodeID,
                 client: self.client,
                 displayScale: self.displayScale,
                 onPlay: { [weak self] in self?.select(identifier) },
@@ -271,12 +270,19 @@ final class TVEpisodeShelfViewController: UIViewController, UICollectionViewDele
         guard entriesByID[target] != nil else { return }
         scrollToEpisode(episodeID)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, self.entriesByID[target] != nil else { return }
-            self.pendingFocusTarget = target
+            guard let self, let itemIndex = self.currentIDs.firstIndex(of: target) else { return }
             self.collectionView.layoutIfNeeded()
+            self.scrollToEpisode(episodeID)
+            self.pendingFocusTarget = target
             self.pendingFirstFocus = true
-            self.setNeedsFocusUpdate()
-            self.updateFocusIfNeeded()
+            if let cell = self.collectionView.cellForItem(at: IndexPath(item: itemIndex, section: 0)) as? TVEpisodeCell,
+               let focusSystem = UIFocusSystem.focusSystem(for: cell.focusView) {
+                focusSystem.requestFocusUpdate(to: cell.focusView)
+                focusSystem.updateFocusIfNeeded()
+            } else {
+                self.setNeedsFocusUpdate()
+                self.updateFocusIfNeeded()
+            }
             self.pendingFirstFocus = false
             self.onFocusHandled()
         }
@@ -308,6 +314,7 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
     private let fallbackImageView = UIImageView()
     private let durationContainer = UIView()
     private let durationLabel = UILabel()
+    private let watchedBadgeView = UIImageView()
     private let progressTrack = UIView()
     private let progressFill = UIView()
     private let titleLabel = UILabel()
@@ -382,6 +389,13 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         durationLabel.numberOfLines = 1
         durationContainer.addSubview(durationLabel)
 
+        watchedBadgeView.translatesAutoresizingMaskIntoConstraints = false
+        watchedBadgeView.image = UIImage(systemName: "checkmark.circle.fill")
+        watchedBadgeView.tintColor = UIColor(PelagicaTheme.watchedGreen)
+        watchedBadgeView.contentMode = .scaleAspectFit
+        watchedBadgeView.isHidden = true
+        artworkView.addSubview(watchedBadgeView)
+
         progressTrack.translatesAutoresizingMaskIntoConstraints = false
         progressTrack.backgroundColor = UIColor.black.withAlphaComponent(0.4)
         progressTrack.layer.zPosition = 2
@@ -442,6 +456,11 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
             durationContainer.trailingAnchor.constraint(equalTo: artworkView.trailingAnchor, constant: -10),
             durationContainer.heightAnchor.constraint(equalToConstant: 28),
 
+            watchedBadgeView.topAnchor.constraint(equalTo: artworkView.topAnchor, constant: 10),
+            watchedBadgeView.leadingAnchor.constraint(equalTo: artworkView.leadingAnchor, constant: 10),
+            watchedBadgeView.widthAnchor.constraint(equalToConstant: 32),
+            watchedBadgeView.heightAnchor.constraint(equalToConstant: 32),
+
             durationLabel.leadingAnchor.constraint(equalTo: durationContainer.leadingAnchor, constant: 10),
             durationLabel.trailingAnchor.constraint(equalTo: durationContainer.trailingAnchor, constant: -10),
             durationLabel.centerYAnchor.constraint(equalTo: durationContainer.centerYAnchor),
@@ -464,7 +483,6 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
 
     func configure(
         episode: BaseItemDto,
-        isPlayTarget: Bool,
         client: JellyfinClient?,
         displayScale: CGFloat,
         onPlay: @escaping () -> Void,
@@ -473,14 +491,12 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         self.onPlay = onPlay
         self.onTogglePlayed = onTogglePlayed
         isPlayed = episode.userData?.isPlayed ?? false
+        watchedBadgeView.isHidden = !isPlayed
 
         titleLabel.text = episodeTitle(episode)
         overviewLabel.text = episode.overview
         overviewLabel.isHidden = (episode.overview ?? "").isEmpty
         metadataLabel.text = metadataText(episode)
-
-        artworkView.layer.borderWidth = isPlayTarget ? 3 : 0
-        artworkView.layer.borderColor = UIColor.tintColor.cgColor
 
         if let durationText = durationText(episode) {
             durationLabel.text = durationText
@@ -595,6 +611,7 @@ final class TVEpisodeCell: UICollectionViewCell, UIContextMenuInteractionDelegat
         imageView.image = nil
         fallbackImageView.isHidden = true
         durationContainer.isHidden = true
+        watchedBadgeView.isHidden = true
         progressTrack.isHidden = true
         progressFillWidth.constant = 0
         titleLabel.text = nil
