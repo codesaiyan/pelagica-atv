@@ -575,7 +575,10 @@ final class PlaybackSession: ObservableObject {
             positionTicks: Int(seconds * 10_000_000),
             subtitleStreamIndex: selectedSubtitleStreamIndex
         )
+        let positionTicks = Int(seconds * 10_000_000)
+        let appState = appState
         Task {
+            await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
             _ = try? await client.send(Paths.reportPlaybackProgress(state))
         }
     }
@@ -639,8 +642,10 @@ final class PlaybackSession: ObservableObject {
             positionTicks: Int(position * 10_000_000)
         )
         let appState = appState
+        let positionTicks = Int(position * 10_000_000)
         Task {
             _ = try? await client.send(Paths.reportPlaybackStopped(info))
+            await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
             appState?.notifyWatchStateChanged()
         }
     }

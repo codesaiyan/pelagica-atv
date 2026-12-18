@@ -22,6 +22,9 @@ packages:
   Nuke:
     url: https://github.com/kean/Nuke
     from: 14.0.0
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: 7.12.1
 
 settings:
   base:
@@ -48,6 +51,8 @@ targets:
         product: Nuke
       - package: Nuke
         product: NukeUI
+      - package: GRDB
+        product: GRDB
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.Pelagica

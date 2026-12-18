@@ -78,6 +78,7 @@ final class AppState: ObservableObject {
     }
     
     let remoteControl = RemoteControlService()
+    let mirror = MirrorCoordinator()
 
     private let keychain = KeychainStore()
     private let defaults = UserDefaults.standard
@@ -96,10 +97,12 @@ final class AppState: ObservableObject {
            let saved = try? JSONDecoder().decode([Profile].self, from: data) {
             profiles = saved
         }
+        mirror.isPlaying = { [weak self] in self?.remoteControl.isPlaying == true }
     }
     
     func notifyWatchStateChanged() {
         watchStateVersion += 1
+        mirror.requestNextUpRefresh()
     }
 
     var isLoggedIn: Bool {
@@ -248,22 +251,46 @@ final class AppState: ObservableObject {
         }
     }
     
-    /// Signs in with a profile's stored token. Throws if the server can't be reached; if the token
-    /// is missing or rejected, routes to the login flow for that profile's server instead.
+    /// Signs in with a profile's stored token. The saved profile and local mirror open at once;
+    /// the server check runs in the background. If the token is missing or rejected, routes to
+    /// the login flow for that profile's server instead.
     func selectProfile(_ profile: Profile) async throws {
         guard let token = keychain.readToken(forAccount: profile.id.uuidString) else {
             beginReauth(for: profile)
             return
         }
-        
+
         let restoredClient = makeClient(url: profile.serverURL, accessToken: token)
-        
+        let savedUser = UserDto(
+            id: profile.userID,
+            name: profile.userName,
+            primaryImageTag: profile.imageTag
+        )
+        activate(profile, client: restoredClient, user: savedUser)
+
+        Task { [weak self] in
+            await self?.refreshUserDetails(for: profile, client: restoredClient)
+        }
+    }
+
+    /// Refreshes the user object without blocking startup or restarting the mirror.
+    private func refreshUserDetails(for profile: Profile, client restoredClient: JellyfinClient) async {
         do {
             let user = try await restoredClient.send(Paths.getCurrentUser).value
-            activate(profile, client: restoredClient, user: user)
+            guard activeProfile?.id == profile.id else { return }
+            currentUser = user
+            var updated = profile
+            updated.userName = user.name ?? profile.userName
+            updated.imageTag = user.primaryImageTag
+            profiles.removeAll { $0.id == updated.id }
+            profiles.insert(updated, at: 0)
+            activeProfile = updated
+            persistProfiles()
         } catch {
-            guard isUnauthorized(error) else { throw error }
+            guard activeProfile?.id == profile.id else { return }
+            guard isUnauthorized(error) else { return }
             keychain.deleteToken(forAccount: profile.id.uuidString)
+            switchProfile()
             beginReauth(for: profile)
         }
     }
@@ -280,6 +307,7 @@ final class AppState: ObservableObject {
     
     /// Leaves the current profile signed in on the server, and returns to the profile picker.
     func switchProfile() {
+        mirror.stop()
         remoteControl.disconnect()
         client = nil
         currentUser = nil
@@ -297,6 +325,7 @@ final class AppState: ObservableObject {
         ShelfCache.clear()
         let signedOutClient = client
         switchProfile()
+        mirror.delete(profileID: profile.id)
         forget(profile)
         
         Task {
@@ -307,6 +336,7 @@ final class AppState: ObservableObject {
     /// Forgets a profile without needing it to be active. The server session is revoked best-effort.
     func removeProfile(_ profile: Profile) {
         let token = keychain.readToken(forAccount: profile.id.uuidString)
+        mirror.delete(profileID: profile.id)
         forget(profile)
         
         guard let token else { return }
@@ -367,10 +397,19 @@ final class AppState: ObservableObject {
         activeProfile = profile
         isAddingProfile = false
         reauthServer = nil
-        remoteControl.onUserDataChanged = { [weak self] in
-            self?.notifyWatchStateChanged()
+        remoteControl.onUserDataChanged = { [weak self] updates in
+            guard let self else { return }
+            self.mirror.handleUserDataChanged(updates)
+            self.notifyWatchStateChanged()
+        }
+        remoteControl.onLibraryChanged = { [weak self] info in
+            self?.mirror.handleLibraryChanged(info)
+        }
+        remoteControl.onReconnect = { [weak self] in
+            self?.mirror.handleReconnect()
         }
         remoteControl.connect(client: newClient, userID: profile.userID)
+        mirror.start(profile: profile, client: newClient, user: user)
     }
     
     private func persistProfiles() {

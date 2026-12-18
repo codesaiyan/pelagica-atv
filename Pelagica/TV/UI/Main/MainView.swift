@@ -49,12 +49,18 @@ struct MainView: View {
         .environmentObject(subtitleStyleStore)
         .task {
             guard let client = appState.client else { return }
-            Task { await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id) }
+            Task {
+                // Non-critical: let the first frame draw before the preferences request.
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
+            }
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active, let client = appState.client else { return }
             Task {
                 await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
+                appState.mirror.refresh()
             }
         }
     }

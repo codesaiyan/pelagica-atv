@@ -26,6 +26,18 @@ final class FavoritesModel: ObservableObject {
 
     func load() async {
         guard let client = appState?.client else { return }
+        if let mirror = appState?.mirror {
+            async let movieTask = mirror.favorites(type: BaseItemKind.movie.rawValue, limit: Self.rowLimit + 1)
+            async let showTask = mirror.favorites(type: BaseItemKind.series.rawValue, limit: Self.rowLimit + 1)
+            let (mirrorMovies, mirrorShows) = await (movieTask, showTask)
+            if let mirrorMovies, let mirrorShows {
+                movies = Array(mirrorMovies.prefix(Self.rowLimit))
+                movieHasMore = mirrorMovies.count > Self.rowLimit
+                shows = Array(mirrorShows.prefix(Self.rowLimit))
+                showHasMore = mirrorShows.count > Self.rowLimit
+                return
+            }
+        }
         async let moviePage = fetch(type: .movie, client: client)
         async let showPage = fetch(type: .series, client: client)
         let (movieItems, showItems) = await (moviePage, showPage)

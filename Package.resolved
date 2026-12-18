@@ -1,5 +1,5 @@
 {
-  "originHash" : "3e8e38b1ea2f7f799f781022f90be27ac3dd793634d034fc99b9d163324fac4c",
+  "originHash" : "bb31e7ce514bf0a19338e12f1f7642d90c69447d8407c64957220c4a43ace275",
   "pins" : [
     {
       "identity" : "aetherengine",
@@ -26,6 +26,15 @@
       "state" : {
         "revision" : "31249885da1052872e0ac91a2943f62567c0d96d",
         "version" : "2.2.1"
+      }
+    },
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/groue/GRDB.swift",
+      "state" : {
+        "revision" : "ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d",
+        "version" : "7.12.1"
       }
     },
     {

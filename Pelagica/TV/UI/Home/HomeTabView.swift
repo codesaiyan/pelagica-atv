@@ -106,6 +106,9 @@ struct HomeTabView: View {
         .onChange(of: appState.watchStateVersion) {
             Task { await model.refreshProgressRows() }
         }
+        .onChange(of: appState.mirror.revision) {
+            Task { await model.mirrorDidUpdate() }
+        }
         .onChange(of: heroFocusToken) { _, _ in
             if isShowcase {
                 focusActiveRowToken += 1

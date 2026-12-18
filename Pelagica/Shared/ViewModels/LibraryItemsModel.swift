@@ -46,6 +46,8 @@ final class LibraryItemsModel: ObservableObject {
 
     private var loadedQueryKey: String?
     private var inProgressIDs: [String]?
+    private var usesMirror = false
+    private var localCursor: (sortName: String, id: String)?
 
     let prefetchThreshold = 8
     private let batchSize = 48
@@ -76,13 +78,68 @@ final class LibraryItemsModel: ObservableObject {
         inProgressIDs = nil
         errorMessage = nil
         totalCount = nil
+        localCursor = nil
+        usesMirror = false
+        isLoadingMore = true
+        // The mirror answers at once when this library is synced.
+        if let mirror = appState?.mirror, let firstQuery = mirrorQuery(cursor: nil),
+           let page = await mirror.libraryPage(firstQuery) {
+            usesMirror = true
+            await applyLocalPage(page, queryKey: queryKey, client: appState?.client)
+            isLoadingMore = false
+            return
+        }
         // The page from the last visit draws at once; the server answer replaces it below.
         if !force, let cached = await cachedPage() {
             items = cached.items
             totalCount = cached.totalCount
         }
-        isLoadingMore = true
         await loadMore()
+    }
+
+    private func mirrorQuery(cursor: (sortName: String, id: String)?) -> MirrorLibraryPageQuery? {
+        let filter: MirrorWatchFilter = switch watchFilter {
+        case .all: .all
+        case .unwatched: .unwatched
+        case .inProgress: .inProgress
+        case .watched: .watched
+        }
+        switch query {
+        case .library(let id, let collectionType):
+            guard let id, let collectionType,
+                  [.movies, .tvshows, .boxsets].contains(collectionType) else { return nil }
+            return MirrorLibraryPageQuery(
+                scope: .library(id: id, collectionType: collectionType.rawValue),
+                watchFilter: filter,
+                locationTypes: locationTypes?.map(\.rawValue),
+                cursorSortName: cursor?.sortName,
+                cursorID: cursor?.id,
+                limit: batchSize
+            )
+        case .favorites(let type):
+            return MirrorLibraryPageQuery(
+                scope: .favorites(type: type.rawValue),
+                watchFilter: filter,
+                locationTypes: locationTypes?.map(\.rawValue),
+                cursorSortName: cursor?.sortName,
+                cursorID: cursor?.id,
+                limit: batchSize
+            )
+        }
+    }
+
+    private func applyLocalPage(_ page: MirrorLibraryPage, queryKey requestedQueryKey: String, client: JellyfinClient?) async {
+        guard requestedQueryKey == queryKey else { return }
+        items.append(contentsOf: page.items)
+        lastPageWasFull = page.hasMore
+        loadedQueryKey = requestedQueryKey
+        totalCount = page.totalCount ?? (page.hasMore ? nil : items.count)
+        if let last = page.items.last, let id = last.id {
+            localCursor = (last.sortName ?? last.name ?? "", id)
+        }
+        if items.count == page.items.count {
+            warmFirstScreen(client: client)
+        }
     }
 
     nonisolated private struct CachedPage: Codable {
@@ -120,6 +177,15 @@ final class LibraryItemsModel: ObservableObject {
         let requestedQueryKey = queryKey
         defer { isLoadingMore = false }
         guard let client = appState?.client else { return }
+        if usesMirror {
+            guard let mirror = appState?.mirror, let query = mirrorQuery(cursor: localCursor),
+                  let page = await mirror.libraryPage(query) else {
+                lastPageWasFull = false
+                return
+            }
+            await applyLocalPage(page, queryKey: requestedQueryKey, client: client)
+            return
+        }
         var parameters = Paths.GetItemsParameters(
             userID: appState?.currentUser?.id,
             locationTypes: locationTypes,
@@ -199,8 +265,8 @@ final class LibraryItemsModel: ObservableObject {
     /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
     /// matches the grid posters, so warmed images use the same cache keys. Prefetching writes to
     /// the disk cache only, so the posters are not decoded until they are visible.
-    private func warmFirstScreen(client: JellyfinClient) {
-        guard appState?.remoteControl.isPlaying != true else { return }
+    private func warmFirstScreen(client: JellyfinClient?) {
+        guard let client, appState?.remoteControl.isPlaying != true else { return }
         let width = PelagicaTheme.posterWidth
         let scale = UIScreen.main.scale
         let pixelWidth = Int((width * scale).rounded())

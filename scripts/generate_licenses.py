@@ -21,10 +21,14 @@ LICENSE_NAMES = [
     ("Mozilla Public License Version 2.0", "MPL-2.0"),
     ("Apache License", "Apache-2.0"),
     ("MIT License", "MIT"),
+    ("Permission is hereby granted", "MIT"),
 ]
 
 
 def find_checkouts():
+    local = os.path.join(ROOT, ".build/SourcePackages/checkouts")
+    if os.path.isdir(local):
+        return local
     pattern = os.path.expanduser("~/Library/Developer/Xcode/DerivedData/Pelagica-*/SourcePackages/checkouts")
     matches = sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)
     if not matches:

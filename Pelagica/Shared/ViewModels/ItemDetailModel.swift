@@ -264,6 +264,7 @@ final class ItemDetailModel: ObservableObject {
             do {
                 try await ItemActions.setFavorite(newValue, itemID: id, client: client, userID: userID)
                 item.userData?.isFavorite = newValue
+                await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
                 appState?.notifyWatchStateChanged()
             } catch {
                 isFavorite = !newValue
@@ -280,6 +281,7 @@ final class ItemDetailModel: ObservableObject {
             defer { isTogglingPlayed = false }
             do {
                 item.userData = try await ItemActions.setPlayed(markPlayed, itemID: id, client: client, userID: userID)
+                await appState?.mirror.markLocalUserData(itemID: id, isPlayed: markPlayed)
                 appState?.notifyWatchStateChanged()
                 if item.type == .series {
                     if let selectedSeasonID {
@@ -303,6 +305,7 @@ final class ItemDetailModel: ObservableObject {
                 if let index = episodes.firstIndex(where: { $0.id == id }) {
                     episodes[index].userData = userData
                 }
+                await appState?.mirror.markLocalUserData(itemID: id, isPlayed: markPlayed)
                 appState?.notifyWatchStateChanged()
                 await refreshUserData()
                 await loadNextEpisode()
@@ -324,8 +327,15 @@ final class ItemDetailModel: ObservableObject {
 
     private func loadFullItem() async {
         guard let client, let id = item.id else { return }
-        // The full item from the last visit draws at once; the request below replaces it.
-        if let identity = shelfIdentity,
+        // The mirror row draws at once; the request below replaces it.
+        var appliedLocal = false
+        if let local = await appState?.mirror.item(id: id) {
+            item = local
+            isFavorite = local.userData?.isFavorite ?? false
+            appliedLocal = true
+        }
+        // Else the full item from the last visit draws at once; the request below replaces it.
+        if !appliedLocal, let identity = shelfIdentity,
            let cached = await ShelfCache.loadJSONAsync(BaseItemDto.self, key: "item-\(id)", server: identity.server, user: identity.user) {
             item = cached
             isFavorite = cached.userData?.isFavorite ?? false
@@ -343,7 +353,12 @@ final class ItemDetailModel: ObservableObject {
     }
 
     private func loadNextEpisode() async {
-        guard let client, let seriesID = item.id else { return }
+        guard let seriesID = item.id else { return }
+        if let local = await appState?.mirror.nextEpisode(seriesID: seriesID) {
+            nextEpisode = local
+            return
+        }
+        guard let client else { return }
         do {
             nextEpisode = try await ItemActions.nextEpisode(seriesID: seriesID, client: client, userID: userID)
         } catch {
@@ -352,28 +367,42 @@ final class ItemDetailModel: ObservableObject {
     }
 
     private func loadSeasons() async {
-        guard let client, let seriesID = item.id else { return }
+        guard let seriesID = item.id else { return }
+        if let local = await appState?.mirror.seasons(seriesID: seriesID) {
+            applySeasons(local)
+            return
+        }
+        guard let client else { return }
         do {
             let result = try await client.send(Paths.getSeasons(seriesID: seriesID, parameters: .init(
                 userID: userID,
                 enableImages: false,
                 enableUserData: false
             ))).value
-            seasons = result.items ?? []
-            // The episode the user came from decides the season.
-            let focusSeasonID = focusEpisode?.seasonID
-            let targetNumber = focusEpisode?.parentIndexNumber ?? nextEpisode?.parentIndexNumber
-            selectedSeasonID =
-                focusSeasonID.flatMap { id in seasons.first(where: { $0.id == id }) }?.id
-                ?? seasons.first(where: { $0.indexNumber == targetNumber })?.id
-                ?? seasons.first?.id
+            applySeasons(result.items ?? [])
         } catch {
             // The episodes section just won't show if seasons fail to load.
         }
     }
 
+    private func applySeasons(_ loaded: [BaseItemDto]) {
+        seasons = loaded
+        // The episode the user came from decides the season.
+        let focusSeasonID = focusEpisode?.seasonID
+        let targetNumber = focusEpisode?.parentIndexNumber ?? nextEpisode?.parentIndexNumber
+        selectedSeasonID =
+            focusSeasonID.flatMap { id in seasons.first(where: { $0.id == id }) }?.id
+            ?? seasons.first(where: { $0.indexNumber == targetNumber })?.id
+            ?? seasons.first?.id
+    }
+
     func loadEpisodes(seasonID: String) async {
-        guard let client, let seriesID = item.id else { return }
+        guard let seriesID = item.id else { return }
+        if let local = await appState?.mirror.episodes(seriesID: seriesID, seasonID: seasonID) {
+            episodes = local
+            return
+        }
+        guard let client else { return }
         do {
             // The episode cards draw the poster only.
             let result = try await client.send(Paths.getEpisodes(seriesID: seriesID, parameters: .init(
@@ -399,9 +428,20 @@ final class ItemDetailModel: ObservableObject {
 
     /// Loads the next block of box set titles. 48 per request, same as the See All grid, keeps big sets light.
     private func loadBoxSetPage() async {
-        guard let client, let boxSetID = item.id, !isLoadingMoreBoxSetItems else { return }
+        guard let boxSetID = item.id, !isLoadingMoreBoxSetItems else { return }
         isLoadingMoreBoxSetItems = true
         defer { isLoadingMoreBoxSetItems = false }
+        if let page = await appState?.mirror.boxSetItems(
+            boxSetID: boxSetID,
+            offset: boxSetItems.count,
+            limit: Self.boxSetPageSize
+        ) {
+            boxSetItems.append(contentsOf: page.items)
+            lastBoxSetPageWasFull = page.hasMore
+            boxSetTotalCount = boxSetItems.count
+            return
+        }
+        guard let client else { return }
         do {
             var parameters = Paths.GetItemsParameters(
                 userID: userID,

@@ -57,6 +57,16 @@ final class HomeModel: ObservableObject {
 
         slots = sections.map { HomeSlot(skeletonKind: Self.skeletonKind(for: $0), title: Self.placeholderTitle(for: $0)) }
         isLoadingConfig = false
+        appState?.mirror.refresh()
+        await appState?.mirror.waitForDatabase()
+        if await applyMirrorHome(sections) {
+            if mediaBarSection != nil {
+                let items = await fetchMediaBarItems(client: client)
+                mediaBarItems = items
+                if items.isEmpty { hasMediaBarSection = false }
+            }
+            return
+        }
         await applyCachedShelf(sections)
 
         enum LoadResult {
@@ -90,6 +100,94 @@ final class HomeModel: ObservableObject {
         }
 
         saveShelf(sections)
+    }
+
+    // MARK: - Mirror
+
+    private static var contentSections: [HomeScreenSection] {
+        HomeLayout.sections.filter { section in
+            if case .mediaBar = section { return false }
+            return true
+        }
+    }
+
+    private static var continueLimit: Int {
+        for section in HomeLayout.sections {
+            if case .continueWatching(let config) = section {
+                return config.limit.orDefaultLimit(20)
+            }
+        }
+        return 20
+    }
+
+    /// Draws the local mirror when it has data. Returns false until the first sync produces rows.
+    private func applyMirrorHome(_ sections: [HomeScreenSection]) async -> Bool {
+        guard let mirror = appState?.mirror, await mirror.isReady(),
+              let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) else { return false }
+        applyMirrorSnapshot(snapshot, sections: sections)
+        return true
+    }
+
+    /// Called when a background mirror sync commits new rows.
+    func mirrorDidUpdate() async {
+        guard let mirror = appState?.mirror, await mirror.isReady(),
+              let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) else { return }
+        applyMirrorSnapshot(snapshot, sections: Self.contentSections)
+    }
+
+    private func applyMirrorSnapshot(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
+        for (index, section) in sections.enumerated() where index < slots.count {
+            switch section {
+            case .continueWatching(let config):
+                let row = HomeRow(
+                    title: config.title.orDefault(Strings.Home.continueWatching),
+                    items: snapshot.continueWatching,
+                    kind: Self.kind(for: .continueWatching(config)) ?? .poster(detailText: Self.defaultDetailText)
+                )
+                mergeRows(into: index, rows: [row])
+            case .libraryRows:
+                let rows = snapshot.libraryRows.map { row in
+                    HomeRow(
+                        title: row.view.name,
+                        items: row.items,
+                        kind: .poster(detailText: Self.defaultDetailText),
+                        libraryID: row.view.id,
+                        collectionType: row.view.collection
+                    )
+                }
+                mergeRows(into: index, rows: rows)
+            case .mediaBar:
+                break
+            }
+        }
+    }
+
+    private func applyContinueWatching(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
+        guard let index = sections.firstIndex(where: { if case .continueWatching = $0 { return true }; return false }),
+              case .continueWatching(let config) = sections[index], index < slots.count else { return }
+        let row = HomeRow(
+            title: config.title.orDefault(Strings.Home.continueWatching),
+            items: snapshot.continueWatching,
+            kind: Self.kind(for: .continueWatching(config)) ?? .poster(detailText: Self.defaultDetailText)
+        )
+        mergeRows(into: index, rows: [row])
+    }
+
+    /// Replaces rows by stable row id, so a refresh keeps the same slot and row identity.
+    private func mergeRows(into index: Int, rows newRows: [HomeRow]) {
+        guard index < slots.count else { return }
+        var rows = slots[index].rows
+        for newRow in newRows {
+            if let existing = rows.firstIndex(where: { $0.id == newRow.id }) {
+                rows[existing] = newRow
+            } else {
+                rows.append(newRow)
+            }
+        }
+        let ids = Set(newRows.map(\.id))
+        rows.removeAll { !ids.contains($0.id) }
+        slots[index].rows = rows
+        slots[index].isLoading = false
     }
 
     // MARK: - Shelf cache
@@ -141,12 +239,16 @@ final class HomeModel: ObservableObject {
         guard let client = appState?.client, !isLoadingConfig else { return }
         // The player writes its own progress; refetching now only repeats that work.
         guard appState?.remoteControl.isPlaying != true else { return }
+        await appState?.mirror.waitForDatabase()
 
-        let sections = HomeLayout.sections.filter { section in
-            if case .mediaBar = section { return false }
-            return true
-        }
+        let sections = Self.contentSections
         guard sections.count == slots.count else { return }
+
+        if let mirror = appState?.mirror, await mirror.isReady(),
+           let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) {
+            applyContinueWatching(snapshot, sections: sections)
+            return
+        }
 
         await withTaskGroup(of: (Int, [HomeRow]).self) { group in
             for (index, section) in sections.enumerated() where Self.showsProgress(section) {
@@ -156,8 +258,7 @@ final class HomeModel: ObservableObject {
             }
 
             for await (index, rows) in group where index < slots.count {
-                slots[index].rows = rows
-                slots[index].isLoading = false
+                mergeRows(into: index, rows: rows)
             }
         }
 

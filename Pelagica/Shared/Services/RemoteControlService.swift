@@ -19,12 +19,17 @@ final class RemoteControlService: ObservableObject {
     @Published var message: Message?
 
     /// Called when this user's item data changes on the server, from any client.
-    var onUserDataChanged: (() -> Void)?
+    var onUserDataChanged: (([UserItemDataDto]) -> Void)?
+    /// Called when the server reports library items added, updated or removed.
+    var onLibraryChanged: ((LibraryUpdateInfo) -> Void)?
+    /// Called after the socket reconnects, so missed events can be reconciled.
+    var onReconnect: (() -> Void)?
 
     private weak var activePlayback: PlaybackSession?
     private var socket: JellyfinSocket.Session?
     private var listenTask: Task<Void, Never>?
     private var userDataTask: Task<Void, Never>?
+    private var pendingUserData: [String: UserItemDataDto] = [:]
     private var currentUserID: String?
 
     private static let defaultMessageDuration: Duration = .seconds(5)
@@ -42,9 +47,20 @@ final class RemoteControlService: ObservableObject {
 
         listenTask = Task { [weak self] in
             do {
+                var didConnect = false
                 for try await event in socket.events {
-                    guard case let .message(message) = event else { continue }
-                    self?.handle(message)
+                    switch event {
+                    case .connected:
+                        if didConnect {
+                            self?.onReconnect?()
+                        } else {
+                            didConnect = true
+                        }
+                    case let .message(message):
+                        self?.handle(message)
+                    default:
+                        break
+                    }
                 }
             } catch {
                 print("Pelagica remote control: socket ended: \(error)")
@@ -60,6 +76,7 @@ final class RemoteControlService: ObservableObject {
         socket?.disconnect()
         socket = nil
         message = nil
+        pendingUserData = [:]
     }
 
     // MARK: - Active player
@@ -91,14 +108,24 @@ final class RemoteControlService: ObservableObject {
             if message.data?.name == .displayMessage {
                 showMessage(message.data?.arguments ?? [:])
             }
+        case let .libraryChangedMessage(message):
+            if let data = message.data {
+                onLibraryChanged?(data)
+            }
         case let .userDataChangedMessage(message):
             guard message.data?.userID == currentUserID else { return }
+            for update in message.data?.userDataList ?? [] {
+                let id = update.itemID ?? update.key
+                if !id.isEmpty { pendingUserData[id] = update }
+            }
             // Bursts arrive during playback, so wait for them to settle.
             userDataTask?.cancel()
             userDataTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                self?.onUserDataChanged?()
+                guard !Task.isCancelled, let self else { return }
+                let updates = Array(self.pendingUserData.values)
+                self.pendingUserData.removeAll()
+                self.onUserDataChanged?(updates)
             }
         default:
             break

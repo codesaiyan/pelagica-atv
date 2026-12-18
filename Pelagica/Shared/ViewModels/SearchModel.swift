@@ -49,6 +49,11 @@ final class SearchModel: ObservableObject {
     }
 
     private func searchJellyfin(term: String) async {
+        if let mirror = appState?.mirror, let local = await mirror.search(term: term, limit: resultsCount) {
+            guard !Task.isCancelled else { return }
+            results = local
+            return
+        }
         guard let client = appState?.client else { return }
         do {
             // Hints are a small object per result. The heavier people, media, genre,
