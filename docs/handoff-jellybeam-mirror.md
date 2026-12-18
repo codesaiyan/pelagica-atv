@@ -26,18 +26,18 @@ Reference code: `~/code/jellybeam-main`
   - File: `Caches/PelagicaMirror/<profile-uuid>.sqlite`. Owner-only permissions.
   - `schema_version` in `meta` is checked at open. Mismatch, corrupt file, or open failure deletes the db and sidecar files and rebuilds, like Jellybeam's disposable cache.
   - WAL, `synchronous=NORMAL`, 2 s busy timeout, 128 MB mmap on readers.
-  - Schema v3 tables for meta, views, items, `collection_members`, `sync_seen` (resumable cold-slice ids), and contentless FTS5 search (`name`, `original_title`, `series_name`, `unicode61 remove_diacritics 2`), joined by `items.rowid`. Search uses Jellybeam's quoted prefix terms. FTS5 falls back to `LIKE` if the virtual table cannot be created. Home snapshot runs in one read transaction. `sync_seen` is created with `IF NOT EXISTS`, so existing v3 mirrors pick it up without a rebuild.
+  - Schema v3 tables for meta, views, items, `collection_members` and `sync_seen` (resumable cold-slice ids). Home snapshot runs in one read transaction. `sync_seen` is created with `IF NOT EXISTS`, so existing v3 mirrors pick it up without a rebuild.
   - Secondary indexes (resume, next-up, grid, favorite, collection membership) are deferred: they build after sync lands, off the launch path.
-  - Upserts skip identical DTOs, maintain FTS with the old row's DTO, and feed a writer change stream. Favorites sync reconciles stale favorite flags. Prune uses Jellybeam's `rowid` guard. Delete cascades to child items and `collection_members`.
+  - Upserts skip identical DTOs and feed a writer change stream. Favorites sync reconciles stale favorite flags. Prune uses Jellybeam's `rowid` guard. Delete cascades to child items and `collection_members`.
   - User-state sweep writes are guarded by `updated_at`, pending local ids, and resume-only inserts. WebSocket user-data patches update columns without touching DTO blobs.
   - Upsert keyed by item id. Resume and Next Up ranks are replaced per sync.
   - Local user-data updates patch columns and set a 5 s pending guard. Reads overlay columns onto the DTO.
-  - Queries: Home snapshot, keyset library page, Favorites, local search, reconcile count/newest date, prune after a full walk.
+  - Queries: Home snapshot, keyset library page, Favorites, reconcile count/newest date, prune after a full walk.
 - `Pelagica/Shared/Mirror/MirrorCoordinator.swift`
   - `@MainActor` owner for the active profile mirror and sync.
   - Also holds `MirrorSyncEngine`, a `nonisolated` sync worker. Its `@concurrent` entry points (`runSync`, `refreshProgress`) run the sync loops off the MainActor.
   - Opens the DB on a detached task.
-  - Warm sync cooldowns: if `last_delta_sync` is under 5 min old, startup sync does no network work. Views reuse local rows for 1 h, reconcile runs at most every 15 min, favorites every 10 min, and the user-state sweep every 15 min. Delta + Resume/Next Up run on a stale warm sync. WebSocket live changes and watch-state progress refresh are not delayed by these cooldowns.
+  - Warm sync cooldowns: delta and Resume/Next Up each run at most every 15 min (`last_delta_sync`, `last_progress_sync`). Views reuse local rows for 1 h, reconcile runs at most every 15 min, favorites every 10 min, and the user-state sweep every 15 min. Resume and Next Up request `limit: 20`, matching the Home Continue Watching limit. Cached progress shows at once; a stale progress refresh runs in the background. WebSocket live changes and watch-state progress refresh still update progress immediately and set `last_progress_sync`.
   - Cold sync is time-sliced and resumable. It waits 2 s, then runs one small Home phase (views, Resume, Next Up, newest 20 root items per library, which marks `library_home_ready_<id>`), then at most 2 pages of 200 items per slice. Slices continue 10 s later while the app is not playing. TV root (Series) finishes first, then TV detail (Season/Episode). Box-set membership syncs one box set per slice. Checkpoints use `sync_cursor_<view>_<phase>`, `sync_since_rowid_<view>_<phase>` and `sync_seen`; prune only runs when a phase completes. Favorites and warm-cache timestamps set only after all libraries and memberships finish. Failed slices stop auto-continuation and retry on the next refresh; `library_synced_<id>` for TV is set after the Series root walk, and `library_detail_synced_<id>` after episodes finish.
   - TV libraries walk Series, Season and Episode rows. Box-set libraries walk BoxSet rows and then sync each set's membership pages in server order.
   - Library walks: 500 per page, max 2000 pages, stable `SortName` order, root types flattened onto the library view id, prune only after a complete walk.
@@ -62,6 +62,7 @@ Reference code: `~/code/jellybeam-main`
   - Listens to `appState.mirror.revision`.
   - Keeps ShelfCache and network fallback until the mirror is ready.
   - Progress refresh updates Continue Watching from the mirror when ready, or network otherwise.
+  - Continue Watching merges Resume and Next Up through `ContinueWatchingMerge`: one card per movie or series, Resume wins over Next Up for the same show, sorted by recency.
   - Row updates merge by stable row id, not array index.
 - `LibraryItemsModel.swift`
   - Uses local keyset pages for movies, TV shows and box sets when synced.
@@ -72,7 +73,7 @@ Reference code: `~/code/jellybeam-main`
 - `FavoritesModel.swift`
   - Reads local favorites when favorites sync is complete; otherwise network.
 - `SearchModel.swift`
-  - Uses local FTS5 title/series search when mirror is ready; otherwise `/Search/Hints`.
+  - Always calls server `/Search/Hints`. No cache or mirror.
   - `ItemDetailModel.swift`
     - Uses local mirror rows for item details, next episode, seasons, episodes and box-set pages when synced; network fallback remains.
   - `RemoteControlService.swift` / `AppState.swift`
@@ -94,7 +95,7 @@ Reference code: `~/code/jellybeam-main`
   xcodebuild -project Pelagica.xcodeproj -scheme Pelagica -destination 'generic/platform=tvOS Simulator' -clonedSourcePackagesDirPath .build/SourcePackages CODE_SIGNING_ALLOWED=NO TVOS_DEPLOYMENT_TARGET=26.0 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
   ```
 - Only existing warnings remain: `UIScreen.main` deprecation, Search `itemID` deprecation, AppIntents metadata note.
-- SQLite schema DDL, FTS5 table and FTS join query were checked with Python `sqlite3` in memory. Upsert SQL has 39 columns and 39 placeholders.
+- SQLite schema DDL was checked with Python `sqlite3` in memory. Upsert SQL has 39 columns and 39 placeholders.
 - Build succeeds after schema v3, episode/box-set sync, live WebSocket handlers, user-state sweep, cascade deletes, deferred indexes and writer change stream.
 - Build succeeds after local-first profile activation, warm sync cooldowns and time-sliced cold sync.
 - Latest build was installed and launched on booted Apple TV HD simulator `9C24C76E-1017-440A-929F-C209CC203CE8` (PID 21860). It opened to the login screen.
@@ -117,14 +118,11 @@ Reference code: `~/code/jellybeam-main`
 
 Run a logged-in server test (see "Not verified").
 
-## Deferred: UI index lookups (keep separate from swift-collections)
+## Done: grid index and episode focus race
 
-Do not mix these UI changes into the swift-collections change. Track as a separate, measured task.
-
-- `LibraryItemsModel.loadMoreIfNeeded(current:)` runs `items.firstIndex(where:)` on the UI thread for every cell shown by `TVPosterGrid.willDisplay`. The scan grows as pages load. `ItemDetailModel.loadMoreBoxSetItemsIfNeeded(current:)` has the same pattern for box-set pages.
-- `TVEpisodeShelf` runs `currentIDs.firstIndex(of:)` in `preferredFocusEnvironments`, `scrollToEpisode` and `focusEpisode`. The focus engine can ask often. The delayed focus path also stores an index before an async delay, so it must check the item ID if the list changes.
-- Safer options to evaluate later: pass the grid index directly from `TVPosterGrid` instead of looking up by ID, or keep a private `[ID: Int]` index map updated on every array change. Keep `@Published items` and `CachedPage` as arrays.
-- Do not replace these arrays with `OrderedDictionary`: the views, diffable snapshots, cache Codable format and duplicate-ID handling all depend on ordered arrays. Measure with Instruments before changing.
+- `TVPosterGrid` now passes the flat grid index with `onDisplay`. `LibraryItemsModel.loadMoreIfNeeded(at:)` and `ItemDetailModel.loadMoreBoxSetItemsIfNeeded(at:)` use that index with a range check instead of scanning by item ID. All grid callers were updated.
+- `TVEpisodeShelf.focusEpisode` now checks `entriesByID[target]` after the 0.12 s delay instead of using a stored array index. A season change or episode removal during the delay no longer uses a stale index.
+- Not done: a `TVEpisodeShelf` index map, live refresh of open grids, and network offset paging overlap. Revisit only with evidence from a real server and Instruments.
 
 ## Done: swift-collections adoption
 
@@ -137,7 +135,6 @@ Do not mix these UI changes into the swift-collections change. Track as a separa
 ## Other follow-ups
 
 - Check the local write guard under a slow server: local play/stop/favorite must win over stale background sync.
-- Verify FTS5 exists on the Apple TV OS runtime (simulator Python check is not proof). The `LIKE` fallback is already coded.
 - GRDB `DatabasePool` now provides a real reader pool. The `MirrorDatabase` actor still serializes its own calls.
 - Media bar still uses the network fetch.
 - Optional plan items not done: image retry/backoff, network-load crossfade, stable-key focus retention and page retention (phase 5).

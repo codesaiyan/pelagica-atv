@@ -29,6 +29,7 @@ final class MirrorCoordinator: ObservableObject {
     private var nextUpTask: Task<Void, Never>?
     private var changeTask: Task<Void, Never>?
     private var coldContinuationTask: Task<Void, Never>?
+    private var viewsRefreshTask: Task<Void, Never>?
     private var openWaiters: [CheckedContinuation<Void, Never>] = []
 
     private static let rowLimit = 10
@@ -56,6 +57,8 @@ final class MirrorCoordinator: ObservableObject {
         changeTask = nil
         coldContinuationTask?.cancel()
         coldContinuationTask = nil
+        viewsRefreshTask?.cancel()
+        viewsRefreshTask = nil
         finishOpening()
         database = nil
         isSyncing = false
@@ -136,6 +139,11 @@ final class MirrorCoordinator: ObservableObject {
         let added = info.itemsAdded ?? []
         let updated = info.itemsUpdated ?? []
         let removed = info.itemsRemoved ?? []
+        let foldersChanged = !(info.foldersAddedTo ?? []).isEmpty || !(info.foldersRemovedFrom ?? []).isEmpty
+        guard foldersChanged || !added.isEmpty || !updated.isEmpty || !removed.isEmpty else { return }
+        if foldersChanged {
+            scheduleViewsRefresh()
+        }
         guard !added.isEmpty || !updated.isEmpty || !removed.isEmpty else { return }
         Task { [weak self] in
             guard let self,
@@ -144,6 +152,23 @@ final class MirrorCoordinator: ObservableObject {
                   let client = self.activeClient else { return }
             let engine = self.makeEngine(database: database, client: client, userID: profile.userID)
             await engine.applyLibraryChanged(added: added, updated: updated, removed: removed)
+        }
+    }
+
+    /// Folder changes can add or remove a library. Re-read views after the batch settles.
+    private func scheduleViewsRefresh() {
+        guard viewsRefreshTask == nil else { return }
+        viewsRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self else { return }
+            defer { self.viewsRefreshTask = nil }
+            while self.isSyncing {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+            }
+            guard let database = self.database else { return }
+            await database.clearMeta("last_views_sync")
+            self.refresh()
         }
     }
 
@@ -159,9 +184,13 @@ final class MirrorCoordinator: ObservableObject {
         }
     }
 
-    /// A reconnect may have missed events while offline; run the normal warm sync.
+    /// A reconnect may have missed events while offline; recheck views and run warm sync.
     func handleReconnect() {
-        refresh()
+        Task { [weak self] in
+            guard let self, let database = self.database else { return }
+            await database.clearMeta("last_views_sync")
+            self.refresh()
+        }
     }
 
     // MARK: - Queries
@@ -201,11 +230,6 @@ final class MirrorCoordinator: ObservableObject {
     func favorites(type: String, limit: Int) async -> [BaseItemDto]? {
         guard let database else { return nil }
         return await database.favorites(type: type, limit: limit)
-    }
-
-    func search(term: String, limit: Int) async -> [BaseItemDto]? {
-        guard let database else { return nil }
-        return await database.search(term: term, limit: limit)
     }
 
     func item(id: String) async -> BaseItemDto? {
@@ -360,8 +384,10 @@ nonisolated final class MirrorSyncEngine: Sendable {
     private static let coldStartDelay = Duration.seconds(2)
     private static let coldPagesPerSlice = 2
     private static let coldPagePause = Duration.milliseconds(250)
-    private static let deltaCooldown: TimeInterval = 300
-    private static let viewsCooldown: TimeInterval = 3600
+    private static let deltaCooldown: TimeInterval = 900
+    private static let progressCooldown: TimeInterval = 900
+    private static let progressLimit = 20
+    private static let viewsCooldown: TimeInterval = 300
     private static let reconcileCooldown: TimeInterval = 900
     private static let favoritesCooldown: TimeInterval = 600
     private static let userStateCooldown: TimeInterval = 900
@@ -397,20 +423,25 @@ nonisolated final class MirrorSyncEngine: Sendable {
         guard !Task.isCancelled, await waitWhilePlaying() else { return false }
 
         if wasWarm {
-            if await recent("last_delta_sync", within: Self.deltaCooldown, now: now) {
-                await database.ensureDeferredIndexes()
-                return false
+            if !(await recent("last_progress_sync", within: Self.progressCooldown, now: now)) {
+                await syncProgress()
             }
-            let views = await loadViewsForSync(now: now)
-            guard let views else { return false }
-            await syncResume()
-            await syncNextUp()
-            await syncDelta()
+            var views = await loadViewsForSync(now: now)
+            if views == nil {
+                views = await database.views()
+            }
+            let loadedViews = views ?? []
+            if !(await recent("last_delta_sync", within: Self.deltaCooldown, now: now)) {
+                await syncDelta()
+            }
             if !(await recent("last_reconcile_sync", within: Self.reconcileCooldown, now: now)) {
-                for view in views where view.isSupportedLibrary {
+                for view in loadedViews where view.isSupportedLibrary {
                     guard !Task.isCancelled, await waitWhilePlaying() else { return false }
                     let matched = await reconcileLibrary(view: view)
                     if !matched {
+                        if await database.meta("library_home_ready_\(view.id)") == nil {
+                            _ = await syncHomeQuick(view: view)
+                        }
                         let synced = await syncLibrary(view: view)
                         if synced && view.collection == .boxsets {
                             await syncBoxSetsMembership(viewID: view.id)
@@ -440,8 +471,11 @@ nonisolated final class MirrorSyncEngine: Sendable {
             return await database.views()
         }
         guard let fetched = await fetchViews() else { return nil }
-        _ = await database.replaceViews(fetched)
+        let changed = await database.replaceViews(fetched)
         await database.setMeta("last_views_sync", String(now))
+        if changed {
+            await database.clearMeta("last_reconcile_sync")
+        }
         return fetched
     }
 
@@ -453,8 +487,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
     /// Runs one small cold-start slice: Home rows first, then throttled library pages.
     private func runColdSlice(views: [MirrorView], now: TimeInterval) async -> Bool {
         if await database.meta("cold_progress_ready") == nil {
-            await syncResume()
-            await syncNextUp()
+            await syncProgress()
             await database.setMeta("cold_progress_ready", String(now))
         }
         guard !Task.isCancelled, await waitWhilePlaying() else { return false }
@@ -516,34 +549,39 @@ nonisolated final class MirrorSyncEngine: Sendable {
         for view in views where view.isSupportedLibrary {
             guard !Task.isCancelled else { return false }
             if await database.meta("library_home_ready_\(view.id)") != nil { continue }
-            guard let collection = view.collection, let rootKind = Self.rootKind(for: collection) else { continue }
-            var parameters = Paths.GetItemsParameters(userID: userID, startIndex: 0, limit: 20)
-            parameters.isRecursive = true
-            parameters.parentID = view.id
-            parameters.includeItemTypes = [rootKind]
-            parameters.sortBy = [.dateCreated]
-            parameters.sortOrder = [.descending]
-            parameters.fields = Self.mirrorFields
-            parameters.enableUserData = true
-            parameters.imageTypeLimit = 5
-            parameters.enableImageTypes = Self.mirrorImageTypes
-            parameters.enableTotalRecordCount = false
-            parameters.enableImages = true
-            let fetchStartedAt = Date()
-            do {
-                let result = try await client.send(Paths.getItems(parameters: parameters)).value
-                let items = result.items ?? []
-                let records = items.compactMap { item in
-                    MirrorItemRecord(dto: item, libraryID: view.id, flattenParentTo: view.id)
-                }
-                guard await database.upsert(records, fetchStartedAt: fetchStartedAt) else { return false }
-                await database.setMeta("library_home_ready_\(view.id)", String(fetchStartedAt.timeIntervalSince1970))
-            } catch {
-                await onError(String(describing: error))
-                return false
-            }
+            guard await syncHomeQuick(view: view) else { return false }
         }
         return true
+    }
+
+    private func syncHomeQuick(view: MirrorView) async -> Bool {
+        guard let collection = view.collection, let rootKind = Self.rootKind(for: collection) else { return false }
+        var parameters = Paths.GetItemsParameters(userID: userID, startIndex: 0, limit: 20)
+        parameters.isRecursive = true
+        parameters.parentID = view.id
+        parameters.includeItemTypes = [rootKind]
+        parameters.sortBy = [.dateCreated]
+        parameters.sortOrder = [.descending]
+        parameters.fields = Self.mirrorFields
+        parameters.enableUserData = true
+        parameters.imageTypeLimit = 5
+        parameters.enableImageTypes = Self.mirrorImageTypes
+        parameters.enableTotalRecordCount = false
+        parameters.enableImages = true
+        let fetchStartedAt = Date()
+        do {
+            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let items = result.items ?? []
+            let records = items.compactMap { item in
+                MirrorItemRecord(dto: item, libraryID: view.id, flattenParentTo: view.id)
+            }
+            guard await database.upsert(records, fetchStartedAt: fetchStartedAt) else { return false }
+            await database.setMeta("library_home_ready_\(view.id)", String(fetchStartedAt.timeIntervalSince1970))
+            return true
+        } catch {
+            await onError(String(describing: error))
+            return false
+        }
     }
 
     private struct ColdSliceResult {
@@ -685,8 +723,15 @@ nonisolated final class MirrorSyncEngine: Sendable {
     /// Refreshes Resume and Next Up. Used after a watch-state change.
     @concurrent func refreshProgress() async {
         guard await waitWhilePlaying() else { return }
-        await syncResume()
-        await syncNextUp()
+        await syncProgress()
+    }
+
+    private func syncProgress() async {
+        let resumeOK = await syncResume()
+        let nextUpOK = await syncNextUp()
+        if resumeOK && nextUpOK {
+            await database.setMeta("last_progress_sync", String(Date().timeIntervalSince1970))
+        }
     }
 
     private func fetchViews() async -> [MirrorView]? {
@@ -712,12 +757,12 @@ nonisolated final class MirrorSyncEngine: Sendable {
         }
     }
 
-    private func syncResume() async {
+    private func syncResume() async -> Bool {
         let startedAt = Date()
         do {
             let result = try await client.send(Paths.getResumeItems(parameters: .init(
                 userID: userID,
-                limit: 100,
+                limit: Self.progressLimit,
                 fields: Self.mirrorFields,
                 enableUserData: true,
                 imageTypeLimit: 1,
@@ -728,18 +773,19 @@ nonisolated final class MirrorSyncEngine: Sendable {
             let records = (result.items ?? []).enumerated().compactMap { index, item in
                 MirrorItemRecord(dto: item, resumeRank: index)
             }
-            _ = await database.replaceResume(records, fetchStartedAt: startedAt)
+            return await database.replaceResume(records, fetchStartedAt: startedAt)
         } catch {
             await onError(String(describing: error))
+            return false
         }
     }
 
-    private func syncNextUp() async {
+    private func syncNextUp() async -> Bool {
         let startedAt = Date()
         do {
             let result = try await client.send(Paths.getNextUp(parameters: .init(
                 userID: userID,
-                limit: 100,
+                limit: Self.progressLimit,
                 fields: Self.mirrorFields,
                 imageTypeLimit: 1,
                 enableImageTypes: [.backdrop],
@@ -749,9 +795,10 @@ nonisolated final class MirrorSyncEngine: Sendable {
             let records = (result.items ?? []).enumerated().compactMap { index, item in
                 MirrorItemRecord(dto: item, nextUpRank: index)
             }
-            _ = await database.replaceNextUp(records, fetchStartedAt: startedAt)
+            return await database.replaceNextUp(records, fetchStartedAt: startedAt)
         } catch {
             await onError(String(describing: error))
+            return false
         }
     }
 

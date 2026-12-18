@@ -72,7 +72,7 @@ struct ItemDetailView: View {
                     client: appState.client,
                     displayScale: displayScale,
                     onSelect: { navigationCoordinator.openItem($0) },
-                    onDisplay: { model.loadMoreBoxSetItemsIfNeeded(current: $0) }
+                    onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

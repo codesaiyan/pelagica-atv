@@ -353,17 +353,9 @@ final class HomeModel: ObservableObject {
         }()
         async let nextUp: [BaseItemDto] = fetchNextUpItems(client: client, userID: userID, limit: limit)
 
-        var seen = Set<String>()
-        let merged = (await resume + (await nextUp)).filter { item in
-            guard let id = item.id, !seen.contains(id) else { return false }
-            seen.insert(id)
-            return true
-        }
-
-        let sorted = merged.sorted { lhs, rhs in
-            Self.recencyDate(for: lhs) > Self.recencyDate(for: rhs)
-        }
-        return Array(sorted.prefix(limit))
+        let resumeItems = await resume
+        let nextUpItems = await nextUp
+        return ContinueWatchingMerge.merge(resume: resumeItems, nextUp: nextUpItems, limit: limit)
     }
 
     private func fetchNextUpItems(client: JellyfinClient, userID: String, limit: Int) async -> [BaseItemDto] {
@@ -596,9 +588,6 @@ final class HomeModel: ObservableObject {
         return "\(minutes)m"
     }
 
-    nonisolated private static func recencyDate(for item: BaseItemDto) -> Date {
-        item.userData?.lastPlayedDate ?? item.dateCreated ?? .distantPast
-    }
 }
 
 private extension Optional where Wrapped == Int {

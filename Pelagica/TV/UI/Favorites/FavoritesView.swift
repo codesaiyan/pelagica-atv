@@ -127,7 +127,7 @@ struct FavoritesSeeAllView: View {
                     client: appState.client,
                     displayScale: displayScale,
                     onSelect: { navigation.openItem($0) },
-                    onDisplay: { model.loadMoreIfNeeded(current: $0) }
+                    onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

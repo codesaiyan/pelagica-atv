@@ -60,7 +60,7 @@ struct TVPosterGrid: UIViewControllerRepresentable {
     }
     var isScrollEnabled: Bool = true
     let onSelect: (BaseItemDto) -> Void
-    let onDisplay: (BaseItemDto) -> Void
+    let onDisplay: (BaseItemDto, Int) -> Void
 
     func makeUIViewController(context: Context) -> TVPosterGridViewController {
         let controller = TVPosterGridViewController()
@@ -119,7 +119,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
     }
     private var isScrollEnabled = true
     private var onSelect: (BaseItemDto) -> Void = { _ in }
-    private var onDisplay: (BaseItemDto) -> Void = { _ in }
+    private var onDisplay: (BaseItemDto, Int) -> Void = { _, _ in }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -193,7 +193,7 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
         detailText: @escaping (BaseItemDto) -> String,
         isScrollEnabled: Bool,
         onSelect: @escaping (BaseItemDto) -> Void,
-        onDisplay: @escaping (BaseItemDto) -> Void
+        onDisplay: @escaping (BaseItemDto, Int) -> Void
     ) {
         self.items = items
         self.isLoadingMore = isLoadingMore
@@ -300,7 +300,9 @@ final class TVPosterGridViewController: UIViewController, UICollectionViewDelega
     ) {
         guard let identifier = dataSource.itemIdentifier(for: indexPath),
               case .item(let item) = identifier else { return }
-        onDisplay(item)
+        let index = indexPath.section * max(columns, 1) + indexPath.item
+        guard index < items.count else { return }
+        onDisplay(item, index)
     }
 }
 

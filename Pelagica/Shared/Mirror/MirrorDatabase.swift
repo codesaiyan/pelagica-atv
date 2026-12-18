@@ -105,16 +105,6 @@ private nonisolated enum MirrorSchema {
     CREATE INDEX IF NOT EXISTS idx_collection_members_order
         ON collection_members(collection_id, sort_index);
     """
-
-    static let fts = """
-    CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
-        name,
-        original_title,
-        series_name,
-        content='',
-        tokenize='unicode61 remove_diacritics 2'
-    );
-    """
 }
 
 private nonisolated enum MirrorLog {
@@ -129,7 +119,6 @@ nonisolated enum MirrorDatabaseError: Error {
 
 actor MirrorDatabase {
     private let pool: DatabasePool
-    private let ftsAvailable: Bool
     private var pendingLocalWrites: [String: Date] = [:]
     private var changeContinuation: AsyncStream<MirrorChange.Kind>.Continuation?
 
@@ -138,18 +127,14 @@ actor MirrorDatabase {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         do {
-            let opened = try Self.open(url: url, profileID: profileID)
-            pool = opened.0
-            ftsAvailable = opened.1
+            pool = try Self.open(url: url, profileID: profileID)
         } catch {
             Self.removeFiles(profileID: profileID)
-            let opened = try Self.open(url: url, profileID: profileID)
-            pool = opened.0
-            ftsAvailable = opened.1
+            pool = try Self.open(url: url, profileID: profileID)
         }
     }
 
-    private static func open(url: URL, profileID: UUID) throws -> (DatabasePool, Bool) {
+    private static func open(url: URL, profileID: UUID) throws -> DatabasePool {
         let path = url.path
 
         if FileManager.default.fileExists(atPath: path) {
@@ -176,6 +161,8 @@ actor MirrorDatabase {
         do {
             try pool.write { db in
                 try db.execute(sql: MirrorSchema.tables)
+                // Search is server-only now; drop the old FTS table without a resync.
+                try db.execute(sql: "DROP TABLE IF EXISTS items_fts")
                 try db.execute(
                     sql: "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                     arguments: [String(MirrorSchema.version)]
@@ -185,11 +172,8 @@ actor MirrorDatabase {
             throw MirrorDatabaseError.openFailed(String(describing: error))
         }
 
-        let ftsAvailable = (try? pool.write { db in
-            try db.execute(sql: MirrorSchema.fts)
-        }) != nil
         Self.hardenPermissions(url: url)
-        return (pool, ftsAvailable)
+        return pool
     }
 
     /// Mirrors Jellybeam: owner-only permissions on the db and its sidecar files.
@@ -307,6 +291,12 @@ actor MirrorDatabase {
         }
     }
 
+    func clearMeta(_ key: String) async {
+        _ = await write { db in
+            try db.execute(sql: "DELETE FROM meta WHERE key = ?", arguments: [key])
+        }
+    }
+
     func isReady() async -> Bool {
         await read({ db in
             try MirrorSQL.isReady(in: db)
@@ -347,9 +337,11 @@ actor MirrorDatabase {
     }
 
     func replaceViews(_ views: [MirrorView]) async -> Bool {
-        let fts = ftsAvailable
         let result = await writeResult { db -> Bool in
-            let changed = try MirrorSQL.views(in: db) != views
+            let previous = try MirrorSQL.views(in: db)
+            let changed = previous != views
+            let incomingIDs = Set(views.map(\.id))
+            let removedIDs = previous.map(\.id).filter { !incomingIDs.contains($0) }
             try db.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS incoming_views (id TEXT PRIMARY KEY)")
             try db.execute(sql: "DELETE FROM incoming_views")
             for view in views {
@@ -368,7 +360,17 @@ actor MirrorDatabase {
                 sql: "SELECT rowid, id, dto FROM items WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)"
             )
             for row in revoked {
-                _ = try MirrorSQL.deleteItemRow(db, row: row, ftsAvailable: fts)
+                _ = try MirrorSQL.deleteItemRow(db, row: row)
+            }
+            for id in removedIDs {
+                for key in ["library_synced_", "library_detail_synced_", "library_home_ready_"] {
+                    try db.execute(sql: "DELETE FROM meta WHERE key = ?", arguments: [key + id])
+                }
+                try db.execute(
+                    sql: "DELETE FROM meta WHERE key LIKE ? OR key LIKE ?",
+                    arguments: ["sync_cursor_\(id)_%", "sync_since_rowid_\(id)_%"]
+                )
+                try db.execute(sql: "DELETE FROM sync_seen WHERE library_id = ?", arguments: [id])
             }
             try db.execute(sql: "DELETE FROM views WHERE id NOT IN (SELECT id FROM incoming_views)")
             try db.execute(sql: "DELETE FROM incoming_views")
@@ -391,11 +393,10 @@ actor MirrorDatabase {
         }
         guard !records.isEmpty else { return true }
 
-        let fts = ftsAvailable
         let result = await writeResult { db -> Bool in
             var changed = false
             for record in records {
-                if try MirrorSQL.upsert(record, updatedAt: fetchMillis, ftsAvailable: fts, skipUnchanged: true, in: db) {
+                if try MirrorSQL.upsert(record, updatedAt: fetchMillis, skipUnchanged: true, in: db) {
                     changed = true
                 }
             }
@@ -430,7 +431,6 @@ actor MirrorDatabase {
             guard let until = pendingLocalWrites[record.id] else { return true }
             return until <= fetchStartedAt
         }
-        let fts = ftsAvailable
         let result = await writeResult { db -> Bool in
             try db.execute(sql: reset)
             var changed = db.changesCount > 0
@@ -445,7 +445,7 @@ actor MirrorDatabase {
                         dtoRecord: record, resumeRank: record.resumeRank, nextUpRank: index
                     )
                 }
-                if try MirrorSQL.upsert(ranked, updatedAt: millis, ftsAvailable: fts, skipUnchanged: false, in: db) {
+                if try MirrorSQL.upsert(ranked, updatedAt: millis, skipUnchanged: false, in: db) {
                     changed = true
                 }
             }
@@ -464,7 +464,6 @@ actor MirrorDatabase {
     /// Deletes items and all rows under them (parent, series, season), returning ids that vanished.
     func removeItems(ids: [String]) async -> [String] {
         guard !ids.isEmpty else { return [] }
-        let fts = ftsAvailable
         let result = await writeResult { db -> [String] in
             var toDelete = Set(ids)
             while true {
@@ -492,7 +491,7 @@ actor MirrorDatabase {
                     sql: "SELECT rowid, id, dto FROM items WHERE id = ?",
                     arguments: [id]
                 ) else { continue }
-                if try MirrorSQL.deleteItemRow(db, row: row, ftsAvailable: fts) {
+                if try MirrorSQL.deleteItemRow(db, row: row) {
                     removed.append(id)
                 }
             }
@@ -509,7 +508,6 @@ actor MirrorDatabase {
         sinceRowID: Int64,
         itemTypes: [String]? = nil
     ) async -> Bool {
-        let fts = ftsAvailable
         let types = itemTypes ?? []
         let result = await writeResult { db -> Int in
             var bindings: [(any DatabaseValueConvertible)?] = [libraryID]
@@ -528,7 +526,7 @@ actor MirrorDatabase {
                 let rowid: Int64 = row["rowid"]
                 let id: String = row["id"]
                 if ids.contains(id) || rowid > sinceRowID { continue }
-                if try MirrorSQL.deleteItemRow(db, row: row, ftsAvailable: fts) {
+                if try MirrorSQL.deleteItemRow(db, row: row) {
                     removed += 1
                 }
             }
@@ -759,7 +757,6 @@ actor MirrorDatabase {
     ) async -> [String] {
         let sinceMillis = Int64((since.timeIntervalSince1970 * 1000).rounded(.down))
         let nowMillis = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
-        let fts = ftsAvailable
         let result = await writeResult { db -> [String] in
             var before: [String: MirrorUserDataColumns] = [:]
             var accepted: [MirrorItemRecord] = []
@@ -786,7 +783,7 @@ actor MirrorDatabase {
             }
             var changed: [String] = []
             for record in accepted {
-                let wrote = try MirrorSQL.upsert(record, updatedAt: nowMillis, ftsAvailable: fts, skipUnchanged: false, in: db)
+                let wrote = try MirrorSQL.upsert(record, updatedAt: nowMillis, skipUnchanged: false, in: db)
                 if !wrote { continue }
                 let after = try Row.fetchOne(
                     db,
@@ -918,17 +915,11 @@ actor MirrorDatabase {
                 whereClause: "next_up_rank IS NOT NULL",
                 limit: continueLimit
             )
-            var seen = Set<String>()
-            let merged = (resume + nextUp).filter { item in
-                guard let id = item.id, !seen.contains(id) else { return false }
-                seen.insert(id)
-                return true
-            }.sorted { lhs, rhs in
-                let left = lhs.userData?.lastPlayedDate ?? lhs.dateCreated ?? .distantPast
-                let right = rhs.userData?.lastPlayedDate ?? rhs.dateCreated ?? .distantPast
-                return left > right
-            }
-            let continueWatching = Array(merged.prefix(continueLimit))
+            let continueWatching = ContinueWatchingMerge.merge(
+                resume: resume,
+                nextUp: nextUp,
+                limit: continueLimit
+            )
 
             var rows: [MirrorLibraryRow] = []
             for view in try MirrorSQL.views(in: db) where view.isSupportedLibrary && !hiddenLibraryIDs.contains(view.id) {
@@ -1031,39 +1022,6 @@ actor MirrorDatabase {
         return await queryItemSQL(
             "\(MirrorSQL.itemSelect) WHERE is_favorite = 1 AND item_type = ? ORDER BY sort_name COLLATE NOCASE ASC, id ASC LIMIT ?",
             [type, limit]
-        )
-    }
-
-    func search(term: String, limit: Int) async -> [BaseItemDto]? {
-        guard await isReady() else { return nil }
-        let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
-
-        if ftsAvailable {
-            let terms = trimmed.split(whereSeparator: \.isWhitespace).map { term in
-                let escaped = term.replacingOccurrences(of: "\"", with: "\"\"")
-                return "\"\(escaped)\"*"
-            }
-            guard !terms.isEmpty else { return [] }
-            let match = terms.joined(separator: " ")
-            let sql = """
-            \(MirrorSQL.itemSelect)
-            JOIN items_fts ON items_fts.rowid = items.rowid
-            WHERE items_fts MATCH ? AND items.item_type IN ('Movie', 'Series')
-            ORDER BY rank LIMIT ?
-            """
-            return await queryItemSQL(sql, [match, limit])
-        }
-
-        let pattern = "%\(trimmed)%"
-        return await queryItemSQL(
-            """
-            \(MirrorSQL.itemSelect)
-            WHERE item_type IN ('Movie', 'Series')
-              AND (name LIKE ? COLLATE NOCASE OR COALESCE(series_name, '') LIKE ? COLLATE NOCASE)
-            ORDER BY name COLLATE NOCASE ASC LIMIT ?
-            """,
-            [pattern, pattern, limit]
         )
     }
 
@@ -1314,16 +1272,14 @@ private nonisolated enum MirrorSQL {
     static func upsert(
         _ record: MirrorItemRecord,
         updatedAt: Int64,
-        ftsAvailable: Bool,
         skipUnchanged: Bool,
         in db: Database
     ) throws -> Bool {
         let old = try Row.fetchOne(
             db,
-            sql: "SELECT rowid, dto, library_id, parent_id FROM items WHERE id = ?",
+            sql: "SELECT dto, library_id, parent_id FROM items WHERE id = ?",
             arguments: [record.id]
         )
-        let oldRowID: Int64? = old?["rowid"]
         let oldDTO: Data? = old?["dto"]
         let oldLibraryID: String? = old?["library_id"]
         let oldParentID: String? = old?["parent_id"]
@@ -1335,44 +1291,15 @@ private nonisolated enum MirrorSQL {
             }
         }
 
-        guard let rowid = try Int64.fetchOne(
+        return try Int64.fetchOne(
             db,
             sql: upsertSQL,
             arguments: StatementArguments(bindings(record, updatedAt: updatedAt))
-        ) else { return false }
-
-        guard ftsAvailable else { return true }
-        if let oldRowID, let oldDTO, let oldItem = try? MirrorJSON.decode(oldDTO) {
-            try deleteFTS(db, rowid: oldRowID, item: oldItem)
-        }
-        try insertFTS(db, rowid: rowid, record: record)
-        return true
+        ) != nil
     }
 
-    static func insertFTS(_ db: Database, rowid: Int64, record: MirrorItemRecord) throws {
-        try db.execute(
-            sql: "INSERT INTO items_fts (rowid, name, original_title, series_name) VALUES (?, ?, ?, ?)",
-            arguments: [rowid, record.name, record.originalTitle ?? "", record.seriesName ?? ""]
-        )
-    }
-
-    static func deleteFTS(_ db: Database, rowid: Int64, item: BaseItemDto) throws {
-        try db.execute(
-            sql: """
-            INSERT INTO items_fts (items_fts, rowid, name, original_title, series_name)
-            VALUES ('delete', ?, ?, ?, ?)
-            """,
-            arguments: [rowid, item.name ?? "", item.originalTitle ?? "", item.seriesName ?? ""]
-        )
-    }
-
-    static func deleteItemRow(_ db: Database, row row: Row, ftsAvailable: Bool) throws -> Bool {
-        let rowid: Int64 = row["rowid"]
+    static func deleteItemRow(_ db: Database, row row: Row) throws -> Bool {
         let id: String = row["id"]
-        let dto: Data = row["dto"]
-        if ftsAvailable, let oldItem = try? MirrorJSON.decode(dto) {
-            try deleteFTS(db, rowid: rowid, item: oldItem)
-        }
         try db.execute(sql: "DELETE FROM items WHERE id = ?", arguments: [id])
         let deleted = db.changesCount > 0
         try db.execute(

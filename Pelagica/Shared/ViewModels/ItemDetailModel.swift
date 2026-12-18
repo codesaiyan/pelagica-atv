@@ -464,9 +464,9 @@ final class ItemDetailModel: ObservableObject {
         }
     }
 
-    func loadMoreBoxSetItemsIfNeeded(current item: BaseItemDto) {
-        guard hasMoreBoxSetItems, !isLoadingMoreBoxSetItems else { return }
-        guard let index = boxSetItems.firstIndex(where: { $0.id == item.id }) else { return }
+    func loadMoreBoxSetItemsIfNeeded(at index: Int) {
+        guard hasMoreBoxSetItems, !isLoadingMoreBoxSetItems,
+              boxSetItems.indices.contains(index) else { return }
         guard index >= boxSetItems.count - 8 else { return }
         Task { await loadBoxSetPage() }
     }

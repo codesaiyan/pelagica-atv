@@ -39,7 +39,7 @@ struct SearchTabView: View {
                             client: appState.client,
                             displayScale: displayScale,
                             onSelect: { _ in },
-                            onDisplay: { _ in }
+                            onDisplay: { _, _ in }
                         )
                         .padding(.horizontal, 60)
                         .padding(.top, 60)
@@ -59,7 +59,7 @@ struct SearchTabView: View {
                         displayScale: displayScale,
                         detailText: Self.yearText,
                         onSelect: { navigationCoordinator.openItem($0) },
-                        onDisplay: { _ in }
+                        onDisplay: { _, _ in }
                     )
                     .padding(.horizontal, 60)
                     .padding(.top, 60)

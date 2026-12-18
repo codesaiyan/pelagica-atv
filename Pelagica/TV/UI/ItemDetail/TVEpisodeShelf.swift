@@ -267,11 +267,11 @@ final class TVEpisodeShelfViewController: UIViewController, UICollectionViewDele
     }
 
     private func focusEpisode(_ episodeID: String) {
-        guard let itemIndex = currentIDs.firstIndex(of: .episode(episodeID)) else { return }
-        scrollToEpisode(episodeID)
         let target = ItemID.episode(episodeID)
+        guard entriesByID[target] != nil else { return }
+        scrollToEpisode(episodeID)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, self.currentIDs.indices.contains(itemIndex) else { return }
+            guard let self, self.entriesByID[target] != nil else { return }
             self.pendingFocusTarget = target
             self.collectionView.layoutIfNeeded()
             self.pendingFirstFocus = true

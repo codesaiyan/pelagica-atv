@@ -164,10 +164,9 @@ final class LibraryItemsModel: ObservableObject {
         ShelfCache.saveJSON(CachedPage(items: items, totalCount: totalCount), key: pageKey, server: identity.server, user: identity.user)
     }
 
-    func loadMoreIfNeeded(current item: BaseItemDto) {
-        guard hasMore, !isLoadingMore else { return }
-        guard let itemIndex = items.firstIndex(where: { $0.id == item.id }) else { return }
-        guard itemIndex >= items.count - prefetchThreshold else { return }
+    func loadMoreIfNeeded(at index: Int) {
+        guard hasMore, !isLoadingMore, items.indices.contains(index) else { return }
+        guard index >= items.count - prefetchThreshold else { return }
 
         isLoadingMore = true
         Task { await loadMore() }

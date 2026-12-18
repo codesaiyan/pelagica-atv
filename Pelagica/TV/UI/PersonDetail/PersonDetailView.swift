@@ -168,7 +168,7 @@ struct PersonDetailView: View {
                     displayScale: displayScale,
                     isScrollEnabled: false,
                     onSelect: { navigationCoordinator.openItem($0) },
-                    onDisplay: { _ in }
+                    onDisplay: { _, _ in }
                 )
                 .frame(height: height)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { filmographyWidth = $0 }
