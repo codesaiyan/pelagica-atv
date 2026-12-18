@@ -12,6 +12,9 @@ struct TopNavBar: View {
     @Binding var selection: MainTab
     /// Down from the bar, so the page can put focus on its first control.
     var onDown: () -> Void = {}
+    /// Reports whether any bar item has focus, so the page can keep focus out of the rows.
+    var onFocusChange: (Bool) -> Void = { _ in }
+    @State private var focusedItems: Set<Int> = []
 
     private struct Item: Identifiable {
         let tab: MainTab
@@ -28,10 +31,11 @@ struct TopNavBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 TopNavItem(
                     title: item.title,
-                    isSelected: selection == item.tab
+                    isSelected: selection == item.tab,
+                    onFocusChange: { setFocused($0, for: index) }
                 ) {
                     selection = item.tab
                 }
@@ -40,7 +44,8 @@ struct TopNavBar: View {
             TopNavItem(
                 systemImage: "gearshape",
                 isSelected: selection == .settings,
-                accessibilityLabel: Strings.Settings.title
+                accessibilityLabel: Strings.Settings.title,
+                onFocusChange: { setFocused($0, for: items.count) }
             ) {
                 selection = .settings
             }
@@ -63,6 +68,19 @@ struct TopNavBar: View {
             if direction == .down { onDown() }
         }
     }
+
+    private func setFocused(_ focused: Bool, for id: Int) {
+        let wasFocused = !focusedItems.isEmpty
+        if focused {
+            focusedItems.insert(id)
+        } else {
+            focusedItems.remove(id)
+        }
+        let isFocused = !focusedItems.isEmpty
+        if wasFocused != isFocused {
+            onFocusChange(isFocused)
+        }
+    }
 }
 
 /// One pill in the bar. The system focus effect is off, so a focused pill keeps
@@ -73,6 +91,7 @@ private struct TopNavItem: View {
     var systemImage: String?
     let isSelected: Bool
     var accessibilityLabel: String?
+    var onFocusChange: (Bool) -> Void = { _ in }
     let action: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -99,6 +118,9 @@ private struct TopNavItem: View {
         .buttonStyle(TopNavButtonStyle())
         .focusEffectDisabled()
         .focused($isFocused)
+        .onChange(of: isFocused) { _, focused in
+            onFocusChange(focused)
+        }
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityLabel(Text(accessibilityLabel ?? title ?? ""))
     }

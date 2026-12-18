@@ -11,21 +11,25 @@ struct MainView: View {
     @StateObject private var subtitleStyleStore = SubtitleStyleStore()
     @StateObject private var navigationCoordinator = TabNavigationCoordinator()
     @State private var heroFocusToken = 0
+    @State private var isTopBarFocused = false
+    @State private var isHomeShowcase = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             ZStack(alignment: .top) {
                 page
-                TopNavBar(selection: tabSelection) {
-                    heroFocusToken += 1
-                }
+                TopNavBar(
+                    selection: tabSelection,
+                    onDown: { heroFocusToken += 1 },
+                    onFocusChange: { isTopBarFocused = $0 }
+                )
                 // Hide the top bar while a detail page is pushed: it fades
                 // out and rises 12 pt, takes no focus, and the page gets its top
                 // space back.
                 .opacity(isTopBarHidden ? 0 : 1)
                 .offset(y: isTopBarHidden ? -PelagicaTheme.topBarHiddenOffset : 0)
-                .disabled(isTopBarHidden)
+                .disabled(isTopBarHidden || isHomeShowcase)
                 .allowsHitTesting(!isTopBarHidden)
                 .accessibilityHidden(isTopBarHidden)
                 .animation(PelagicaTheme.topBarAnimation, value: isTopBarHidden)
@@ -69,7 +73,11 @@ struct MainView: View {
     private var page: some View {
         switch navigationCoordinator.selectedTab {
         case .home:
-            HomeTabView(heroFocusToken: heroFocusToken)
+            HomeTabView(
+                heroFocusToken: heroFocusToken,
+                isTopBarFocused: isTopBarFocused,
+                onShowcaseChange: { isHomeShowcase = $0 }
+            )
         case .favorites:
             FavoritesView()
                 .padding(.top, isTopBarHidden ? 0 : PelagicaTheme.topBarContentTopInset)

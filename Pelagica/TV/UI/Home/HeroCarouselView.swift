@@ -137,12 +137,16 @@ struct HeroCarouselView: View {
             }
         }
         .onChange(of: focusPlayToken) { _, _ in
-            focusedButton = .details
+            guard focusedButton != .details else { return }
+            DispatchQueue.main.async {
+                focusedButton = .details
+            }
         }
         .onChange(of: isActive) { _, active in
             if active {
                 resumeFromRecede()
             } else {
+                focusedButton = nil
                 pauseWhileReceded()
             }
         }

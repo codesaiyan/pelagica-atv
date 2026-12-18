@@ -6,6 +6,7 @@
 //  cards. The showcase keeps the row motion and mask in SwiftUI.
 //
 
+import Combine
 import JellyfinAPI
 import Nuke
 import SwiftUI
@@ -59,6 +60,8 @@ struct TVHomeShelfRow: View {
     let showsSeeAll: Bool
     let focusRequest: Int
     let isFocusEnabled: Bool
+    var rowFocus: HomeRowsFocusCoordinator? = nil
+    var rowIndex: Int = 0
     let client: JellyfinClient?
     let displayScale: CGFloat
     let onFocus: (BaseItemDto?) -> Void
@@ -92,6 +95,8 @@ struct TVHomeShelfRow: View {
                 horizontalInset: horizontalInset,
                 focusRequest: focusRequest,
                 isFocusEnabled: isFocusEnabled,
+                rowFocus: rowFocus,
+                rowIndex: rowIndex,
                 client: client,
                 displayScale: displayScale,
                 onFocus: onFocus,
@@ -112,6 +117,8 @@ struct TVHomeShelf: UIViewControllerRepresentable {
     let horizontalInset: CGFloat
     let focusRequest: Int
     let isFocusEnabled: Bool
+    var rowFocus: HomeRowsFocusCoordinator? = nil
+    var rowIndex: Int = 0
     let client: JellyfinClient?
     let displayScale: CGFloat
     let onFocus: (BaseItemDto?) -> Void
@@ -129,6 +136,8 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             horizontalInset: horizontalInset,
             focusRequest: focusRequest,
             isFocusEnabled: isFocusEnabled,
+            rowFocus: rowFocus,
+            rowIndex: rowIndex,
             client: client,
             displayScale: displayScale,
             onFocus: onFocus,
@@ -148,12 +157,18 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             horizontalInset: horizontalInset,
             focusRequest: focusRequest,
             isFocusEnabled: isFocusEnabled,
+            rowFocus: rowFocus,
+            rowIndex: rowIndex,
             client: client,
             displayScale: displayScale,
             onFocus: onFocus,
             onSelect: onSelect,
             onSeeAll: onSeeAll
         )
+    }
+
+    static func dismantleUIViewController(_ controller: TVHomeShelfViewController, coordinator: ()) {
+        controller.unregisterRow()
     }
 }
 
@@ -198,6 +213,11 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var onFocus: (BaseItemDto?) -> Void = { _ in }
     private var onSelect: (BaseItemDto) -> Void = { _ in }
     private var onSeeAll: () -> Void = {}
+    private weak var rowFocus: HomeRowsFocusCoordinator?
+    private var rowIndex = 0
+    private var focusItemGeneration = 0
+
+    var itemCount: Int { entries.count }
 
     private var itemWidth: CGFloat {
         switch kind {
@@ -222,7 +242,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         collectionView.backgroundColor = .clear
         collectionView.delegate = self
         collectionView.clipsToBounds = false
-        collectionView.remembersLastFocusedIndexPath = true
+        // Let the focus engine pick the nearest card when focus enters a row.
+        collectionView.remembersLastFocusedIndexPath = false
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.register(TVHomePosterCell.self, forCellWithReuseIdentifier: TVHomePosterCell.reuseIdentifier)
@@ -301,6 +322,8 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         horizontalInset: CGFloat,
         focusRequest: Int,
         isFocusEnabled: Bool,
+        rowFocus: HomeRowsFocusCoordinator?,
+        rowIndex: Int,
         client: JellyfinClient?,
         displayScale: CGFloat,
         onFocus: @escaping (BaseItemDto?) -> Void,
@@ -329,6 +352,9 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         self.onFocus = onFocus
         self.onSelect = onSelect
         self.onSeeAll = onSeeAll
+        self.rowFocus = rowFocus
+        self.rowIndex = rowIndex
+        rowFocus?.register(index: rowIndex, controller: self)
 
         entries = makeEntries(items: items, showsSeeAll: showsSeeAll)
         entriesByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
@@ -364,6 +390,58 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
             DispatchQueue.main.async { [weak self] in
                 self?.focusFirstItem()
             }
+        }
+    }
+
+    func unregisterRow() {
+        rowFocus?.unregister(index: rowIndex, controller: self)
+    }
+
+    func nearestItemIndex(forWindowMidX x: CGFloat) -> Int {
+        guard !entries.isEmpty, isViewLoaded else { return 0 }
+        let frame = collectionView.convert(collectionView.bounds, to: nil)
+        return HomeRowMoveLogic.nearestItemIndex(
+            windowMidX: x,
+            targetFrameMinX: frame.minX,
+            contentOffsetX: collectionView.contentOffset.x,
+            horizontalInset: horizontalInset,
+            itemWidth: itemWidth,
+            spacing: PelagicaTheme.cardSpacing,
+            itemCount: entries.count
+        )
+    }
+
+    func focusItem(at index: Int) {
+        focusItemGeneration += 1
+        focusItem(at: index, attempt: 0, generation: focusItemGeneration)
+    }
+
+    private func focusItem(at index: Int, attempt: Int, generation: Int) {
+        guard isViewLoaded, entries.indices.contains(index), focusItemGeneration == generation else { return }
+        collectionView.layoutIfNeeded()
+        let target = IndexPath(item: index, section: 0)
+        collectionView.scrollToItem(at: target, at: .centeredHorizontally, animated: false)
+        collectionView.layoutIfNeeded()
+        guard let cell = collectionView.cellForItem(at: target) as? TVHomeShelfCell,
+              let focusSystem = UIFocusSystem.focusSystem(for: cell.focusView)
+        else {
+            retryFocusItem(at: index, attempt: attempt, generation: generation)
+            return
+        }
+        preferredFirstFocusView = cell.focusView
+        focusSystem.requestFocusUpdate(to: cell.focusView)
+        focusSystem.updateFocusIfNeeded()
+        if let focused = focusSystem.focusedItem,
+           focused === cell.focusView || (focused as? UIView)?.isDescendant(of: cell.focusView) == true {
+            return
+        }
+        retryFocusItem(at: index, attempt: attempt, generation: generation)
+    }
+
+    private func retryFocusItem(at index: Int, attempt: Int, generation: Int) {
+        guard attempt < 20 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            self?.focusItem(at: index, attempt: attempt + 1, generation: generation)
         }
     }
 
@@ -1028,5 +1106,46 @@ final class TVHomeSeeAllCell: TVHomeShelfCell {
 
     @objc private func handleSelect() {
         onSelect?()
+    }
+}
+
+final class HomeRowsFocusCoordinator: ObservableObject {
+    private struct WeakRow {
+        weak var controller: TVHomeShelfViewController?
+    }
+
+    private var rows: [Int: WeakRow] = [:]
+    var onWillFocusRow: ((Int) -> Void)?
+    var activeRowIndex = 0
+
+    func register(index: Int, controller: TVHomeShelfViewController) {
+        rows[index] = WeakRow(controller: controller)
+    }
+
+    func unregister(index: Int, controller: TVHomeShelfViewController) {
+        guard rows[index]?.controller === controller else { return }
+        rows.removeValue(forKey: index)
+    }
+
+    /// Returns true when this move is handled here. The top row's Up is left
+    /// to the Home focus stage, which returns focus to the hero.
+    func move(from index: Int, heading: UIFocusHeading, sourceMidX: CGFloat?) -> Bool {
+        let direction: HomeFocusDirection = heading.contains(.up) ? .up : .down
+        switch HomeRowMoveLogic.decision(from: index, direction: direction, rowCount: rows.count) {
+        case .handoffToStage:
+            return false
+        case .block:
+            return true
+        case .move(let targetIndex):
+            guard let target = rows[targetIndex]?.controller, target.itemCount > 0 else {
+                return true
+            }
+            let itemIndex = target.nearestItemIndex(forWindowMidX: sourceMidX ?? 0)
+            onWillFocusRow?(targetIndex)
+            DispatchQueue.main.async {
+                target.focusItem(at: itemIndex)
+            }
+            return true
+        }
     }
 }

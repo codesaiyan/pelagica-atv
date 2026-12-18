@@ -9,23 +9,22 @@
 
 import JellyfinAPI
 import SwiftUI
+import UIKit
 
 struct ShowcaseRowsView: View {
     let rows: [HomeRow]
     /// True once the viewer has entered the rows from the hero.
     let isShowcase: Bool
+    /// False while the top bar has focus, so Down cannot land in a row first.
+    var isRowFocusEnabled = true
     var rowDisplayLimit = 10
-    /// Bumped when the hero sends focus into the rows.
-    var focusFirstToken = 0
-    /// Bumped when the top bar sends focus into the active row.
-    var focusActiveToken = 0
+    var rowFocus: HomeRowsFocusCoordinator? = nil
     /// Reports the card that took focus, so the hero can show its details.
     var onItemFocused: (BaseItemDto) -> Void = { _ in }
     /// Reports the active row's top in the rows' own space, so the hero can put
     /// its last line 40 pt above the row.
     var onRowTopChanged: (CGFloat) -> Void = { _ in }
-    /// Up from the top row hands the screen back to the carousel.
-    var onExit: () -> Void = {}
+    var onActiveRowChanged: (Int) -> Void = { _ in }
     /// Leading safe-area inset, so rows align with the hero copy.
     var leadingInset: CGFloat = 0
 
@@ -34,9 +33,6 @@ struct ShowcaseRowsView: View {
     @Environment(\.displayScale) private var displayScale
 
     @State private var activeRow = 0
-    @State private var rowFocusRequests: [Int: Int] = [:]
-    @State private var hasFocusedRow = false
-    @FocusState private var exitBridgeFocused: Bool
 
     private static let headingHeight: CGFloat = 36
     private static let railPadding: CGFloat = 32
@@ -46,24 +42,41 @@ struct ShowcaseRowsView: View {
     var body: some View {
         GeometryReader { proxy in
             let heights = rows.map(blockHeight)
-            let positions = rowPositions(in: proxy.size.height, heights: heights)
-            let activeTop = positions.indices.contains(activeRow) ? positions[activeRow] : 0
+            let activeTop = pinnedTop(for: activeRow, in: proxy.size.height, heights: heights)
+            let topPadding = isShowcase
+                ? pinnedTop(for: 0, in: proxy.size.height, heights: heights)
+                : max(0, proxy.size.height - PelagicaTheme.heroRowOverlap)
+            let bottomPadding = isShowcase
+                ? PelagicaTheme.rowsBottomPeek + Self.gap
+                : 60
+            let targetOffset = isShowcase
+                ? scrollOffset(
+                    for: activeRow,
+                    in: proxy.size.height,
+                    heights: heights,
+                    topPadding: topPadding
+                )
+                : 0
 
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    rowView(row, index: index)
-                        .frame(
-                            width: proxy.size.width,
-                            height: heights.indices.contains(index) ? heights[index] : 0,
-                            alignment: .bottomLeading
-                        )
-                        .offset(y: positions.indices.contains(index) ? positions[index] : proxy.size.height)
-                        .zIndex(index == activeRow ? 2 : 1)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: Self.gap) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        rowView(row, index: index)
+                            .frame(
+                                width: proxy.size.width,
+                                height: heights.indices.contains(index) ? heights[index] : 0,
+                                alignment: .bottomLeading
+                            )
+                    }
                 }
+                .padding(.top, topPadding)
+                .padding(.bottom, bottomPadding)
+                .frame(width: proxy.size.width, alignment: .topLeading)
+                .background(RowScrollPositionView(targetY: targetOffset))
             }
-            // Fill the reader, so the mask spans the whole screen and an offset
-            // row near the bottom is not cut off by the mask's own bounds.
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .scrollDisabled(true)
+            .scrollClipDisabled()
+            .frame(width: proxy.size.width, height: proxy.size.height)
             .mask {
                 if isShowcase {
                     // The fade band ends above the active row's title, so a
@@ -84,26 +97,6 @@ struct ShowcaseRowsView: View {
                     Color.white
                 }
             }
-            .animation(PelagicaTheme.rowAnimation, value: activeRow)
-            .animation(PelagicaTheme.rowAnimation, value: isShowcase)
-            .overlay(alignment: .topLeading) {
-                // Only the first row hands focus back to the carousel. On later
-                // rows, Up moves to the row above instead. Wait until a card is
-                // focused, so the bridge cannot take the first focus on entry.
-                if isShowcase, activeRow == 0, hasFocusedRow {
-                    Button(action: onExit) {
-                        Color.clear
-                    }
-                    .buttonStyle(.plain)
-                    .focused($exitBridgeFocused)
-                    .frame(width: proxy.size.width, height: 1)
-                    .offset(y: max(0, activeTop - 2))
-                    .accessibilityLabel(Text(Strings.Home.title))
-                    .onChange(of: exitBridgeFocused) { _, focused in
-                        if focused { onExit() }
-                    }
-                }
-            }
             .onChange(of: activeTop, initial: true) { _, top in
                 onRowTopChanged(proxy.frame(in: .global).minY + top)
             }
@@ -114,22 +107,26 @@ struct ShowcaseRowsView: View {
         .onChange(of: rows.count) { _, count in
             if activeRow >= count { activeRow = max(0, count - 1) }
         }
-        .onChange(of: focusActiveToken) { _, _ in
-            requestFocus(row: activeRow)
-        }
-        .onChange(of: isShowcase) { _, show in
-            if !show { hasFocusedRow = false }
+        .onChange(of: activeRow, initial: true) { _, row in
+            rowFocus?.activeRowIndex = row
+            onActiveRowChanged(row)
         }
     }
 
-    private func requestFocus(row: Int) {
-        guard rows.indices.contains(row) else { return }
-        rowFocusRequests[row, default: 0] += 1
+    private func pinnedTop(for index: Int, in height: CGFloat, heights: [CGFloat]) -> CGFloat {
+        guard heights.indices.contains(index) else { return 0 }
+        return max(0, height - PelagicaTheme.rowsBottomPeek - Self.gap - heights[index])
     }
 
-    private func focusRequest(for row: Int) -> Int {
-        let activeRequest = rowFocusRequests[row] ?? 0
-        return row == 0 ? focusFirstToken + activeRequest : activeRequest
+    private func scrollOffset(
+        for index: Int,
+        in height: CGFloat,
+        heights: [CGFloat],
+        topPadding: CGFloat
+    ) -> CGFloat {
+        guard heights.indices.contains(index) else { return 0 }
+        let contentY = topPadding + heights.prefix(index).reduce(0) { $0 + $1 + Self.gap }
+        return max(0, contentY - pinnedTop(for: index, in: height, heights: heights))
     }
 
     private func maskLocation(_ y: CGFloat, height: CGFloat) -> CGFloat {
@@ -158,39 +155,6 @@ struct ShowcaseRowsView: View {
         return Self.headingHeight + Self.headingGap + cardHeight + Self.railPadding
     }
 
-    private func rowPositions(in height: CGFloat, heights: [CGFloat]) -> [CGFloat] {
-        guard !heights.isEmpty else { return [] }
-        var positions = [CGFloat](repeating: 0, count: heights.count)
-
-        guard isShowcase else {
-            // Carousel mode: the first row peeks under the hero's paging dots.
-            positions[0] = height - PelagicaTheme.heroRowOverlap
-            for index in 1..<heights.count {
-                positions[index] = positions[index - 1] + heights[index - 1] + Self.gap
-            }
-            return positions
-        }
-
-        let index = min(max(activeRow, 0), heights.count - 1)
-        let pinnedBottom = height - PelagicaTheme.rowsBottomPeek
-        positions[index] = pinnedBottom - heights[index] - Self.gap
-
-        if index + 1 < heights.count {
-            for next in (index + 1)..<heights.count {
-                positions[next] = positions[next - 1] + heights[next - 1] + Self.gap
-            }
-        }
-
-        if index > 0 {
-            for previous in stride(from: index - 1, through: 0, by: -1) {
-                let tuck = previous == index - 1 ? PelagicaTheme.leavingRowTuck : 0
-                positions[previous] = positions[previous + 1] - heights[previous] - Self.gap - tuck
-            }
-        }
-
-        return positions
-    }
-
     @ViewBuilder
     private func rowView(_ row: HomeRow, index: Int) -> some View {
         switch row.kind {
@@ -204,8 +168,10 @@ struct ShowcaseRowsView: View {
                 detailText: detailText,
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: route != nil,
-                focusRequest: focusRequest(for: index),
-                isFocusEnabled: true,
+                focusRequest: 0,
+                isFocusEnabled: isRowFocusEnabled,
+                rowFocus: rowFocus,
+                rowIndex: index,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },
@@ -226,8 +192,10 @@ struct ShowcaseRowsView: View {
                 detailText: { _ in "" },
                 titleFontSize: PelagicaTheme.rowHeadingSize,
                 showsSeeAll: false,
-                focusRequest: focusRequest(for: index),
-                isFocusEnabled: true,
+                focusRequest: 0,
+                isFocusEnabled: isRowFocusEnabled,
+                rowFocus: rowFocus,
+                rowIndex: index,
                 client: appState.client,
                 displayScale: displayScale,
                 onFocus: { focus($0, row: index) },
@@ -251,12 +219,133 @@ struct ShowcaseRowsView: View {
     }
 
     private func focus(_ item: BaseItemDto?, row: Int) {
-        hasFocusedRow = true
         if row != activeRow {
             withAnimation(PelagicaTheme.rowAnimation) { activeRow = row }
         }
         if let item {
             onItemFocused(item)
+        }
+    }
+}
+
+/// Holds the rows scroll view at the offset that pins the active row, and
+/// springs between rows. The destination is set at once; an additive spring
+/// on the scroll layer moves the visible offset.
+private struct RowScrollPositionView: UIViewRepresentable {
+    let targetY: CGFloat
+
+    func makeUIView(context: Context) -> PositionView {
+        PositionView()
+    }
+
+    func updateUIView(_ view: PositionView, context: Context) {
+        view.setTarget(targetY)
+    }
+
+    static func dismantleUIView(_ view: PositionView, coordinator: ()) {
+        view.stop()
+    }
+
+    final class PositionView: UIView {
+        private weak var scrollView: UIScrollView?
+        private var observation: NSKeyValueObservation?
+        private var target: CGFloat = 0
+        private var isBound = false
+        private var isApplying = false
+        private static let scrollKey = "pelagica.home.rowScroll"
+        // Same timing as PelagicaTheme.rowAnimation: response 0.4 s, damping 1.
+        private static let stiffness: CGFloat = 246.74
+        private static let damping: CGFloat = 31.416
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            bind()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            bind()
+        }
+
+        func setTarget(_ y: CGFloat) {
+            let changed = isBound && abs(target - y) > 0.5
+            target = y
+            apply(animated: changed)
+        }
+
+        func stop() {
+            observation?.invalidate()
+            observation = nil
+            scrollView?.layer.removeAnimation(forKey: Self.scrollKey)
+            scrollView = nil
+            isBound = false
+        }
+
+        private func bind() {
+            guard window != nil else {
+                stop()
+                return
+            }
+            var ancestor = superview
+            while let view = ancestor {
+                if let scroll = view as? UIScrollView {
+                    if scrollView !== scroll {
+                        stop()
+                        scrollView = scroll
+                        scroll.isScrollEnabled = false
+                        isBound = true
+                        setOffset(scroll, to: target)
+                        observation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+                            guard let self, !self.isApplying else { return }
+                            self.holdOffset()
+                        }
+                    }
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
+
+        private func apply(animated: Bool) {
+            guard let scrollView, isBound else { return }
+            guard animated, !UIAccessibility.isReduceMotionEnabled else {
+                scrollView.layer.removeAnimation(forKey: Self.scrollKey)
+                setOffset(scrollView, to: target)
+                return
+            }
+            let from = scrollView.layer.presentation()?.bounds.origin.y ?? scrollView.contentOffset.y
+            let distance = target - from
+            scrollView.layer.removeAnimation(forKey: Self.scrollKey)
+            setOffset(scrollView, to: target)
+            guard abs(distance) > 0.5 else { return }
+            let spring = CASpringAnimation(keyPath: "bounds.origin.y")
+            spring.mass = 1
+            spring.stiffness = Self.stiffness
+            spring.damping = Self.damping
+            spring.fromValue = -distance
+            spring.toValue = 0
+            spring.isAdditive = true
+            spring.duration = spring.settlingDuration
+            scrollView.layer.add(spring, forKey: Self.scrollKey)
+        }
+
+        /// The focus engine can scroll a focused card into view even with
+        /// scrolling disabled, so put the committed offset back.
+        private func holdOffset() {
+            guard let scrollView, isBound else { return }
+            let point = CGPoint(x: 0, y: target)
+            guard abs(scrollView.contentOffset.y - point.y) > 0.5
+                || scrollView.contentOffset.x != 0 else { return }
+            setOffset(scrollView, to: target)
+        }
+
+        private func setOffset(_ scrollView: UIScrollView, to y: CGFloat) {
+            isApplying = true
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            CATransaction.commit()
+            isApplying = false
         }
     }
 }

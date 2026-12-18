@@ -4,7 +4,7 @@ name: Pelagica
 options:
   bundleIdPrefix: app.pelagica.atv
   deploymentTarget:
-    tvOS: "26.5"
+    tvOS: "26.0"
   developmentLanguage: en
   groupSortPosition: top
 
@@ -42,7 +42,7 @@ targets:
   Pelagica:
     type: application
     platform: tvOS
-    deploymentTarget: "26.5"
+    deploymentTarget: "26.0"
     sources:
       - path: Pelagica
     dependencies:
@@ -83,3 +83,20 @@ targets:
         TARGETED_DEVICE_FAMILY: "3"
     scheme:
       gatherCoverageData: false
+      testTargets:
+        - PelagicaTests
+
+  PelagicaTests:
+    type: bundle.unit-test
+    platform: tvOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: PelagicaTests
+    dependencies:
+      - target: Pelagica
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.PelagicaTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Pelagica.app/Pelagica"
+        BUNDLE_LOADER: "$(TEST_HOST)"
