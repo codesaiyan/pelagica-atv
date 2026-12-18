@@ -25,6 +25,9 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: 7.12.1
+  Collections:
+    url: https://github.com/apple/swift-collections
+    from: 1.6.0
 
 settings:
   base:
@@ -53,6 +56,10 @@ targets:
         product: NukeUI
       - package: GRDB
         product: GRDB
+      - package: Collections
+        product: DequeModule
+      - package: Collections
+        product: OrderedCollections
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.Pelagica

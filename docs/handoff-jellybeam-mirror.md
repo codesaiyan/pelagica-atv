@@ -117,6 +117,23 @@ Reference code: `~/code/jellybeam-main`
 
 Run a logged-in server test (see "Not verified").
 
+## Deferred: UI index lookups (keep separate from swift-collections)
+
+Do not mix these UI changes into the swift-collections change. Track as a separate, measured task.
+
+- `LibraryItemsModel.loadMoreIfNeeded(current:)` runs `items.firstIndex(where:)` on the UI thread for every cell shown by `TVPosterGrid.willDisplay`. The scan grows as pages load. `ItemDetailModel.loadMoreBoxSetItemsIfNeeded(current:)` has the same pattern for box-set pages.
+- `TVEpisodeShelf` runs `currentIDs.firstIndex(of:)` in `preferredFocusEnvironments`, `scrollToEpisode` and `focusEpisode`. The focus engine can ask often. The delayed focus path also stores an index before an async delay, so it must check the item ID if the list changes.
+- Safer options to evaluate later: pass the grid index directly from `TVPosterGrid` instead of looking up by ID, or keep a private `[ID: Int]` index map updated on every array change. Keep `@Published items` and `CachedPage` as arrays.
+- Do not replace these arrays with `OrderedDictionary`: the views, diffable snapshots, cache Codable format and duplicate-ID handling all depend on ordered arrays. Measure with Instruments before changing.
+
+## Done: swift-collections adoption
+
+- Added `swift-collections` 1.6.0 directly to `project.yml`, using `DequeModule` and `OrderedCollections` only. It was already in `Package.resolved` through `swift-nio`; the license entry already existed.
+- `TrickplayProvider`: `tileOrder` is now `Deque<Int>` for constant-time append/removeFirst. Removed the duplicate scan; `tileData` and `inFlight` guard duplicates.
+- `ShowcaseHeroView`: `ShowcaseSeriesCache.items` is now `OrderedDictionary<String, BaseItemDto>`. At 100 entries it evicts the oldest inserted entry instead of clearing all. Cache hits stay direct lookups; insertion-order eviction, not LRU.
+- `Deque` fits the tile queue. `OrderedSet` and `OrderedDictionary` removals are O(count), so they are not a general speed fix. No other collection rewrite is planned.
+- Build succeeded and the simulator build was installed and launched. Trickplay scrubbing and Showcase cache retention were not checked against a logged-in server.
+
 ## Other follow-ups
 
 - Check the local write guard under a slow server: local play/stop/favorite must win over stale background sync.

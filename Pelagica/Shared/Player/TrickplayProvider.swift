@@ -4,6 +4,7 @@
 //
 
 import CoreGraphics
+import DequeModule
 import Foundation
 import Get
 import ImageIO
@@ -26,7 +27,7 @@ final class TrickplayProvider {
     private var tileData: [Int: Data] = [:]
     private var storedBytes = 0
     /// Sprite sheets are a few hundred KB each, so only the recent ones are kept.
-    private var tileOrder: [Int] = []
+    private var tileOrder: Deque<Int> = []
     /// Trickplay budget: 24 MB holds a feature film's whole set of 320 px sprites.
     private static let storedByteBudget = 24_000_000
     private var inFlight: [Int: Task<Data?, Never>] = [:]
@@ -148,7 +149,6 @@ final class TrickplayProvider {
             failedAt[tileIndex] = nil
             tileData[tileIndex] = data
             storedBytes += data.count
-            tileOrder.removeAll { $0 == tileIndex }
             tileOrder.append(tileIndex)
             // Keep the sprite under the knob even when it alone is past the budget.
             while storedBytes > Self.storedByteBudget, tileOrder.count > 1 {

@@ -12,6 +12,7 @@ import Get
 import JellyfinAPI
 import Nuke
 import NukeUI
+import OrderedCollections
 import SwiftUI
 import UIKit
 
@@ -93,7 +94,9 @@ struct ShowcaseHeroView: View {
             guard let fetched = try? await client.send(
                 Paths.getItem(itemID: seriesID, userID: userID)
             ).value, !Task.isCancelled, item.seriesID == seriesID else { return }
-            if ShowcaseSeriesCache.items.count >= 100 { ShowcaseSeriesCache.items.removeAll() }
+            if ShowcaseSeriesCache.items.count >= 100 {
+                _ = ShowcaseSeriesCache.items.removeFirst()
+            }
             ShowcaseSeriesCache.items[key] = fetched
             seriesItem = fetched
         }
@@ -230,5 +233,5 @@ struct ShowcaseHeroView: View {
 
 @MainActor
 private enum ShowcaseSeriesCache {
-    static var items: [String: BaseItemDto] = [:]
+    static var items: OrderedDictionary<String, BaseItemDto> = [:]
 }
