@@ -45,7 +45,8 @@ struct PosterGrid: View {
                 }
             }
             if isLoadingMore {
-                ForEach(0..<max(prefetchThreshold, 1), id: \.self) { _ in
+                // String IDs keep skeletons distinct from the Int item indexes.
+                ForEach((0..<max(prefetchThreshold, 1)).map { "skeleton-\($0)" }, id: \.self) { _ in
                     PosterSkeletonCard()
                 }
             }

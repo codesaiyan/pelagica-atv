@@ -393,7 +393,7 @@ struct HomeHeroActionsView: View {
 
         case .watchlist:
             heroPill(.watchlist, isIconOnly: true, action: model.toggleFavorite) {
-                Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
+                Image(systemName: model.isFavorite ? "heart.fill" : "heart")
                     .font(.system(size: 28, weight: .semibold))
                     .frame(width: 34, height: 34)
             }
