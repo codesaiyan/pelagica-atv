@@ -2,7 +2,7 @@
 //  ItemDetailTheme.swift
 //  Pelagica
 //
-//  Strimr's tvOS detail-page look, kept in one place: type, colours, motion,
+//  The tvOS detail-page look, kept in one place: type, colours, motion,
 //  metrics, focus styles and the small shared pieces.
 //
 

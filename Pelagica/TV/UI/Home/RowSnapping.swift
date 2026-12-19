@@ -3,7 +3,7 @@
 //  Pelagica
 //
 //  Focus scrolling for a vertical stack of rows that moves one row per press
-//  and lands on the top of the row, title included. From Strimr.
+//  and lands on the top of the row, title included.
 //
 
 import SwiftUI

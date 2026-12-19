@@ -93,7 +93,7 @@ enum PelagicaTheme {
 
     /// Small display size is 0.85 of the standard card.
     static let sizeScale: CGFloat = 0.85
-    /// Matches Strimr's Medium poster: 320 pt tall at 2:3.
+    /// Medium poster: 320 pt tall at 2:3.
     static let posterWidth: CGFloat = 320 * 2.0 / 3.0
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let landscapeWidth: CGFloat = 480 * sizeScale

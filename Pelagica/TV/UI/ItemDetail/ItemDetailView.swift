@@ -2,7 +2,7 @@
 //  ItemDetailView.swift
 //  Pelagica
 //
-//  The tvOS item detail page, ported from Strimr.
+//  The tvOS item detail page.
 //
 
 import JellyfinAPI

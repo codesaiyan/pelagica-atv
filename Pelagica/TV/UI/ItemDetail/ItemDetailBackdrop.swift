@@ -2,7 +2,7 @@
 //  ItemDetailBackdrop.swift
 //  Pelagica
 //
-//  The hero backdrop from Strimr's tvOS detail page: artwork fills the top
+//  The detail page hero backdrop: artwork fills the top
 //  trailing 66% of the screen, corner glows come from the artwork's own colours,
 //  and a faded cover lets the artwork sit under the hero text.
 //

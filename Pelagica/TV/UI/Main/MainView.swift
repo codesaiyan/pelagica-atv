@@ -2,7 +2,7 @@
 //  MainView.swift
 //  Pelagica
 //
-//  The top-level tabs use Strimr's native SwiftUI sidebar setup.
+//  The top-level tabs use the native SwiftUI sidebar setup.
 //
 
 import JellyfinAPI

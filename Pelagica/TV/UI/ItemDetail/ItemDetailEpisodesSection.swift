@@ -2,7 +2,7 @@
 //  ItemDetailEpisodesSection.swift
 //  Pelagica
 //
-//  Season pills and the episode rail from Strimr's tvOS detail page.
+//  Season pills and the episode rail for the tvOS detail page.
 //
 
 import JellyfinAPI

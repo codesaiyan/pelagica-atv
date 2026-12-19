@@ -2,7 +2,7 @@
 //  HomeRowsView.swift
 //  Pelagica
 //
-//  SwiftUI home rows with Strimr's native scrolling and row snapping.
+//  SwiftUI home rows with native scrolling and row snapping.
 //  Card sizes, focus ring and row data stay Pelagica's.
 //
 
@@ -166,8 +166,8 @@ struct PosterCard: View {
         }
     }
 
-    /// Captions follow Strimr's card labels: title, episode or time left, then
-    /// episode number with the time left.
+    /// Card labels: title, episode or time left, then episode number with the
+    /// time left.
     private var labels: some View {
         let remainingTime = item.detailRemainingTimeText
         let remainingLine: CaptionLine? = remainingTime == nil
@@ -349,8 +349,8 @@ private struct HomeLandscapeCard: View {
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 
-    /// Captions follow Strimr's card labels: title, episode or time left, then
-    /// episode number with the time left.
+    /// Card labels: title, episode or time left, then episode number with the
+    /// time left.
     private var labels: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(primaryLabel)

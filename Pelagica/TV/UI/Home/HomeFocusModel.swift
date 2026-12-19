@@ -4,7 +4,7 @@
 //
 //  Shared focus state for the home rows. Card focus bumps the count at once
 //  so the hero enters browsing mode, and settles the item after a short delay
-//  so sweeping along a row does not change the hero on every card. From Strimr.
+//  so sweeping along a row does not change the hero on every card.
 //
 
 import Foundation

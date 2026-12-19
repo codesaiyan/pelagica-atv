@@ -2,7 +2,7 @@
 //  ItemDetailCastSection.swift
 //  Pelagica
 //
-//  Cast, extras and related rails from Strimr's tvOS detail page.
+//  Cast, extras and related rails for the tvOS detail page.
 //
 
 import JellyfinAPI

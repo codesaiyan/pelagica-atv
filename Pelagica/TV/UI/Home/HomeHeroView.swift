@@ -2,9 +2,8 @@
 //  HomeHeroView.swift
 //  Pelagica
 //
-//  The shared home hero: backdrop, copy, the Pelagica action pills and the
-//  auto-advance indicator. Layout and mode changes follow Strimr; the pills,
-//  copy style and backdrop follow Pelagica.
+//  The shared home hero: backdrop, copy, action pills and the auto-advance
+//  indicator.
 //
 
 import Get
@@ -312,7 +311,7 @@ private enum HomeHeroSeriesCache {
     static var items: [String: BaseItemDto] = [:]
 }
 
-/// Strimr's showcase resume bar: a slim capsule track filling with progress.
+/// Showcase resume bar: a slim capsule track filling with progress.
 private struct HeroResumeProgress: View {
     let progress: Double
 

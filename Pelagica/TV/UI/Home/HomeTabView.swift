@@ -2,7 +2,7 @@
 //  HomeTabView.swift
 //  Pelagica
 //
-//  Strimr-style home: one hero layout with showcase and browsing modes, native
+//  Home: one hero layout with showcase and browsing modes, native
 //  row scrolling with row snapping, and shared card focus. Pelagica keeps the
 //  hero action pills, card sizes, focus ring and home row data.
 //

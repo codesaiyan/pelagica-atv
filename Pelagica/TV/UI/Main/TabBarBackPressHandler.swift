@@ -3,7 +3,7 @@
 //  Pelagica
 //
 //  Handles Menu pressed while the native sidebar has focus, so a pushed page
-//  still goes back one step instead of letting the app quit. From Strimr.
+//  still goes back one step instead of letting the app quit.
 //
 
 import SwiftUI

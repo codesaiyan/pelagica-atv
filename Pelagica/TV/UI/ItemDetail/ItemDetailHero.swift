@@ -2,7 +2,7 @@
 //  ItemDetailHero.swift
 //  Pelagica
 //
-//  Hero text block from Strimr's tvOS detail page: title logo, facts, ratings
+//  Hero text block for the tvOS detail page: title logo, facts, ratings
 //  and the cut-off summary with its "More" button.
 //
 

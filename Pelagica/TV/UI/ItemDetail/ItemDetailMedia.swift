@@ -3,7 +3,7 @@
 //  Pelagica
 //
 //  Jellyfin item facts, labels, versions, tracks and artwork needed by the
-//  ported Strimr tvOS detail page.
+//  tvOS detail page.
 //
 
 import Foundation
@@ -443,7 +443,7 @@ extension MediaSourceInfo {
 }
 
 enum DetailVersionLabels {
-    /// Row titles, matching Strimr: a shared technical label, unless the server
+    /// Row titles use a shared technical label, unless the server
     /// names the versions differently.
     static func labels(for versions: [MediaSourceInfo]) -> [String] {
         let titles = versions.map { version -> String? in
