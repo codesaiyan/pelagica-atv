@@ -60,7 +60,6 @@ struct SearchTabView: View {
                             prefetchThreshold: 0,
                             client: appState.client,
                             displayScale: displayScale,
-                            detailText: Self.yearText,
                             onSelect: { navigationCoordinator.openItem($0) },
                             onDisplay: { _, _ in }
                         )
@@ -84,11 +83,6 @@ struct SearchTabView: View {
             model.bind(appState: appState)
             await model.search()
         }
-    }
-
-    /// Search results carry the year only, not a premiere date.
-    private static func yearText(_ item: BaseItemDto) -> String {
-        item.productionYear.map(String.init) ?? ""
     }
 
     private var isQueryEmpty: Bool {

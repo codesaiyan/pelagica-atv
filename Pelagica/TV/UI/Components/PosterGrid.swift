@@ -14,9 +14,6 @@ struct PosterGrid: View {
     var prefetchThreshold: Int = 0
     let client: JellyfinClient?
     let displayScale: CGFloat
-    var detailText: (BaseItemDto) -> String = { item in
-        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
-    }
     let onSelect: (BaseItemDto) -> Void
     var onDisplay: (BaseItemDto, Int) -> Void = { _, _ in }
 
@@ -38,7 +35,6 @@ struct PosterGrid: View {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 PosterCard(
                     item: item,
-                    subtitle: detailText(item),
                     client: client,
                     displayScale: displayScale,
                     onFocus: { _ in },

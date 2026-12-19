@@ -58,13 +58,12 @@ struct HomeRowsView: View {
             }
 
             switch row.kind {
-            case let .poster(detailText):
+            case .poster:
                 let route = seeAllRoute(for: row)
                 rail {
                     ForEach(Array(row.items.prefix(rowDisplayLimit).enumerated()), id: \.offset) { _, item in
                         PosterCard(
                             item: item,
-                            subtitle: detailText(item),
                             client: appState.client,
                             displayScale: displayScale,
                             onFocus: { handleFocus($0) },
@@ -138,36 +137,21 @@ struct HomeRowsView: View {
 
 struct PosterCard: View {
     let item: BaseItemDto
-    let subtitle: String
     let client: JellyfinClient?
     let displayScale: CGFloat
     let onFocus: (BaseItemDto) -> Void
     let onSelect: (BaseItemDto) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
 
     private var width: CGFloat { PelagicaTheme.posterWidth }
     private var height: CGFloat { width / PelagicaTheme.posterAspectRatio }
-    private var hidesLabels: Bool {
-        CardLabels.areHidden(inShowcase: false, item: item)
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PelagicaTheme.cardCaptionSpacing) {
+        VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
             artwork
-
-            if !hidesLabels {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name ?? Strings.Common.noTitle)
-                        .font(.system(size: PelagicaTheme.cardTitleSize, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(.system(size: PelagicaTheme.cardSubtitleSize))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
-            }
+            labels
         }
         .frame(width: width, alignment: .leading)
         .focusable()
@@ -180,6 +164,66 @@ struct PosterCard: View {
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus(item) }
         }
+    }
+
+    /// Captions follow Strimr's card labels: title, episode or time left, then
+    /// episode number with the time left.
+    private var labels: some View {
+        let remainingTime = item.detailRemainingTimeText
+        let remainingLine: CaptionLine? = remainingTime == nil
+            ? nil
+            : (item.type == .episode ? .tertiary : .secondary)
+        let secondary = secondaryLabel(remainingTime: remainingLine == .secondary ? remainingTime : nil)
+        let tertiary = tertiaryLabel(remainingTime: remainingLine == .tertiary ? remainingTime : nil)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(item.detailPrimaryLabel)
+                .font(.cardTitle)
+                .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))
+                .lineLimit(1)
+            Text(secondary ?? "")
+                .font(.cardMetadata)
+                .foregroundStyle(remainingLine == .secondary ? .textTertiary : .textSecondary)
+                .opacity(metadataOpacity)
+                .lineLimit(1)
+            Text(tertiary ?? "")
+                .font(.cardMetadata)
+                .foregroundStyle(remainingLine == .tertiary ? .textTertiary : .textSecondary)
+                .opacity(metadataOpacity)
+                .lineLimit(1)
+        }
+        // Follows the bottom edge of the focused artwork so the lifted card does not cover its caption.
+        .offset(y: isFocused && !reduceMotion ? height * 0.025 : 0)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+
+    private enum CaptionLine {
+        case secondary
+        case tertiary
+    }
+
+    private var metadataOpacity: Double {
+        isFocused ? 1 : 0.32 / 0.65
+    }
+
+    private func secondaryLabel(remainingTime: String?) -> String? {
+        let year = item.productionYear.map(String.init)
+        switch item.type {
+        case .episode:
+            return item.name
+        case .season:
+            return item.name ?? year
+        case .series, .movie:
+            return remainingTime ?? year
+        default:
+            if item.detailIsClip { return remainingTime }
+            return remainingTime ?? year
+        }
+    }
+
+    private func tertiaryLabel(remainingTime: String?) -> String? {
+        guard item.type == .episode else { return nil }
+        let parts = [item.detailEpisodeLabel, remainingTime].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var artwork: some View {

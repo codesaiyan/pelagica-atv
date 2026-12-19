@@ -105,9 +105,6 @@ enum PelagicaTheme {
     static let cardSpacing: CGFloat = 40
     static let cardCornerRadius: CGFloat = 16
     static let landscapeCornerRadius: CGFloat = 18
-    static let cardTitleSize: CGFloat = 23 * sizeScale
-    static let cardSubtitleSize: CGFloat = 20 * sizeScale
-    static let cardCaptionSpacing: CGFloat = 8
 
     // MARK: - Watched badge
 
@@ -148,10 +145,3 @@ struct WatchedBadge: View {
     }
 }
 
-/// Mixed labels: hidden in the Showcase rows, and hidden when the poster carries
-/// its own title logo. Otherwise the name sits under the artwork.
-enum CardLabels {
-    static func areHidden(inShowcase: Bool, item: BaseItemDto) -> Bool {
-        inShowcase || item.imageTags?["Logo"] != nil
-    }
-}

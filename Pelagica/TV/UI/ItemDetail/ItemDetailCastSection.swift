@@ -385,18 +385,17 @@ struct DetailMediaCard: View {
     }
 
     private func cardSecondaryLabel(remainingTime: String?) -> String? {
+        let year = item.productionYear.map(String.init)
         switch item.type {
         case .episode:
             return item.name
         case .season:
-            return item.name ?? joined(remainingTime, item.productionYear.map(String.init))
-        case .series:
-            return joined(remainingTime, item.productionYear.map(String.init))
-        case .movie:
-            return joined(remainingTime, item.productionYear.map(String.init))
+            return item.name ?? year
+        case .series, .movie:
+            return remainingTime ?? year
         default:
             if item.detailIsClip { return remainingTime }
-            return joined(remainingTime, item.productionYear.map(String.init))
+            return remainingTime ?? year
         }
     }
 

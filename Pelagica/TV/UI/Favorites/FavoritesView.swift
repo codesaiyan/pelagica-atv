@@ -81,7 +81,6 @@ struct FavoritesView: View {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                         PosterCard(
                             item: item,
-                            subtitle: subtitle(for: item),
                             client: appState.client,
                             displayScale: displayScale,
                             onFocus: { _ in },
@@ -102,9 +101,6 @@ struct FavoritesView: View {
         }
     }
 
-    private func subtitle(for item: BaseItemDto) -> String {
-        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
-    }
 }
 
 /// Every favorite of one type as a grid, using the same SwiftUI poster cards as Home.
