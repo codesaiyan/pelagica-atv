@@ -41,16 +41,19 @@ struct HomeSeeAllView: View {
                     .padding(.top, 60)
                     .padding(.bottom, 32)
 
-                TVPosterGrid(
-                    items: model.items,
-                    isLoadingMore: model.isLoadingMore,
-                    prefetchThreshold: model.prefetchThreshold,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onSelect: { navigation.openItem($0) },
-                    onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView {
+                    PosterGrid(
+                        items: model.items,
+                        isLoadingMore: model.isLoadingMore,
+                        prefetchThreshold: model.prefetchThreshold,
+                        client: appState.client,
+                        displayScale: displayScale,
+                        onSelect: { navigation.openItem($0) },
+                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
+                    )
+                    .scrollClipDisabled()
+                    .padding(.bottom, 60)
+                }
             }
         }
         .task {

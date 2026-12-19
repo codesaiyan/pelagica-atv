@@ -32,17 +32,19 @@ struct SearchTabView: View {
                                 .padding(60)
                         }
                     } else if model.isLoading {
-                        TVPosterGrid(
-                            items: [],
-                            isLoadingMore: true,
-                            prefetchThreshold: 12,
-                            client: appState.client,
-                            displayScale: displayScale,
-                            onSelect: { _ in },
-                            onDisplay: { _, _ in }
-                        )
-                        .padding(.horizontal, 60)
-                        .padding(.top, 60)
+                        ScrollView {
+                            PosterGrid(
+                                items: [],
+                                isLoadingMore: true,
+                                prefetchThreshold: 12,
+                                client: appState.client,
+                                displayScale: displayScale,
+                                onSelect: { _ in },
+                                onDisplay: { _, _ in }
+                            )
+                            .padding(.horizontal, 60)
+                            .padding(.top, 60)
+                        }
                     } else {
                         ScrollView {
                             noResultsState
@@ -51,18 +53,22 @@ struct SearchTabView: View {
                         }
                     }
                 } else if !model.results.isEmpty {
-                    TVPosterGrid(
-                        items: model.results,
-                        isLoadingMore: false,
-                        prefetchThreshold: 0,
-                        client: appState.client,
-                        displayScale: displayScale,
-                        detailText: Self.yearText,
-                        onSelect: { navigationCoordinator.openItem($0) },
-                        onDisplay: { _, _ in }
-                    )
-                    .padding(.horizontal, 60)
-                    .padding(.top, 60)
+                    ScrollView {
+                        PosterGrid(
+                            items: model.results,
+                            isLoadingMore: false,
+                            prefetchThreshold: 0,
+                            client: appState.client,
+                            displayScale: displayScale,
+                            detailText: Self.yearText,
+                            onSelect: { navigationCoordinator.openItem($0) },
+                            onDisplay: { _, _ in }
+                        )
+                        .scrollClipDisabled()
+                        .padding(.horizontal, 60)
+                        .padding(.top, 60)
+                        .padding(.bottom, 60)
+                    }
                 }
             }
             .pelagicaDestinations()

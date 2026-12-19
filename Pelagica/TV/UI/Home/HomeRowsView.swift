@@ -18,6 +18,7 @@ struct HomeRowsView: View {
     @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
     @Environment(HomeFocusModel.self) private var focusModel
     @Environment(\.displayScale) private var displayScale
+    @State private var focusPrefetcher = ImagePrefetcher(destination: .memoryCache)
 
     let rows: [HomeRow]
     let leadingInset: CGFloat
@@ -61,17 +62,17 @@ struct HomeRowsView: View {
                 let route = seeAllRoute(for: row)
                 rail {
                     ForEach(Array(row.items.prefix(rowDisplayLimit).enumerated()), id: \.offset) { _, item in
-                        HomePosterCard(
+                        PosterCard(
                             item: item,
                             subtitle: detailText(item),
                             client: appState.client,
                             displayScale: displayScale,
-                            onFocus: { focusModel.focus($0) },
+                            onFocus: { handleFocus($0) },
                             onSelect: { navigationCoordinator.openItem($0) }
                         )
                     }
                     if let route {
-                        HomeSeeAllCard {
+                        SeeAllCard {
                             navigationCoordinator.homePath.append(route)
                         }
                     }
@@ -84,13 +85,26 @@ struct HomeRowsView: View {
                             item: item,
                             client: appState.client,
                             displayScale: displayScale,
-                            onFocus: { focusModel.focus($0) },
+                            onFocus: { handleFocus($0) },
                             onSelect: { navigationCoordinator.openItem($0) }
                         )
                     }
                 }
             }
         }
+    }
+
+    private func handleFocus(_ item: BaseItemDto) {
+        prefetchHeroArtwork(for: item)
+        focusModel.focus(item)
+    }
+
+    private func prefetchHeroArtwork(for item: BaseItemDto) {
+        let requests = HomeHeroArtwork.prefetchRequests(for: [item], client: appState.client)
+        focusPrefetcher.stopPrefetching()
+        guard !requests.isEmpty else { return }
+        focusPrefetcher.priority = .high
+        focusPrefetcher.startPrefetching(with: requests)
     }
 
     private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -122,7 +136,7 @@ struct HomeRowsView: View {
 
 // MARK: - Cards
 
-private struct HomePosterCard: View {
+struct PosterCard: View {
     let item: BaseItemDto
     let subtitle: String
     let client: JellyfinClient?
@@ -362,7 +376,7 @@ private struct HomeLandscapeCard: View {
     }
 }
 
-private struct HomeSeeAllCard: View {
+struct SeeAllCard: View {
     let action: () -> Void
     @FocusState private var isFocused: Bool
 

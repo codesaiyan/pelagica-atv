@@ -14,7 +14,6 @@ struct PersonDetailView: View {
 
     @StateObject private var model: PersonDetailModel
     @State private var isShowingBiography = false
-    @State private var filmographyWidth: CGFloat = 0
 
     @Namespace private var heroNamespace
     @FocusState private var isHeroFocused: Bool
@@ -147,31 +146,20 @@ struct PersonDetailView: View {
     @ViewBuilder
     private var filmographySection: some View {
         if model.isLoadingFilmography || !model.filmography.isEmpty {
-            let items = model.isLoadingFilmography ? [] : model.filmography
-            let skeletonCount = max(TVPosterGridMetrics.columnCount(for: filmographyWidth), 1)
-            let height = TVPosterGridMetrics.contentHeight(
-                items: items,
-                isLoadingMore: model.isLoadingFilmography,
-                prefetchThreshold: skeletonCount,
-                width: filmographyWidth
-            )
             VStack(alignment: .leading, spacing: 24) {
                 Text(Strings.Item.filmography)
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(.white)
 
-                TVPosterGrid(
-                    items: items,
+                PosterGrid(
+                    items: model.isLoadingFilmography ? [] : model.filmography,
                     isLoadingMore: model.isLoadingFilmography,
-                    prefetchThreshold: skeletonCount,
+                    prefetchThreshold: 7,
                     client: appState.client,
                     displayScale: displayScale,
-                    isScrollEnabled: false,
                     onSelect: { navigationCoordinator.openItem($0) },
                     onDisplay: { _, _ in }
                 )
-                .frame(height: height)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { filmographyWidth = $0 }
             }
             .focusSection()
         }

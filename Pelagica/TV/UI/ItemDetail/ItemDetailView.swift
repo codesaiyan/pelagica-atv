@@ -126,16 +126,19 @@ struct ItemDetailView: View {
                     .padding(.top, 60)
                     .padding(.bottom, 32)
 
-                TVPosterGrid(
-                    items: model.boxSetItems,
-                    isLoadingMore: model.isLoadingMoreBoxSetItems,
-                    prefetchThreshold: 6,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onSelect: { navigationCoordinator.openItem($0) },
-                    onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView {
+                    PosterGrid(
+                        items: model.boxSetItems,
+                        isLoadingMore: model.isLoadingMoreBoxSetItems,
+                        prefetchThreshold: 6,
+                        client: appState.client,
+                        displayScale: displayScale,
+                        onSelect: { navigationCoordinator.openItem($0) },
+                        onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
+                    )
+                    .scrollClipDisabled()
+                    .padding(.bottom, 60)
+                }
             }
         }
     }

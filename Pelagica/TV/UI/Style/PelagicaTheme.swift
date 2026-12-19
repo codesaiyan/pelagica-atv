@@ -93,9 +93,8 @@ enum PelagicaTheme {
 
     /// Small display size is 0.85 of the standard card.
     static let sizeScale: CGFloat = 0.85
-    /// Poster grid: 6 posters across with 40 pt gaps.
-    /// 2·80 + 6·260 + 5·40 = 1920.
-    static let posterWidth: CGFloat = 260
+    /// Matches Strimr's Medium poster: 320 pt tall at 2:3.
+    static let posterWidth: CGFloat = 320 * 2.0 / 3.0
     static let posterAspectRatio: CGFloat = 2.0 / 3.0
     static let landscapeWidth: CGFloat = 480 * sizeScale
     static let landscapeAspectRatio: CGFloat = 16.0 / 9.0

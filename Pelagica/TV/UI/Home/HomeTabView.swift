@@ -9,6 +9,7 @@
 
 import Foundation
 import JellyfinAPI
+import Nuke
 import SwiftUI
 
 struct HomeTabView: View {
@@ -30,6 +31,7 @@ struct HomeTabView: View {
     @State private var autoAdvanceStartedAt: Date?
     @State private var isOnScreen = false
     @State private var safeLeading: CGFloat = 0
+    @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache)
 
     private static let autoAdvanceInterval: Duration = .seconds(8)
     private static let actionsHeight: CGFloat = 150
@@ -91,6 +93,7 @@ struct HomeTabView: View {
         .task {
             model.bind(appState: appState)
             await model.loadHome()
+            prefetchShowcaseArtwork()
         }
         .onChange(of: appState.watchStateVersion) {
             Task { await model.refreshProgressRows() }
@@ -102,6 +105,7 @@ struct HomeTabView: View {
             if currentIndex >= count {
                 currentIndex = max(0, count - 1)
             }
+            prefetchShowcaseArtwork()
         }
         .onChange(of: currentSlide?.id, initial: true) { _, _ in
             mediaBarModel.bind(appState: appState)
@@ -142,6 +146,14 @@ struct HomeTabView: View {
 
     private var contentLeading: CGFloat {
         safeLeading
+    }
+
+    private func prefetchShowcaseArtwork() {
+        let requests = HomeHeroArtwork.prefetchRequests(for: slides, client: appState.client)
+        showcasePrefetcher.stopPrefetching()
+        guard !requests.isEmpty else { return }
+        showcasePrefetcher.priority = .normal
+        showcasePrefetcher.startPrefetching(with: requests)
     }
 
     private var visibleRowItemIDs: Set<String> {

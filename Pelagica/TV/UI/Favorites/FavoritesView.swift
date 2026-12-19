@@ -64,36 +64,50 @@ struct FavoritesView: View {
         }
     }
 
+    @ViewBuilder
     private func row(title: String, items: [BaseItemDto], hasMore: Bool, type: BaseItemKind) -> some View {
         let route = hasMore
             ? FavoritesSeeAllRoute(title: title, type: type.rawValue)
             : nil
-        return TVHomeShelfRow(
-            title: title,
-            horizontalInset: PelagicaTheme.screenInset,
-            items: items,
-            kind: .poster,
-            detailText: { item in
-                item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
-            },
-            titleFontSize: PelagicaTheme.rowHeadingSize,
-            showsSeeAll: route != nil,
-            focusRequest: 0,
-            isFocusEnabled: true,
-            client: appState.client,
-            displayScale: displayScale,
-            onFocus: { _ in },
-            onSelect: { navigationCoordinator.openItem($0) },
-            onSeeAll: {
-                if let route {
-                    navigationCoordinator.favoritesPath.append(route)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: PelagicaTheme.rowHeadingSize, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, PelagicaTheme.screenInset)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        PosterCard(
+                            item: item,
+                            subtitle: subtitle(for: item),
+                            client: appState.client,
+                            displayScale: displayScale,
+                            onFocus: { _ in },
+                            onSelect: { navigationCoordinator.openItem($0) }
+                        )
+                    }
+                    if let route {
+                        SeeAllCard {
+                            navigationCoordinator.favoritesPath.append(route)
+                        }
+                    }
                 }
+                .padding(.horizontal, PelagicaTheme.screenInset)
+                .padding(.vertical, 12)
             }
-        )
+            .scrollClipDisabled()
+            .focusSection()
+        }
+    }
+
+    private func subtitle(for item: BaseItemDto) -> String {
+        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
     }
 }
 
-/// Every favorite of one type as a grid, 6 cards per row.
+/// Every favorite of one type as a grid, using the same SwiftUI poster cards as Home.
 struct FavoritesSeeAllView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var navigation: TabNavigationCoordinator
@@ -120,16 +134,19 @@ struct FavoritesSeeAllView: View {
                     .padding(.top, 60)
                     .padding(.bottom, 32)
 
-                TVPosterGrid(
-                    items: model.items,
-                    isLoadingMore: model.isLoadingMore,
-                    prefetchThreshold: model.prefetchThreshold,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onSelect: { navigation.openItem($0) },
-                    onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView {
+                    PosterGrid(
+                        items: model.items,
+                        isLoadingMore: model.isLoadingMore,
+                        prefetchThreshold: model.prefetchThreshold,
+                        client: appState.client,
+                        displayScale: displayScale,
+                        onSelect: { navigation.openItem($0) },
+                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
+                    )
+                    .scrollClipDisabled()
+                    .padding(.bottom, 60)
+                }
             }
         }
         .task {
@@ -137,6 +154,7 @@ struct FavoritesSeeAllView: View {
             await model.reload()
         }
     }
+
 }
 
 #Preview {
