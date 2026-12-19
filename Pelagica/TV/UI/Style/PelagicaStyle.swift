@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import UIKit
 
 struct PelagicaHeader: View {
     var body: some View {

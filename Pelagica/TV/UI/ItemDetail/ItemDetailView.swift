@@ -2,6 +2,8 @@
 //  ItemDetailView.swift
 //  Pelagica
 //
+//  The tvOS item detail page, ported from Strimr.
+//
 
 import JellyfinAPI
 import SwiftUI
@@ -12,12 +14,11 @@ struct ItemDetailView: View {
     @Environment(\.displayScale) private var displayScale
 
     @StateObject private var model: ItemDetailModel
-
-    @Namespace private var heroNamespace
-    @Namespace private var seasonsNamespace
-    @Namespace private var episodesNamespace
+    @State private var focusedMedia: BaseItemDto?
+    @State private var contextualEpisodeID: String?
+    @State private var settleTask: Task<Void, Never>?
+    @State private var expandedSummaryMedia: BaseItemDto?
     @FocusState private var isPlayButtonFocused: Bool
-    @State private var showingVersions = false
 
     init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
         _model = StateObject(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
@@ -33,23 +34,83 @@ struct ItemDetailView: View {
         }
         .task {
             model.bind(appState: appState)
+            if focusedMedia == nil {
+                focusedMedia = model.item
+            }
             await model.load()
+        }
+        .onAppear {
+            if focusedMedia == nil {
+                focusedMedia = model.item
+            }
+        }
+        .onChange(of: model.item) { oldValue, newValue in
+            if focusedMedia == nil || focusedMedia?.id == oldValue.id {
+                focusedMedia = newValue
+            }
+        }
+        .onChange(of: model.episodes) { _, episodes in
+            guard let contextualEpisodeID else { return }
+            if let refreshed = episodes.first(where: { $0.id == contextualEpisodeID }) {
+                focusedMedia = refreshed
+            } else {
+                self.contextualEpisodeID = nil
+                if focusedMedia?.id == contextualEpisodeID {
+                    focusedMedia = nil
+                }
+            }
+        }
+        .onChange(of: model.selectedSeasonID) {
+            contextualEpisodeID = nil
+        }
+        .onDisappear {
+            settleTask?.cancel()
         }
         .fullScreenCover(item: $model.playbackTarget) { target in
             VideoPlayerView(target: target)
                 .ignoresSafeArea()
         }
-        .sheet(isPresented: $showingVersions) {
-            VersionPickerView(
-                versions: model.versions,
-                selectedID: model.selectedVersionID
-            ) { source in
-                model.selectedVersionID = source.id
-            }
-        }
         .onChange(of: model.playbackTarget == nil) { wasNilBefore, isNilNow in
             guard isNilNow, !wasNilBefore else { return }
+            contextualEpisodeID = nil
+            focusedMedia = model.item
             Task { await model.playbackEnded() }
+        }
+        .fullScreenCover(item: $expandedSummaryMedia) { media in
+            DetailSummaryView(
+                media: media,
+                title: media.detailPrimaryLabel,
+                logoURL: DetailArtwork.logoURL(for: media, client: appState.client, fallback: rootLogoURL),
+                secondaryLabel: media.detailSecondaryLabel,
+                facts: DetailFactsFormatter.facts(for: media),
+                client: appState.client
+            )
+        }
+        .alert(
+            DetailStrings.watchErrorTitle,
+            isPresented: Binding(
+                get: { model.watchActionErrorMessage != nil },
+                set: {
+                    if !$0 { model.watchActionErrorMessage = nil }
+                }
+            )
+        ) {
+            Button(DetailStrings.done) { model.watchActionErrorMessage = nil }
+        } message: {
+            Text(model.watchActionErrorMessage ?? "")
+        }
+        .alert(
+            DetailStrings.favoriteErrorTitle,
+            isPresented: Binding(
+                get: { model.favoriteActionErrorMessage != nil },
+                set: {
+                    if !$0 { model.favoriteActionErrorMessage = nil }
+                }
+            )
+        ) {
+            Button(DetailStrings.done) { model.favoriteActionErrorMessage = nil }
+        } message: {
+            Text(model.favoriteActionErrorMessage ?? "")
         }
     }
 
@@ -81,89 +142,230 @@ struct ItemDetailView: View {
 
     private var detailBody: some View {
         GeometryReader { proxy in
-            ZStack(alignment: .top) {
-                pageBackdrop
+            ZStack {
+                MediaHeroBackgroundView(item: heroMedia, client: appState.client)
 
                 ScrollView {
-                VStack(alignment: .leading, spacing: 40) {
-                    heroSection(height: proxy.size.height * 0.86)
-                        .focusScope(heroNamespace)
-                        .focusSection()
-
-                    if model.item.type == .series {
-                        ItemDetailEpisodesSection(
-                            seasons: model.seasons,
-                            selectedSeasonID: $model.selectedSeasonID,
-                            episodes: model.episodes,
-                            seasonsNamespace: seasonsNamespace,
-                            episodesNamespace: episodesNamespace,
-                            focusEpisodeID: model.rowFocusEpisodeID,
-                            pendingFocusEpisodeID: model.pendingFocusEpisodeID,
-                            playTargetEpisodeID: model.playTargetEpisodeID,
-                            onFocusHandled: model.clearPendingFocusEpisode,
-                            onPlayEpisode: model.startPlayback,
-                            onTogglePlayed: model.togglePlayed,
-                            onSelectSeason: { await model.loadEpisodes(seasonID: $0) }
+                    VStack(alignment: .leading, spacing: 32) {
+                        MediaHeroContentView(
+                            media: heroMedia,
+                            title: heroMedia.detailPrimaryLabel,
+                            logoURL: DetailArtwork.logoURL(for: heroMedia, client: appState.client, fallback: rootLogoURL),
+                            facts: DetailFactsFormatter.facts(for: heroMedia),
+                            badges: model.heroBadges(for: heroMedia),
+                            onExpandSummary: { expandedSummaryMedia = $0 },
+                            // A series previews its seasons and episodes, which fill different lines.
+                            reservedLines: showsEpisodes ? [.secondaryLabel, .facts, .summary] : []
                         )
-                    }
+                        .frame(maxWidth: proxy.size.width * 0.60, alignment: .leading)
 
-                    if let people = model.item.people, !people.isEmpty {
-                        ItemDetailsPeopleSection(people: people)
-                    }
+                        buttonsRow
 
-                    if !model.collectionItems.isEmpty {
-                        ItemDetailCollectionsSection(collectionItems: model.collectionItems)
-                    }
+                        DetailTrackPickers(model: model)
 
-                    if !model.similarItems.isEmpty {
-                        ItemDetailSimilarSection(items: model.similarItems)
+                        if showsEpisodes {
+                            ItemDetailEpisodesSection(
+                                model: model,
+                                client: appState.client,
+                                onEpisodePlay: { episode in
+                                    model.startPlayback(for: episode)
+                                },
+                                onEpisodePlayFromStart: { episode in
+                                    model.startPlayback(for: episode, fromStart: true)
+                                },
+                                onEpisodeFocus: { episode in
+                                    settle {
+                                        contextualEpisodeID = episode.id
+                                        focusedMedia = episode
+                                        Task { await model.loadTracks(for: episode) }
+                                    }
+                                },
+                                onSeasonFocus: { _ in
+                                    settle {
+                                        contextualEpisodeID = nil
+                                        focusedMedia = nil
+                                    }
+                                },
+                                onSeasonBlur: { _ in },
+                                onShowDetails: { episode in
+                                    navigationCoordinator.openItem(episode)
+                                }
+                            )
+                        }
+
+                        DetailCastSection(
+                            cast: model.cast,
+                            isLoading: model.isLoading
+                        ) { member in
+                            guard let personID = member.personID else { return }
+                            navigationCoordinator.openPerson(id: personID, name: member.name)
+                        }
+
+                        DetailExtrasSection(
+                            extras: model.extras,
+                            client: appState.client
+                        ) { extra in
+                            model.startPlayback(for: extra)
+                        }
+
+                        DetailRelatedHubsSection(
+                            items: model.similarItems,
+                            isLoading: model.isLoadingRelatedHubs,
+                            errorMessage: model.relatedHubsErrorMessage,
+                            client: appState.client
+                        ) { item in
+                            navigationCoordinator.openItem(item)
+                        }
                     }
                 }
-                .padding(.bottom, 60)
+                .defaultFocus($isPlayButtonFocused, true)
+            }
+        }
+    }
+
+    private var contextualEpisode: BaseItemDto? {
+        guard let contextualEpisodeID else { return nil }
+        return model.episodes.first(where: { $0.id == contextualEpisodeID })
+    }
+
+    private var showsEpisodes: Bool {
+        [.series, .season].contains(model.item.type)
+    }
+
+    private var heroMedia: BaseItemDto {
+        contextualEpisode ?? focusedMedia ?? model.item
+    }
+
+    private var rootLogoURL: URL? {
+        DetailArtwork.logoURL(for: model.item, client: appState.client)
+    }
+
+    private func settle(_ update: @escaping @MainActor () -> Void) {
+        settleTask?.cancel()
+        settleTask = Task {
+            try? await Task.sleep(for: Motion.heroFocusDelay)
+            guard !Task.isCancelled else { return }
+            update()
+        }
+    }
+
+    // MARK: - Actions
+
+    private var playButton: some View {
+        Button {
+            model.play()
+        } label: {
+            HStack(spacing: 12) {
+                PlayProgressIcon(progress: model.playProgress)
+                Text(model.playLabel)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                if let remainingTime = model.playSubtitle {
+                    Text(verbatim: "· \(remainingTime)")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
-            .ignoresSafeArea()
+            .font(.facts.weight(.semibold))
+            .padding(.horizontal, 12)
         }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        // Kept enabled while a series resolves its next episode, so the initial focus can land on it.
+        .focused($isPlayButtonFocused)
     }
 
-    private var pageBackdrop: some View {
-        ItemDetailBackdrop(item: model.item)
-    }
+    private var buttonsRow: some View {
+        HStack(spacing: 16) {
+            playButton
 
-    private func heroSection(height: CGFloat) -> some View {
-        ItemDetailHeroSection(
-            item: model.item,
-            height: height,
-            isFavorite: model.isFavorite,
-            isTogglingFavorite: model.isTogglingFavorite,
-            isPlayed: model.isPlayed,
-            isTogglingPlayed: model.isTogglingPlayed,
-            playLabel: model.playLabel,
-            playProgress: model.playProgress,
-            playSubtitle: model.playSubtitle,
-            // Movies and episodes are the items that play directly; series and box sets play a child.
-            showsVersionButton: model.item.type == .movie || model.item.type == .episode,
-            onShowVersions: showVersions,
-            namespace: heroNamespace,
-            isPlayButtonFocused: $isPlayButtonFocused,
-            onPlay: model.play,
-            onToggleFavorite: model.toggleFavorite,
-            onTogglePlayed: model.toggleItemPlayed
-        )
-    }
+            if model.showsPlayFromStartButton {
+                playFromStartButton
+            }
 
-    /// Fetches the versions on the first press only, then opens the picker.
-    private func showVersions() {
-        guard !model.isLoadingVersions else { return }
-        Task {
-            await model.loadVersionsIfNeeded()
-            if model.versions.count > 1 { showingVersions = true }
+            watchStatusButton
+
+            if model.shouldShowFavoriteButton {
+                favoriteButton
+            }
         }
+        // Full width so moving up from the right side of a rail below still lands on an action.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
     }
 
+    private var playFromStartButton: some View {
+        Button {
+            model.playFromStart()
+        } label: {
+            DetailRoundIcon(systemImage: "arrow.counterclockwise")
+        }
+        .detailRoundButtonStyle()
+        .accessibilityLabel(Text(DetailStrings.playFromStart))
+    }
+
+    private var watchStatusButton: some View {
+        Button {
+            if model.shouldShowBothWatchActions {
+                Task { await model.setPlayed(model.item, played: true) }
+            } else {
+                model.toggleWatchStatus()
+            }
+        } label: {
+            DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
+        }
+        .detailRoundButtonStyle()
+        .disabled(model.isLoading || model.isUpdatingWatchStatus)
+        .accessibilityLabel(Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle))
+    }
+
+    private var favoriteButton: some View {
+        Button {
+            model.toggleFavorite()
+        } label: {
+            DetailRoundIcon(
+                systemImage: model.favoriteActionIcon,
+                isLoading: model.isUpdatingFavorite(itemID: model.item.id)
+            )
+        }
+        .detailRoundButtonStyle()
+        .disabled(model.isLoading || model.isUpdatingFavorite(itemID: model.item.id))
+        .accessibilityLabel(Text(model.favoriteActionTitle))
+    }
+
+}
+
+/// Icon of a round button beside Play. A fixed box keeps every circle the same size, a little shorter than Play,
+/// whatever the glyph's own height.
+private struct DetailRoundIcon: View {
+    let systemImage: String
+    var isLoading = false
+
+    var body: some View {
+        ZStack {
+            Image(systemName: systemImage)
+                .font(.system(size: 22, weight: .semibold))
+                .opacity(isLoading ? 0 : 1)
+            if isLoading {
+                ProgressView()
+                    .scaleEffect(0.5)
+            }
+        }
+        .frame(width: 28, height: 28)
+    }
+}
+
+private extension View {
+    /// Round icon button beside Play; the system bordered style keeps the native tvOS focus lift.
+    func detailRoundButtonStyle() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .controlSize(.regular)
+    }
 }
 
 #Preview {
     ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
         .environmentObject(AppState())
+        .environmentObject(TabNavigationCoordinator())
 }

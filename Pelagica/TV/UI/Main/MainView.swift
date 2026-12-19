@@ -2,6 +2,8 @@
 //  MainView.swift
 //  Pelagica
 //
+//  The top-level tabs use Strimr's native SwiftUI sidebar setup.
+//
 
 import JellyfinAPI
 import SwiftUI
@@ -10,45 +12,48 @@ struct MainView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var subtitleStyleStore = SubtitleStyleStore()
     @StateObject private var navigationCoordinator = TabNavigationCoordinator()
-    @State private var heroFocusToken = 0
-    @State private var isTopBarFocused = false
-    @State private var isHomeShowcase = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        Group {
-            ZStack(alignment: .top) {
-                page
-                TopNavBar(
-                    selection: tabSelection,
-                    onDown: { heroFocusToken += 1 },
-                    onFocusChange: { isTopBarFocused = $0 }
-                )
-                // Hide the top bar while a detail page is pushed: it fades
-                // out and rises 12 pt, takes no focus, and the page gets its top
-                // space back.
-                .opacity(isTopBarHidden ? 0 : 1)
-                .offset(y: isTopBarHidden ? -PelagicaTheme.topBarHiddenOffset : 0)
-                .disabled(isTopBarHidden || isHomeShowcase)
-                .allowsHitTesting(!isTopBarHidden)
-                .accessibilityHidden(isTopBarHidden)
-                .animation(PelagicaTheme.topBarAnimation, value: isTopBarHidden)
+        TabView(selection: tabSelection) {
+            Tab(Strings.Home.title, systemImage: "house.fill", value: MainTab.home) {
+                HomeTabView()
             }
-            // Menu is ours at every depth. The bar can take focus while a page is still
-            // pushed, and a missing handler there lets Menu fall through to the system, which
-            // quits the app.
-            .onExitCommand(perform: handleExitCommand)
-            .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
-                VideoPlayerView(target: target)
-                    .ignoresSafeArea()
+
+            Tab(Strings.Favorites.title, systemImage: "bookmark.fill", value: MainTab.favorites) {
+                FavoritesView()
             }
-            .onChange(of: appState.pendingDeepLink, initial: true) { _, link in
-                guard let link else { return }
-                appState.pendingDeepLink = nil
-                Task { await navigationCoordinator.open(link, appState: appState) }
+
+            Tab(Strings.Common.search, systemImage: "magnifyingglass", value: MainTab.search, role: .search) {
+                SearchTabView()
+            }
+
+            Tab(Strings.Settings.title, systemImage: "gearshape.fill", value: MainTab.settings) {
+                SettingsView()
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
+        .onExitCommand(perform: handleExitCommand)
+        .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
+            VideoPlayerView(target: target)
+                .ignoresSafeArea()
+        }
+        .onChange(of: appState.pendingDeepLink, initial: true) { _, link in
+            guard let link else { return }
+            appState.pendingDeepLink = nil
+            Task { await navigationCoordinator.open(link, appState: appState) }
+        }
         .background(PelagicaBackground())
+        .background {
+            TabBarBackPressHandler(
+                canGoBack: {
+                    navigationCoordinator.playbackTarget == nil && selectedPathCanGoBack
+                },
+                goBack: {
+                    goBackFromTabBar()
+                }
+            )
+        }
         .environmentObject(navigationCoordinator)
         .environmentObject(subtitleStyleStore)
         .task {
@@ -69,30 +74,7 @@ struct MainView: View {
         }
     }
 
-    @ViewBuilder
-    private var page: some View {
-        switch navigationCoordinator.selectedTab {
-        case .home:
-            HomeTabView(
-                heroFocusToken: heroFocusToken,
-                isTopBarFocused: isTopBarFocused,
-                onShowcaseChange: { isHomeShowcase = $0 }
-            )
-        case .favorites:
-            FavoritesView()
-                .padding(.top, isTopBarHidden ? 0 : PelagicaTheme.topBarContentTopInset)
-        case .search:
-            SearchTabView()
-                .padding(.top, isTopBarHidden ? 0 : PelagicaTheme.topBarContentTopInset)
-        case .settings:
-            // Settings keeps the top inset on subpages.
-            SettingsView()
-                .padding(.top, PelagicaTheme.topBarContentTopInset)
-        }
-    }
-
-    /// A pushed detail page hides the top bar.
-    private var isTopBarHidden: Bool {
+    private var selectedPathCanGoBack: Bool {
         switch navigationCoordinator.selectedTab {
         case .home: !navigationCoordinator.homePath.isEmpty
         case .favorites: !navigationCoordinator.favoritesPath.isEmpty
@@ -101,8 +83,7 @@ struct MainView: View {
         }
     }
 
-    /// Re-choosing the open tab pops it to its root, so a pushed page never sits under the bar
-    /// where Menu has nothing to pop and quits the app.
+    /// Re-choosing the open tab pops it to its root.
     private var tabSelection: Binding<MainTab> {
         Binding(
             get: { navigationCoordinator.selectedTab },
@@ -126,6 +107,19 @@ struct MainView: View {
             if navigationCoordinator.searchPath.isEmpty { navigationCoordinator.selectedTab = .home } else { navigationCoordinator.searchPath.removeLast() }
         case .settings:
             goBackToRoot()
+        }
+    }
+
+    private func goBackFromTabBar() {
+        switch navigationCoordinator.selectedTab {
+        case .home:
+            navigationCoordinator.homePath.removeLast()
+        case .favorites:
+            navigationCoordinator.favoritesPath.removeLast()
+        case .search:
+            navigationCoordinator.searchPath.removeLast()
+        case .settings:
+            break
         }
     }
 

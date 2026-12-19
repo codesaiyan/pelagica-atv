@@ -70,8 +70,14 @@ final class NowPlayingPublisher {
     }
 
     func setArtwork(_ image: UIImage?) {
-        info[MPMediaItemPropertyArtwork] = image.map { image in MPMediaItemArtwork(boundsSize: image.size) { _ in image } }
+        info[MPMediaItemPropertyArtwork] = image.map(Self.makeArtwork)
         publish()
+    }
+
+    /// MediaPlayer may ask for the artwork from a background queue, so its handler
+    /// must not inherit this type's main-actor isolation.
+    private nonisolated static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
     func updateTimeline(elapsed: TimeInterval, duration: TimeInterval, isPlaying: Bool) {

@@ -53,6 +53,7 @@ enum TVHomeShelfMetrics {
 struct TVHomeShelfRow: View {
     let title: String
     let horizontalInset: CGFloat
+    var trailingInset: CGFloat? = nil
     let items: [BaseItemDto]
     let kind: TVHomeShelfKind
     let detailText: (BaseItemDto) -> String
@@ -83,7 +84,8 @@ struct TVHomeShelfRow: View {
                     .font(.system(size: titleFontSize, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .padding(.horizontal, horizontalInset)
+                    .padding(.leading, horizontalInset)
+                    .padding(.trailing, trailingInset ?? horizontalInset)
             }
 
             TVHomeShelf(
@@ -93,6 +95,7 @@ struct TVHomeShelfRow: View {
                 showsSeeAll: showsSeeAll,
                 itemHeight: contentHeight,
                 horizontalInset: horizontalInset,
+                trailingInset: trailingInset ?? horizontalInset,
                 focusRequest: focusRequest,
                 isFocusEnabled: isFocusEnabled,
                 rowFocus: rowFocus,
@@ -115,6 +118,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
     let showsSeeAll: Bool
     let itemHeight: CGFloat
     let horizontalInset: CGFloat
+    var trailingInset: CGFloat? = nil
     let focusRequest: Int
     let isFocusEnabled: Bool
     var rowFocus: HomeRowsFocusCoordinator? = nil
@@ -134,6 +138,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             showsSeeAll: showsSeeAll,
             itemHeight: itemHeight,
             horizontalInset: horizontalInset,
+            trailingInset: trailingInset ?? horizontalInset,
             focusRequest: focusRequest,
             isFocusEnabled: isFocusEnabled,
             rowFocus: rowFocus,
@@ -155,6 +160,7 @@ struct TVHomeShelf: UIViewControllerRepresentable {
             showsSeeAll: showsSeeAll,
             itemHeight: itemHeight,
             horizontalInset: horizontalInset,
+            trailingInset: trailingInset ?? horizontalInset,
             focusRequest: focusRequest,
             isFocusEnabled: isFocusEnabled,
             rowFocus: rowFocus,
@@ -199,6 +205,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var focusAttempts = 0
     private var lastLayoutWidth: CGFloat = -1
     private var lastInset: CGFloat = -1
+    private var lastTrailingInset: CGFloat = -1
     private var lastItemHeight: CGFloat = -1
     private var lastKind: TVHomeShelfKind = .poster
 
@@ -207,6 +214,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     private var showsSeeAll = false
     private var itemHeight: CGFloat = TVHomeShelfMetrics.posterHeight
     private var horizontalInset: CGFloat = 0
+    private var trailingInset: CGFloat = 0
     private var isFocusEnabled = true
     private var client: JellyfinClient?
     private var displayScale: CGFloat = 1
@@ -320,6 +328,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         showsSeeAll: Bool,
         itemHeight: CGFloat,
         horizontalInset: CGFloat,
+        trailingInset: CGFloat,
         focusRequest: Int,
         isFocusEnabled: Bool,
         rowFocus: HomeRowsFocusCoordinator?,
@@ -332,9 +341,11 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
     ) {
         let layoutChanged = abs(lastItemHeight - itemHeight) > 0.5
             || abs(lastInset - horizontalInset) > 0.5
+            || abs(lastTrailingInset - trailingInset) > 0.5
             || lastKind != kind
         lastItemHeight = itemHeight
         lastInset = horizontalInset
+        lastTrailingInset = trailingInset
         lastKind = kind
 
         let previousEntries = entries
@@ -346,6 +357,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
         self.showsSeeAll = showsSeeAll
         self.itemHeight = itemHeight
         self.horizontalInset = horizontalInset
+        self.trailingInset = trailingInset
         self.isFocusEnabled = isFocusEnabled
         self.client = client
         self.displayScale = displayScale
@@ -525,7 +537,7 @@ final class TVHomeShelfViewController: UIViewController, UICollectionViewDelegat
                 top: TVHomeShelfMetrics.railVerticalPadding,
                 leading: self.horizontalInset,
                 bottom: TVHomeShelfMetrics.railVerticalPadding,
-                trailing: self.horizontalInset
+                trailing: self.trailingInset
             )
             return section
         }

@@ -427,14 +427,21 @@ actor MirrorDatabase {
     private func upsertRanked(_ records: [MirrorItemRecord], column: String, reset: String, fetchStartedAt: Date) async -> Bool {
         let millis = Int64((fetchStartedAt.timeIntervalSince1970 * 1000).rounded(.down))
         pendingLocalWrites = pendingLocalWrites.filter { $0.value > Date() }
-        let records = records.filter { record in
-            guard let until = pendingLocalWrites[record.id] else { return true }
-            return until <= fetchStartedAt
-        }
+        let pending = Set(pendingLocalWrites.filter { $0.value > fetchStartedAt }.keys)
         let result = await writeResult { db -> Bool in
             try db.execute(sql: reset)
             var changed = db.changesCount > 0
             for (index, record) in records.enumerated() {
+                if pending.contains(record.id) {
+                    // Keep local user data during the pending-write window, but still assign
+                    // the server's rank so the item stays in Continue Watching.
+                    try db.execute(
+                        sql: "UPDATE items SET \(column) = ? WHERE id = ?",
+                        arguments: [index, record.id]
+                    )
+                    if db.changesCount > 0 { changed = true }
+                    continue
+                }
                 let ranked: MirrorItemRecord
                 if column == "resume_rank" {
                     ranked = MirrorItemRecord(

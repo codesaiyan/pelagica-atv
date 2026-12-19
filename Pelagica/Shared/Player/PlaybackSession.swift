@@ -32,6 +32,8 @@ final class PlaybackSession: ObservableObject {
 
     private let initialItemID: String?
     private let initialMediaSourceID: String?
+    private let initialAudioStreamIndex: Int?
+    private let initialSubtitleOverride: PlaybackSubtitleOverride?
     private let queue: [BaseItemDto]
     private let initialQueueIndex: Int
     private var queueIndex: Int
@@ -50,10 +52,20 @@ final class PlaybackSession: ObservableObject {
 
     private var appState: AppState?
 
-    init(item: BaseItemDto, startTicks: Int = 0, mediaSourceID: String? = nil, queue: [BaseItemDto] = [], queueIndex: Int = 0) {
+    init(
+        item: BaseItemDto,
+        startTicks: Int = 0,
+        mediaSourceID: String? = nil,
+        audioStreamIndex: Int? = nil,
+        subtitleOverride: PlaybackSubtitleOverride? = nil,
+        queue: [BaseItemDto] = [],
+        queueIndex: Int = 0
+    ) {
         currentItem = item
         initialItemID = item.id
         initialMediaSourceID = mediaSourceID
+        initialAudioStreamIndex = audioStreamIndex
+        initialSubtitleOverride = subtitleOverride
         self.queue = queue
         self.queueIndex = queueIndex
         initialQueueIndex = queueIndex
@@ -85,8 +97,15 @@ final class PlaybackSession: ObservableObject {
         selectedSubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
         controller.setNowPlayingArtwork(nil)
-        let ticks = currentItem.id == initialItemID && queueIndex == initialQueueIndex ? startTicks : 0
-        async let playback: Void = resolvePlayback(atTicks: ticks, mediaSourceID: initialMediaSourceID, applyServerDefaults: true)
+        let isInitial = currentItem.id == initialItemID && queueIndex == initialQueueIndex
+        let ticks = isInitial ? startTicks : 0
+        async let playback: Void = resolvePlayback(
+            atTicks: ticks,
+            audioStreamIndex: isInitial ? initialAudioStreamIndex : nil,
+            subtitleOverride: isInitial ? initialSubtitleOverride : nil,
+            mediaSourceID: isInitial ? initialMediaSourceID : nil,
+            applyServerDefaults: true
+        )
         async let segments: Void = fetchSkippableSegments()
         async let artwork: Void = loadNowPlayingArtwork()
         _ = await (playback, segments, artwork)
@@ -325,6 +344,7 @@ final class PlaybackSession: ObservableObject {
         atTicks ticks: Int,
         audioStreamIndex: Int? = nil,
         subtitleStreamIndex: Int? = nil,
+        subtitleOverride: PlaybackSubtitleOverride? = nil,
         mediaSourceID: String? = nil,
         applyServerDefaults: Bool = false
     ) async {
@@ -334,10 +354,15 @@ final class PlaybackSession: ObservableObject {
         }
 
         let allowDirect = !didFallBackToTranscode
+        let requestSubtitleIndex: Int? = switch subtitleOverride {
+        case .off: -1
+        case let .stream(index): index
+        case nil: subtitleStreamIndex
+        }
         // A warmed answer already exists for a fresh start of the next episode.
         let warmed = warmedNextEpisode.flatMap { warmed -> PlaybackInfoResponse? in
             warmed.itemID == itemID && ticks == 0 && mediaSourceID == nil
-                && audioStreamIndex == nil && subtitleStreamIndex == nil && allowDirect
+                && audioStreamIndex == nil && requestSubtitleIndex == nil && allowDirect
                 ? warmed.info : nil
         }
         do {
@@ -352,7 +377,7 @@ final class PlaybackSession: ObservableObject {
                     maxStreamingBitrate: Self.maxStreamingBitrate,
                     startTimeTicks: ticks,
                     audioStreamIndex: audioStreamIndex,
-                    subtitleStreamIndex: subtitleStreamIndex,
+                    subtitleStreamIndex: requestSubtitleIndex,
                     mediaSourceID: mediaSourceID,
                     enableDirectPlay: allowDirect,
                     enableDirectStream: allowDirect,
@@ -371,7 +396,7 @@ final class PlaybackSession: ObservableObject {
                     maxStreamingBitrate: Self.maxStreamingBitrate,
                     mediaSourceID: mediaSourceID,
                     startTimeTicks: ticks,
-                    subtitleStreamIndex: subtitleStreamIndex,
+                    subtitleStreamIndex: requestSubtitleIndex,
                     userID: userID
                 )
                 )).value
@@ -417,7 +442,14 @@ final class PlaybackSession: ObservableObject {
             subtitleStreams = mediaStreams.filter { $0.type == .subtitle }
             let serverAudioIndex = mediaSource.defaultAudioStreamIndex ?? audioStreams.first?.index
             selectedAudioStreamIndex = audioStreamIndex ?? serverAudioIndex
-            if applyServerDefaults {
+            if let subtitleOverride {
+                switch subtitleOverride {
+                case .off:
+                    selectedSubtitleStreamIndex = nil
+                case let .stream(index):
+                    selectedSubtitleStreamIndex = subtitleStreams.contains { $0.index == index } ? index : nil
+                }
+            } else if applyServerDefaults {
                 let defaultIndex = mediaSource.defaultSubtitleStreamIndex ?? -1
                 selectedSubtitleStreamIndex = subtitleStreams.contains { $0.index == defaultIndex } ? defaultIndex : nil
 
@@ -450,10 +482,24 @@ final class PlaybackSession: ObservableObject {
             currentMediaSource = mediaSource
             currentPlaySessionID = info.playSessionID
             playMethod = method
-            burnedInSubtitleStreamIndex = method == .transcode ? subtitleStreamIndex : nil
+            if method == .transcode {
+                if let subtitleOverride {
+                    if case let .stream(index) = subtitleOverride,
+                       let stream = subtitleStreams.first(where: { $0.index == index }),
+                       requiresBurnIn(stream) {
+                        burnedInSubtitleStreamIndex = index
+                    } else {
+                        burnedInSubtitleStreamIndex = nil
+                    }
+                } else {
+                    burnedInSubtitleStreamIndex = subtitleStreamIndex
+                }
+            } else {
+                burnedInSubtitleStreamIndex = nil
+            }
 
             var selectedSubtitle = subtitleStreams.first { $0.index == selectedSubtitleStreamIndex }
-            if method == .transcode, applyServerDefaults, let stream = selectedSubtitle, requiresBurnIn(stream) {
+            if method == .transcode, applyServerDefaults, subtitleOverride == nil, let stream = selectedSubtitle, requiresBurnIn(stream) {
                 // A default image subtitle can't be attached to a transcode after the fact
                 selectedSubtitle = nil
                 selectedSubtitleStreamIndex = nil

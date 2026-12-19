@@ -19,6 +19,8 @@ struct VideoPlayerView: View {
             item: target.item,
             startTicks: target.startTicks,
             mediaSourceID: target.mediaSourceID,
+            audioStreamIndex: target.audioStreamIndex,
+            subtitleOverride: target.subtitleOverride,
             queue: target.queue,
             queueIndex: target.queueIndex
         ))
