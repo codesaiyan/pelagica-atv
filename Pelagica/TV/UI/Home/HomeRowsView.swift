@@ -279,13 +279,6 @@ private struct HomeLandscapeCard: View {
 
     private var width: CGFloat { PelagicaTheme.continueWatchingWidth }
     private var height: CGFloat { width / PelagicaTheme.landscapeAspectRatio }
-    private var progress: CGFloat? {
-        guard
-            let runtime = item.runTimeTicks, runtime > 0,
-            let position = item.userData?.playbackPositionTicks
-        else { return nil }
-        return min(max(CGFloat(position) / CGFloat(runtime), 0), 1)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
@@ -317,19 +310,6 @@ private struct HomeLandscapeCard: View {
                 }
             } else {
                 Color.white.opacity(0.06)
-            }
-
-            if let progress {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Color.black.opacity(0.4)
-                        Color.white
-                            .frame(width: proxy.size.width * progress)
-                    }
-                }
-                .frame(height: 6)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .allowsHitTesting(false)
             }
         }
         .frame(width: width, height: height)

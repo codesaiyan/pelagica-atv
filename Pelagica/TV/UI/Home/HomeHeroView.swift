@@ -384,12 +384,12 @@ struct HomeHeroActionsView: View {
     private func buttonView(_ button: HomeHeroButton) -> some View {
         switch button {
         case .details:
-            heroPill(.details, action: onOpenDetails) {
-                HStack(spacing: 16) {
-                    Image(systemName: "info.circle")
-                    Text(Strings.Home.details)
-                }
+            heroPill(.details, isIconOnly: true, action: onOpenDetails) {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 28, weight: .semibold))
+                    .frame(width: 34, height: 34)
             }
+            .accessibilityLabel(Text(Strings.Home.details))
 
         case .watchlist:
             heroPill(.watchlist, isIconOnly: true, action: model.toggleFavorite) {
