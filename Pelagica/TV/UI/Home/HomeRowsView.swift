@@ -211,7 +211,7 @@ struct HomeRowsView: View {
     }
 
     private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
                 content()
             }
@@ -219,6 +219,7 @@ struct HomeRowsView: View {
             .padding(.trailing, trailingInset)
             .padding(.vertical, 12)
         }
+        .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .focusSection()
     }

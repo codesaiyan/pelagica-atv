@@ -95,12 +95,9 @@ This document lists places where the current code does not follow the repository
 
 - Enumerated loops now pass the sequence directly to `ForEach` with `id: \.element.id`.
 
-### 16. `showsIndicators: false` instead of `.scrollIndicators(.hidden)`
+### 16. `showsIndicators: false` instead of `.scrollIndicators(.hidden)` (resolved)
 
-- `Pelagica/TV/UI/Home/HomeRowsView.swift:214`
-- `Pelagica/TV/UI/Favorites/FavoritesView.swift:80`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailEpisodesSection.swift:59` and `:115`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailCastSection.swift:52`, `:157`, `:224`
+- Replaced all `showsIndicators: false` arguments with `.scrollIndicators(.hidden)`.
 
 ### 17. `ScrollViewReader`
 

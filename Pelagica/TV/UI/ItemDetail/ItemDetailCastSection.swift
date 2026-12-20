@@ -49,7 +49,7 @@ struct CastCarousel: View {
     let onSelectPerson: (DetailCastMember) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: LayoutMetrics.railSpacing(for: .portrait)) {
                 ForEach(cast) { member in
                     DetailCastCard(
@@ -60,6 +60,7 @@ struct CastCarousel: View {
             }
             .padding(.vertical, LayoutMetrics.railVerticalInset)
         }
+        .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .focusSection()
     }
@@ -155,7 +156,7 @@ struct DetailCastCard: View {
 
 struct CastSkeleton: View {
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: LayoutMetrics.railSpacing(for: .portrait)) {
                 ForEach(0 ..< 8, id: \.self) { _ in
                     VStack(spacing: LayoutMetrics.cardLabelSpacing) {
@@ -174,6 +175,7 @@ struct CastSkeleton: View {
             }
             .padding(.vertical, LayoutMetrics.railVerticalInset)
         }
+        .scrollIndicators(.hidden)
         .scrollDisabled(true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DetailStrings.loading))
@@ -222,7 +224,7 @@ struct DetailRelatedHubsSection: View {
         } else {
             VStack(alignment: .leading, spacing: 20) {
                 MediaHubSection(title: DetailStrings.similarTitle) {
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    ScrollView(.horizontal) {
                         LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
                             ForEach(items) { item in
                                 PosterCard(
@@ -236,6 +238,7 @@ struct DetailRelatedHubsSection: View {
                         }
                         .padding(.vertical, 12)
                     }
+                    .scrollIndicators(.hidden)
                     .scrollClipDisabled()
                     .focusSection()
                 }

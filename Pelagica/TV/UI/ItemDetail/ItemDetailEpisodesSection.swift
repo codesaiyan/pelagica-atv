@@ -56,7 +56,7 @@ struct ItemDetailEpisodesSection: View {
             Text(DetailStrings.noSeasons)
                 .foregroundStyle(.secondary)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 HStack(spacing: LayoutMetrics.chipSpacing) {
                     ForEach(model.seasons.enumerated(), id: \.element.id) { _, season in
                         SeasonPillButton(
@@ -76,6 +76,7 @@ struct ItemDetailEpisodesSection: View {
                 }
                 .padding(.vertical, 4)
             }
+            .scrollIndicators(.hidden)
             .scrollClipDisabled()
             .focusSection()
         }
@@ -112,7 +113,7 @@ struct ItemDetailEpisodesSection: View {
                 .foregroundStyle(.secondary)
         } else {
             ScrollViewReader { scrollProxy in
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: episodeSpacing) {
                         ForEach(model.episodes) { episode in
                             EpisodeArtworkCard(
@@ -147,6 +148,7 @@ struct ItemDetailEpisodesSection: View {
                     .padding(.vertical, 12)
                     .padding(.vertical, 4)
                 }
+                .scrollIndicators(.hidden)
                 .scrollClipDisabled()
                 .task(id: EpisodePositionTrigger(
                     episodeIDs: model.episodes.compactMap(\.id),

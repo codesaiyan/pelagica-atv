@@ -78,7 +78,7 @@ struct FavoritesView: View {
                 .lineLimit(1)
                 .padding(.horizontal, PelagicaTheme.screenInset)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
                     ForEach(items.enumerated(), id: \.element.id) { _, item in
                         PosterCard(
@@ -98,6 +98,7 @@ struct FavoritesView: View {
                 .padding(.horizontal, PelagicaTheme.screenInset)
                 .padding(.vertical, 12)
             }
+            .scrollIndicators(.hidden)
             .scrollClipDisabled()
             .focusSection()
         }
