@@ -59,7 +59,7 @@ struct PosterCard: View {
             }
             .frame(width: width, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
@@ -201,7 +201,7 @@ struct HomeLandscapeCard: View {
             }
             .frame(width: width, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
@@ -347,7 +347,7 @@ struct SeeAllCard: View {
             .scaleEffect(isFocused ? 1.05 : 1)
             .animation(.easeOut(duration: 0.15), value: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)

@@ -209,8 +209,9 @@ struct SeasonPillButton: View {
             }
             .chipAppearance(isSelected: isSelected, isFocused: isFocused)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .focused($isFocused)
+        .focusEffectDisabled()
         .onChange(of: isFocused) { _, focused in
             if focused {
                 onFocus()

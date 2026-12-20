@@ -73,6 +73,7 @@ This document lists places where the current code does not follow the repository
 ### 12. `onTapGesture` used for plain actions (resolved)
 
 - Replaced plain-action `onTapGesture` handlers with `Button` controls.
+- Card buttons use `PlainActionButtonStyle` and `.focusEffectDisabled()` so tvOS does not draw a white focus plate.
 
 ### 13. Icon-only button labels (resolved)
 

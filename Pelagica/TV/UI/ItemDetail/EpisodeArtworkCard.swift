@@ -40,8 +40,9 @@ struct EpisodeArtworkCard: View {
             }
             .frame(width: width, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .focused($isFocused)
+        .focusEffectDisabled()
         .contextMenu {
             Button(action: onShowDetails) {
                 Label(DetailStrings.showDetails, systemImage: "info.circle")

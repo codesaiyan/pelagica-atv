@@ -81,8 +81,9 @@ struct DetailCastCard: View {
                 content
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlainActionButtonStyle())
             .focused($isFocused)
+            .focusEffectDisabled()
         } else {
             content
         }

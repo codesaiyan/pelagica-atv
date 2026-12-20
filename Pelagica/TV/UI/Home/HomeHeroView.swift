@@ -276,7 +276,7 @@ struct HomeHeroActionsView: View {
                 .animation(.easeOut(duration: 0.16), value: selected)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainActionButtonStyle())
         .focused(focusedButton, equals: button)
         .focusEffectDisabled()
     }
