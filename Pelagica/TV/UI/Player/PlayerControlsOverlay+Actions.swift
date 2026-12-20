@@ -46,48 +46,6 @@ extension PlayerControlsOverlay {
 
     // MARK: Track panel
 
-    /// An in-overlay replacement for `Menu`: a system menu takes focus out of this view tree and
-    /// doesn't reliably hand it back, which leaves the remote's commands with nowhere to go.
-    func trackPanel(_ panel: TrackPanel) -> some View {
-        let options = trackOptions(for: panel)
-        let selected = selectedIndex(for: panel)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
-                ForEach(options) { option in
-                    Button {
-                        select(option, in: panel)
-                    } label: {
-                        HStack(spacing: LayoutSpacing.regular) {
-                            Image(systemName: "checkmark")
-                                .opacity(option.streamIndex == selected ? 1 : 0)
-                            Text(option.title)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    .buttonStyle(TrackOptionButtonStyle())
-                    .focused($focusedField, equals: .trackOption(option.streamIndex))
-                }
-            }
-            .padding(LayoutSpacing.regular)
-        }
-        .scrollClipDisabled()
-        .frame(width: 640)
-        .frame(maxHeight: 560)
-        .fixedSize(horizontal: false, vertical: true)
-        .background {
-            if DeviceCapabilities.usesSolidEffects {
-                RoundedRectangle(cornerRadius: 24)
-                    .fill(Color.black.opacity(0.82))
-            } else {
-                RoundedRectangle(cornerRadius: 24)
-                    .fill(.ultraThinMaterial)
-            }
-        }
-        .clipped()
-        .focusSection()
-    }
-
     func trackOptions(for panel: TrackPanel) -> [TrackOption] {
         switch panel {
         case .audio:

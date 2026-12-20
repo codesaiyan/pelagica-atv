@@ -37,6 +37,13 @@ struct PlayerControlsOverlay: View {
     enum TrackPanel {
         case audio
         case subtitles
+
+        var title: String {
+            switch self {
+            case .audio: Strings.Player.audiotracks
+            case .subtitles: Strings.Common.subtitles
+            }
+        }
     }
 
     struct TrackOption: Identifiable {
@@ -57,11 +64,12 @@ struct PlayerControlsOverlay: View {
     @State var isTouchScrubbing = false
 
     static let jumpSeconds: TimeInterval = 10
-    static let autoHideDelay: Duration = .seconds(5)
+    static let autoHideDelay: Duration = .seconds(3)
     /// How long the scrub position rests before it's committed
     static let scrubCommitDelay: Duration = .seconds(0.8)
     static let holdTickInterval: Duration = .milliseconds(200)
     static let swipeMoveCommandGrace: Duration = .milliseconds(400)
+    private static let controlsBackgroundHeight: CGFloat = 520
 
     /// Seconds to move per tick while an arrow is held, speeding up the longer it's held.
     static func holdStep(after held: Duration) -> TimeInterval {
@@ -74,26 +82,35 @@ struct PlayerControlsOverlay: View {
 
     var body: some View {
         ZStack {
+            // The system player darkens only the lower part of the video, where its controls sit.
             LinearGradient(
-                colors: [.black.opacity(0.75), .clear, .clear, .black.opacity(0.85)],
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.45), location: 0.55),
+                    .init(color: .black.opacity(0.7), location: 1)
+                ],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            .frame(height: Self.controlsBackgroundHeight)
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea()
             .opacity(controlsVisible ? 1 : 0)
 
             if controller.isBuffering {
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(1.4)
-            }
-
-            if !controller.isBuffering && !controller.isPlaying {
-                Image(systemName: "pause.fill")
-                    .foregroundStyle(.white)
-                    .padding(LayoutSpacing.regular)
-                    .background(.black.opacity(0.6), in: .circle)
-                    .scaleEffect(2)
+                VStack(spacing: LayoutSpacing.none) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: LayoutSpacing.snug) {
+                        ProgressView()
+                            .tint(.white)
+                        Text(Strings.Player.buffering)
+                            .font(.sectionLabel)
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    }
+                }
+                .padding(.bottom, LayoutSpacing.roomy)
             }
 
             if showsPlaybackInfo, let playbackInfo {
@@ -106,36 +123,26 @@ struct PlayerControlsOverlay: View {
             }
 
             VStack(alignment: .leading, spacing: LayoutSpacing.none) {
-                PlayerControlsHeaderView(title: title, subtitle: subtitle)
-                    .opacity(controlsVisible ? 1 : 0)
-                Spacer()
-                HStack(alignment: .bottom) {
-                    if let openPanel, controlsVisible {
-                        trackPanel(openPanel)
-                            .padding(.bottom, LayoutSpacing.large)
-                            .transition(.opacity)
+                Spacer(minLength: 0)
+                if let openPanel, controlsVisible {
+                    HStack(spacing: LayoutSpacing.none) {
+                        Spacer(minLength: 0)
+                        PlayerTrackPanelView(
+                            title: openPanel.title,
+                            options: trackOptions(for: openPanel),
+                            selected: selectedIndex(for: openPanel),
+                            focusedField: $focusedField,
+                            onSelect: { select($0, in: openPanel) }
+                        )
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)))
                     }
-                    Spacer()
-                    if let activeSkipSegment {
-                        Button {
-                            controller.seek(to: activeSkipSegment.endSeconds)
-                        } label: {
-                            Label(activeSkipSegment.kind.title, systemImage: "forward.fill")
-                        }
-                        .focused($focusedField, equals: .skip)
-                        .disabled(openPanel != nil)
-                        .padding(.bottom, LayoutSpacing.large)
-                    }
+                    .padding(.bottom, LayoutSpacing.section)
                 }
-                PlayerControlsTransportBarView(
-                    controller: controller,
-                    trickplay: trickplay,
-                    controlsVisible: controlsVisible,
-                    focusedField: $focusedField,
-                    scrubGeneration: $scrubGeneration,
-                    isSwipeMoveCommand: { isSwipeMoveCommand },
-                    showControls: { showControls() },
-                    trackMenus: {
+                HStack(alignment: .bottom, spacing: LayoutSpacing.large) {
+                    PlayerControlsHeaderView(title: title, subtitle: subtitle)
+                        .opacity(controlsVisible ? 1 : 0)
+                    Spacer(minLength: 0)
+                    if controlsVisible {
                         PlayerControlsTrackMenusView(
                             audioStreams: audioStreams,
                             subtitleStreams: subtitleStreams,
@@ -144,12 +151,42 @@ struct PlayerControlsOverlay: View {
                             showsPlaybackInfo: $showsPlaybackInfo,
                             onTogglePanel: { togglePanel($0) }
                         )
+                        .disabled(openPanel != nil)
+                        .transition(.opacity)
                     }
+                }
+                .padding(.bottom, LayoutSpacing.roomy)
+                if let activeSkipSegment {
+                    HStack(spacing: LayoutSpacing.none) {
+                        Spacer(minLength: 0)
+                        Button {
+                            controller.seek(to: activeSkipSegment.endSeconds)
+                        } label: {
+                            Label(activeSkipSegment.kind.title, systemImage: "forward.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(.white)
+                        .foregroundStyle(.black)
+                        .focused($focusedField, equals: .skip)
+                        .disabled(openPanel != nil)
+                    }
+                    .padding(.bottom, LayoutSpacing.section)
+                }
+                PlayerControlsTransportBarView(
+                    controller: controller,
+                    trickplay: trickplay,
+                    controlsVisible: controlsVisible,
+                    holdDirection: holdDirection,
+                    focusedField: $focusedField,
+                    scrubGeneration: $scrubGeneration,
+                    isSwipeMoveCommand: { isSwipeMoveCommand },
+                    showControls: { showControls() }
                 )
                 .disabled(openPanel != nil)
             }
             .padding(.horizontal, LayoutSpacing.screenEdge)
-            .padding(.vertical, LayoutSpacing.page)
+            .padding(.bottom, LayoutSpacing.xxLarge)
         }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: openPanel)

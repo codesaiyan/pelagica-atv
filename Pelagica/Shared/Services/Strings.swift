@@ -110,7 +110,9 @@ nonisolated enum Strings {
 
     enum Player {
         static let audiotracks = "Audio Tracks"
+        static let buffering = "Buffering"
         static let off = "Off"
+        static let playbackinfo = "Playback Info"
         static let playbackdecodeerrorfailed = "This video could not be played on your device."
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"

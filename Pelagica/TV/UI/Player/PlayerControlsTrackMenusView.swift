@@ -6,6 +6,7 @@
 import JellyfinAPI
 import SwiftUI
 
+/// Round glass buttons in the tvOS system player style, beside the title.
 struct PlayerControlsTrackMenusView: View {
     let audioStreams: [MediaStream]
     let subtitleStreams: [MediaStream]
@@ -14,14 +15,20 @@ struct PlayerControlsTrackMenusView: View {
     @Binding var showsPlaybackInfo: Bool
     let onTogglePanel: (PlayerControlsOverlay.TrackPanel) -> Void
 
+    private static let buttonSize: CGFloat = 44
+
     var body: some View {
         HStack(spacing: LayoutSpacing.section) {
             if audioStreams.count > 1 {
                 Button {
                     onTogglePanel(.audio)
                 } label: {
-                    Label(Strings.Player.audiotracks, systemImage: "waveform")
+                    Image(systemName: "waveform")
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
                 }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Strings.Player.audiotracks)
                 .focused(focusedField, equals: .audio)
             }
 
@@ -29,23 +36,29 @@ struct PlayerControlsTrackMenusView: View {
                 Button {
                     onTogglePanel(.subtitles)
                 } label: {
-                    Label(Strings.Common.subtitles, systemImage: "captions.bubble")
+                    Image(systemName: "captions.bubble")
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
                 }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Strings.Common.subtitles)
                 .focused(focusedField, equals: .subtitles)
             }
-
-            Spacer()
 
             if playbackInfo != nil {
                 Button {
                     showsPlaybackInfo.toggle()
                 } label: {
                     Image(systemName: showsPlaybackInfo ? "info.circle.fill" : "info.circle")
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
                 }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Strings.Player.playbackinfo)
                 .focused(focusedField, equals: .playbackInfo)
             }
         }
-        .font(.sectionLabel)
+        .font(.playerControlIcon)
         .focusSection()
     }
 }

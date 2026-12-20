@@ -20,14 +20,14 @@ struct TrackOptionButtonStyle: ButtonStyle {
                 .font(.cardTitle)
                 .foregroundStyle(isFocused ? .black : .white)
                 .padding(.horizontal, LayoutSpacing.roomy)
-                .padding(.vertical, LayoutSpacing.regular)
+                .padding(.vertical, LayoutSpacing.medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(.white.opacity(isFocused ? 1 : 0))
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(isFocused ? Color.white : Color.clear)
                 )
-                .scaleEffect(isFocused ? 1.02 : 1)
-                .animation(.easeOut(duration: 0.14), value: isFocused)
+                .animation(.easeOut(duration: 0.12), value: isFocused)
+                .opacity(configuration.isPressed ? 0.7 : 1)
         }
     }
 }

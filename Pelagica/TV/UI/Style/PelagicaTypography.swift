@@ -50,6 +50,8 @@ extension Font {
     // MARK: - Numbers and code
 
     static var timecode: Font { .system(size: 22, weight: .medium).monospacedDigit() }
+    /// Player timeline labels, in the system player style.
+    static var playerTimecode: Font { .system(size: 24, weight: .semibold).monospacedDigit() }
     static var timecodeLarge: Font { .system(size: 26, weight: .semibold).monospacedDigit() }
     static var metricValue: Font { .system(size: 17, weight: .medium).monospacedDigit() }
     static var microBadge: Font { .system(size: 15, weight: .bold) }
@@ -62,6 +64,8 @@ extension Font {
     static var iconLargeSemibold: Font { .system(size: 64, weight: .semibold) }
     static var iconExtraLarge: Font { .system(size: 56, weight: .semibold) }
     static var noticeIcon: Font { .system(size: 32) }
+    /// Glyphs of the round glass buttons in the player controls.
+    static var playerControlIcon: Font { .system(size: 28, weight: .semibold) }
     static var iconMedium: Font { .system(size: 22, weight: .semibold) }
     static var iconSmall: Font { .system(size: 18, weight: .semibold) }
 
