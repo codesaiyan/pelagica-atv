@@ -46,7 +46,7 @@ struct HomeHeroLayout: View {
                     HomeHeroDetailsView(item: shownItem, showsProgress: isShowcase)
                         .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
                         .frame(
-                            maxHeight: top - (isShowcase ? Self.actionsHeight + 80 : 24),
+                            maxHeight: top - (isShowcase ? Self.actionsHeight + LayoutSpacing.large : 24),
                             alignment: .bottomLeading
                         )
                         .padding(.leading, contentLeading)

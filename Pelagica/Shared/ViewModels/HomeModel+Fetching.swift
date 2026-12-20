@@ -52,7 +52,7 @@ extension HomeModel {
                 locationTypes: [.fileSystem],
                 limit: Self.mediaBarLimit,
                 isRecursive: true,
-                fields: [.overview, .genres],
+                fields: [.taglines, .genres],
                 includeItemTypes: [.movie, .series],
                 enableUserData: true,
                 // The banner draws the backdrop and the logo, so their tags must come back with

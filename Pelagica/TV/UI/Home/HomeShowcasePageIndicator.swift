@@ -19,15 +19,15 @@ struct HomeShowcasePageIndicator: View {
             ForEach(0 ..< count, id: \.self) { page in
                 if page == index {
                     AutoAdvanceProgressCapsule(startedAt: autoAdvanceStartedAt, interval: .seconds(8))
-                        .frame(width: 48, height: 12)
+                        .frame(width: 24, height: 6)
                 } else {
                     AnyShape(.circle)
                         .fill(.white.opacity(0.35))
-                        .frame(width: 12, height: 12)
+                        .frame(width: 6, height: 6)
                 }
             }
         }
-        .frame(height: 12)
+        .frame(height: 6)
         .accessibilityElement()
         .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
     }

@@ -9,13 +9,17 @@ import SwiftUI
 struct HomeHeroSummary: View {
     let item: BaseItemDto
 
+    private var taglines: [String] {
+        (item.taglines ?? []).filter { !$0.isEmpty }
+    }
+
     @ViewBuilder
     var body: some View {
-        if let overview = item.overview, !overview.isEmpty {
-            Text(overview)
+        if !taglines.isEmpty {
+            Text(taglines.joined(separator: "\n"))
                 .font(.bodyText)
                 .foregroundStyle(.textSecondary)
-                .lineLimit(3, reservesSpace: true)
+                .lineLimit(1, reservesSpace: true)
         }
     }
 }
