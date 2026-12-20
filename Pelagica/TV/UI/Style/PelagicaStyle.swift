@@ -144,7 +144,7 @@ struct PelagicaCircleButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .frame(width: diameter, height: diameter)
-                .clipShape(Circle())
+                .clipShape(.circle)
                 .pelagicaFocusRing(isFocused: isFocused, cornerRadius: diameter / 2)
                 .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.03 : 1))
                 .animation(.easeOut(duration: 0.14), value: isFocused)
@@ -212,7 +212,7 @@ struct PelagicaToggleStyle: ToggleStyle {
                         .strokeBorder(Color.white.opacity(isOn ? 0 : 0.35), lineWidth: 1.5)
                 )
                 .overlay(alignment: isOn ? .trailing : .leading) {
-                    Circle()
+                    AnyShape(.circle)
                         .fill(isOn ? Color.black : Color.white.opacity(0.7))
                         .padding(knobInset)
                 }

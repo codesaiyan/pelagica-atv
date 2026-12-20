@@ -290,14 +290,12 @@ extension MediaSourceInfo {
 
     var detailVersionDetailLabel: String {
         let sizeText: String? = if let size {
-            ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+            Int64(size).formatted(.byteCount(style: .file))
         } else {
             nil
         }
-        let bitrateText: String? = if let bitrate {
-            String(format: "%.1f Mbps", Double(bitrate) / 1_000_000)
-        } else {
-            nil
+        let bitrateText: String? = bitrate.map {
+            "\((Double($0) / 1_000_000).formatted(.number.precision(.fractionLength(1)))) Mbps"
         }
         return [detailAudioLabel, sizeText, bitrateText, path.map { URL(fileURLWithPath: $0).lastPathComponent }]
             .compactMap { $0?.isEmpty == false ? $0 : nil }

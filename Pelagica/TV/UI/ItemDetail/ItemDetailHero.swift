@@ -338,7 +338,7 @@ struct DetailRatingLabel: View {
         HStack(spacing: 6) {
             icon
             Text(verbatim: formattedValue)
-                .fontWeight(.medium)
+                .font(.facts.weight(.medium))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityLabel))
@@ -363,17 +363,17 @@ struct DetailRatingLabel: View {
     private var formattedValue: String {
         switch kind {
         case let .community(value):
-            String(format: "%.1f", value)
+            value.formatted(.number.precision(.fractionLength(1)))
         case let .critics(value):
-            String(format: "%.0f%%", value)
+            "\(value.formatted(.number.precision(.fractionLength(0))))%"
         }
     }
 
     private var accessibilityLabel: String {
         switch kind {
-        case let .community(value):
+        case .community:
             "\(DetailStrings.communityRating), \(formattedValue)"
-        case let .critics(value):
+        case .critics:
             "\(DetailStrings.criticsRating), \(formattedValue)"
         }
     }

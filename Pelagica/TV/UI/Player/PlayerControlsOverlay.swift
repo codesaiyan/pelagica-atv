@@ -104,7 +104,7 @@ struct PlayerControlsOverlay: View {
                 Image(systemName: "pause.fill")
                     .foregroundColor(.white)
                     .padding(16)
-                    .background(.black.opacity(0.6), in: Circle())
+                    .background(.black.opacity(0.6), in: .circle)
                     .scaleEffect(2)
             }
 
@@ -296,13 +296,11 @@ struct ScrubberBar: View {
 
     static func format(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.isFinite ? seconds : 0)
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        let secs = total % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        let duration = Duration.seconds(total)
+        if total >= 3600 {
+            return duration.formatted(.time(pattern: .hourMinuteSecond))
         }
-        return String(format: "%d:%02d", minutes, secs)
+        return duration.formatted(.time(pattern: .minuteSecond))
     }
 }
 

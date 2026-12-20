@@ -32,60 +32,37 @@ This document lists places where the current code does not follow the repository
 
 ## Swift and Foundation
 
-### 4. C-style number formatting
+### 4. C-style number formatting (resolved)
 
-- Rule: never use C-style formatting such as `String(format:)`.
-- `Pelagica/TV/UI/Player/PlayerControlsOverlay.swift:303` and `:305`
-- `Pelagica/TV/UI/ItemDetail/DetailArtwork.swift:298`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailHero.swift:371` and `:373`
-- `Pelagica/Shared/Models/DetailBadges.swift:81`
-- `Pelagica/Shared/Models/MediaSourceVersion.swift:84`
+- Replaced all `String(format:)` calls with `FormatStyle` and string interpolation.
+- Durations use `Duration.TimeFormatStyle`; bitrates and ratings use `.number.precision(...)`.
 
-### 5. Legacy `DateFormatter`
+### 5. Legacy formatter subclasses (resolved)
 
-- Rule: never use legacy `Formatter` subclasses. Use `FormatStyle`.
-- `Pelagica/Shared/ViewModels/HomeModel+Fetching.swift:307`
-- `Pelagica/Shared/Models/DetailBadges.swift:72` and `:97`
+- Replaced `DateFormatter` calls with `Date.FormatStyle`.
+- Replaced `ByteCountFormatter` calls with `.byteCount(style: .file)`.
 
-### 6. Force unwraps
+### 6. Force unwraps (resolved)
 
-- Rule: avoid force unwraps unless unrecoverable.
-- `Pelagica/Shared/ViewModels/HomeModel+Fetching.swift:291`
-- `Pelagica/Shared/Navigation/DeepLink.swift:38`, `:40`, `:42`, and `:44`
-- `Pelagica/Shared/Mirror/MirrorModels.swift:13`
+- Replaced the listed force unwraps with optional binding and fallback values.
+- `DeepLink` unwraps path IDs with `guard let`; `MirrorJSON` uses `TimeZone(secondsFromGMT: 0) ?? .gmt`.
 
-### 7. Legacy string replacement
+### 7. Legacy string replacement (resolved)
 
-- Rule: prefer Swift-native methods such as `replacing(_:with:)`.
-- `Pelagica/Shared/Player/TrickplayProvider.swift:78` and `:80` use `replacingOccurrences(of:with:)`.
+- Replaced `replacingOccurrences(of:with:)` with `replacing(_:with:)`.
 
-### 8. Older Foundation URL APIs
+### 8. Older Foundation URL APIs (resolved)
 
-- Rule: prefer modern APIs such as `appending(path:)`.
-- `Pelagica/Shared/Mirror/MirrorDatabase.swift:150-156` uses `FileManager.default.urls(...)`, `NSTemporaryDirectory()`, and `appendingPathComponent(...)`.
-- `Pelagica/Shared/Services/ShelfCache.swift:27-37` uses the same patterns.
+- Replaced `FileManager.default.urls(...)`, `NSTemporaryDirectory()`, and `appendingPathComponent(...)` with `URL.cachesDirectory` and `appending(path:directoryHint:)`.
 
-### 9. Static member lookup
+### 9. Static member lookup (resolved)
 
-- Rule: prefer `.circle` rather than `Circle()`.
-- 22 `Circle()` uses in 10 files:
-  - `Pelagica/TV/UI/Player/PlayerControlsOverlay.swift:107`
-  - `Pelagica/TV/UI/ItemDetail/EpisodeArtworkCard.swift:136`
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailEpisodesSection.swift:240` and `:242`
-  - `Pelagica/TV/UI/ItemDetail/DetailProgressViews.swift:18` and `:20`
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailCastSection.swift:101`, `:117`, `:119`, `:161`
-  - `Pelagica/TV/UI/Home/HomeHeroView.swift:312`
-  - `Pelagica/TV/UI/Style/PelagicaStyle.swift:147` and `:215`
-  - `Pelagica/TV/UI/Style/PelagicaTheme.swift:141` and `:142`
-  - `Pelagica/TV/UI/Auth/ProfileSelectView.swift:89`, `:123`, `:124`, `:155`, `:156`
-  - `Pelagica/TV/UI/Settings/SettingsView.swift:298` and `:299`
+- Replaced all `Circle()` uses with `.circle` in shape parameters and `AnyShape(.circle)` where a shape value is required.
 
-### 10. `fontWeight()` usage
+### 10. `fontWeight()` usage (resolved)
 
-- Rule: avoid `fontWeight()` unless there is good reason. Use `bold()` for bold text.
-- `Pelagica/TV/UI/Settings/SubtitleStyleSettings.swift:105` uses a dynamic bold/regular weight.
-- `Pelagica/TV/UI/ItemDetail/ItemDetailHero.swift:346` uses `.fontWeight(.medium)`.
-- These may be justified, but they conflict with the rule.
+- Replaced `.fontWeight(.medium)` with `.font(.facts.weight(.medium))`.
+- Replaced the dynamic `.fontWeight(...)` in the subtitle preview with `.bold(style.isBold)`.
 
 ## SwiftUI
 
@@ -241,4 +218,8 @@ No violations found for:
 - force `try`
 - force cast
 - `NumberFormatter` or `MeasurementFormatter`
+- `String(format:)`, `DateFormatter`, or `ByteCountFormatter`
+- `replacingOccurrences(of:with:)`
+- `Circle()` or `fontWeight()`
+- `FileManager.default.urls(...)`, `NSTemporaryDirectory()`, or `appendingPathComponent(...)`
 - hardcoded secrets

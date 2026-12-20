@@ -15,9 +15,9 @@ struct PlayProgressIcon: View {
     var body: some View {
         ZStack {
             if let progress {
-                Circle()
+                AnyShape(.circle)
                     .stroke(.primary.opacity(0.25), lineWidth: lineWidth)
-                Circle()
+                AnyShape(.circle)
                     .trim(from: 0, to: progress)
                     .stroke(
                         .primary,

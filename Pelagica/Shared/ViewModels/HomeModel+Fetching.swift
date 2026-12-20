@@ -287,8 +287,18 @@ extension HomeModel {
         }
     }
 
-    nonisolated static func detailLineText(for item: BaseItemDto, lines: [ContinueWatchingDetailLine]?) -> String {
-        let lines = (lines?.isEmpty == false) ? lines! : [.timeRemaining]
+    private nonisolated static func detailLines(
+        _ lines: [ContinueWatchingDetailLine]?
+    ) -> [ContinueWatchingDetailLine] {
+        guard let lines, !lines.isEmpty else { return [.timeRemaining] }
+        return lines
+    }
+
+    nonisolated static func detailLineText(
+        for item: BaseItemDto,
+        lines: [ContinueWatchingDetailLine]?
+    ) -> String {
+        let lines = Self.detailLines(lines)
         let parts: [String] = lines.compactMap { line in
             switch line {
             case .progressPercentage:
@@ -304,9 +314,7 @@ extension HomeModel {
                 let watched = item.userData?.playbackPositionTicks ?? 0
                 let remainingSeconds = Double(max(runtime - watched, 0)) / 10_000_000
                 let endsAt = Date().addingTimeInterval(remainingSeconds)
-                let formatter = DateFormatter()
-                formatter.timeStyle = .short
-                return Strings.Common.endsAt(formatter.string(from: endsAt))
+                return Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened))
             case .episodeInfo:
                 guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
                 return "S\(season):E\(episode)"

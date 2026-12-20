@@ -75,9 +75,9 @@ final class TrickplayProvider {
         mediaSourceID: String
     ) -> [String: TrickplayInfoDto]? {
         if let exact = manifest[mediaSourceID] { return exact }
-        let normalized = mediaSourceID.replacingOccurrences(of: "-", with: "").lowercased()
+        let normalized = mediaSourceID.replacing("-", with: "").lowercased()
         if let match = manifest.first(where: {
-            $0.key.replacingOccurrences(of: "-", with: "").lowercased() == normalized
+            $0.key.replacing("-", with: "").lowercased() == normalized
         }) {
             return match.value
         }

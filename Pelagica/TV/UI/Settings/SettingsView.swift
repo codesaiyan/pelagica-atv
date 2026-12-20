@@ -295,7 +295,9 @@ private struct ProfileImageView: View {
                     .background(Color.white.opacity(0.06))
             }
         }
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
+        .clipShape(.circle)
+        .overlay {
+            AnyShape(.circle).stroke(Color.white.opacity(0.1), lineWidth: 1)
+        }
     }
 }

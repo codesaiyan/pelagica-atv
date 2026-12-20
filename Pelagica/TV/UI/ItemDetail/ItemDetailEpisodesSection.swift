@@ -237,9 +237,9 @@ struct SeasonProgressIndicator: View {
                     .scaledToFit()
             } else {
                 ZStack {
-                    Circle()
+                    AnyShape(.circle)
                         .stroke(.foreground.opacity(0.3), lineWidth: lineWidth)
-                    Circle()
+                    AnyShape(.circle)
                         .trim(from: 0, to: progress.fraction)
                         .stroke(.foreground, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                         .rotationEffect(.degrees(-90))

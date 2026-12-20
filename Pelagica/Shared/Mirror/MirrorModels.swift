@@ -10,7 +10,7 @@ import JellyfinAPI
 /// JSON used for the DTO blob. Dates use the same ISO 8601 rules as JellyfinAPI,
 /// so an encode/decode round trip keeps the model unchanged.
 nonisolated enum MirrorJSON {
-    private static let utc = TimeZone(secondsFromGMT: 0)!
+    private static let utc = TimeZone(secondsFromGMT: 0) ?? .gmt
     private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: utc)
     private static let wholeSeconds = Date.ISO8601FormatStyle(timeZone: utc)
     private static let decodingStyles = [

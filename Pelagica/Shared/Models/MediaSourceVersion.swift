@@ -21,7 +21,7 @@ extension MediaSourceInfo {
 
     var versionSize: String? {
         guard let size, size > 0 else { return nil }
-        return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+        return Int64(size).formatted(.byteCount(style: .file))
     }
 
     /// "4K", "1080p" and so on. The width is compared at a 16:9 shape, so a wide film still reads right.
@@ -81,6 +81,6 @@ extension MediaSourceInfo {
         if mbps >= 10 {
             return "\(Int(mbps.rounded())) Mbps"
         }
-        return String(format: "%.1f Mbps", mbps)
+        return "\(mbps.formatted(.number.precision(.fractionLength(1)))) Mbps"
     }
 }

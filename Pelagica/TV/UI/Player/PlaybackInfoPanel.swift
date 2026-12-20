@@ -102,7 +102,7 @@ struct PlaybackInfoPanel: View {
             Row(
                 label: "Size",
                 value: source.size.map {
-                    ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+                    Int64($0).formatted(.byteCount(style: .file))
                 } ?? "–"
             ),
             Row(label: "Bitrate", value: Self.bitrate(source.bitrate))

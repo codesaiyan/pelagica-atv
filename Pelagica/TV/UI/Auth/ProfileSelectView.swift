@@ -86,7 +86,7 @@ private struct ProfileCard: View {
                         if isLoading {
                             ProgressView()
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(.black.opacity(0.5), in: Circle())
+                                .background(.black.opacity(0.5), in: .circle)
                         }
                     }
             }
@@ -120,8 +120,10 @@ private struct AddProfileCard: View {
                     .font(.system(size: 64, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                     .frame(width: 200, height: 200)
-                    .background(Color.white.opacity(0.08), in: Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1.5))
+                    .background(Color.white.opacity(0.08), in: .circle)
+                    .overlay {
+                        AnyShape(.circle).stroke(Color.white.opacity(0.15), lineWidth: 1.5)
+                    }
             }
             .buttonStyle(PelagicaCircleButtonStyle(diameter: 200))
 
@@ -152,8 +154,10 @@ private struct ProfileAvatar: View {
                     .background(Color.white.opacity(0.06))
             }
         }
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
+        .clipShape(.circle)
+        .overlay {
+            AnyShape(.circle).stroke(Color.white.opacity(0.1), lineWidth: 1)
+        }
     }
 }
 

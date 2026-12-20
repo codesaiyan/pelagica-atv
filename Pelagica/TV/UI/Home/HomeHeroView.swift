@@ -303,7 +303,7 @@ struct HomeShowcasePageIndicator: View {
                     AutoAdvanceProgressCapsule(startedAt: autoAdvanceStartedAt, interval: .seconds(8))
                         .frame(width: 48, height: 12)
                 } else {
-                    Circle()
+                    AnyShape(.circle)
                         .fill(.white.opacity(0.35))
                         .frame(width: 12, height: 12)
                 }

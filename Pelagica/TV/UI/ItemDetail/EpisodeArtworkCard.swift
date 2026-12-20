@@ -133,7 +133,7 @@ struct EpisodeArtworkCard: View {
                 }
                 .frame(width: 24, height: 24)
                 .frame(width: 48, height: 48)
-                .glassSurface(in: Circle())
+                .glassSurface(in: .circle)
                 .padding(12)
                 .accessibilityHidden(true)
                 .transition(.opacity.combined(with: .scale))

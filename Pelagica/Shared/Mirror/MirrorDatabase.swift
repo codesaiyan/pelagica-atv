@@ -147,13 +147,11 @@ actor MirrorDatabase {
     // MARK: - Files
 
     static func directory() -> URL {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return caches.appendingPathComponent("PelagicaMirror", isDirectory: true)
+        URL.cachesDirectory.appending(path: "PelagicaMirror", directoryHint: .isDirectory)
     }
 
     static func fileURL(_ profileID: UUID) -> URL {
-        directory().appendingPathComponent("\(profileID.uuidString).sqlite")
+        directory().appending(path: "\(profileID.uuidString).sqlite")
     }
 
     static func removeFiles(profileID: UUID) {

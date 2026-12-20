@@ -24,9 +24,7 @@ nonisolated enum ShelfCache {
     private static let identityLimit = 10
 
     private static var directory: URL {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return caches.appendingPathComponent("ShelfCache", isDirectory: true)
+        URL.cachesDirectory.appending(path: "ShelfCache", directoryHint: .isDirectory)
     }
 
     private static func fileURL(server: String, user: String, key: String = "rows") -> URL {
@@ -34,7 +32,7 @@ nonisolated enum ShelfCache {
         let serverPart = server.addingPercentEncoding(withAllowedCharacters: allowed) ?? "server"
         let userPart = user.addingPercentEncoding(withAllowedCharacters: allowed) ?? "user"
         let keyPart = key.addingPercentEncoding(withAllowedCharacters: allowed) ?? "key"
-        return directory.appendingPathComponent("\(version)-\(serverPart)-\(userPart)-\(keyPart).json")
+        return directory.appending(path: "\(version)-\(serverPart)-\(userPart)-\(keyPart).json")
     }
 
     static func loadAsync(server: String, user: String) async -> [CachedHomeRow] {

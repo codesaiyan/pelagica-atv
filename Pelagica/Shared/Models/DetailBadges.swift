@@ -60,25 +60,19 @@ enum DetailBadges {
         case .releaseYear:
             return DetailBadgeValue(text: String(Calendar.current.component(.year, from: date)))
         case .releaseYearAndMonth:
-            return DetailBadgeValue(text: formattedDate(date, template: "MMMMyyyy"))
+            return DetailBadgeValue(text: date.formatted(.dateTime.month(.wide).year()))
         case .releaseDate:
-            return DetailBadgeValue(text: formattedDate(date, template: "MMMMdyyyy"))
+            return DetailBadgeValue(text: date.formatted(.dateTime.month(.wide).day().year()))
         default:
             return nil
         }
-    }
-
-    private static func formattedDate(_ date: Date, template: String) -> String {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
     }
 
     private static func ratingValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
         switch type {
         case .communityRating:
             guard let rating = item.communityRating else { return nil }
-            return DetailBadgeValue(text: String(format: "%.1f", rating), icon: .star)
+            return DetailBadgeValue(text: rating.formatted(.number.precision(.fractionLength(1))), icon: .star)
         case .criticsRating:
             guard let rating = item.criticRating else { return nil }
             return DetailBadgeValue(text: "\(Int(rating.rounded()))%", icon: .award)
@@ -94,9 +88,7 @@ enum DetailBadges {
             return DetailBadgeValue(text: readableTime(ticks: ticks))
         case .playEnd:
             let endsAt = Date().addingTimeInterval(Double(ticks) / 10_000_000)
-            let formatter = DateFormatter()
-            formatter.timeStyle = .short
-            return DetailBadgeValue(text: Strings.Common.endsAt(formatter.string(from: endsAt)))
+            return DetailBadgeValue(text: Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened)))
         default:
             return nil
         }

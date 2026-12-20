@@ -98,7 +98,7 @@ struct DetailCastCard: View {
     }
 
     private var avatar: some View {
-        Circle()
+        AnyShape(.circle)
             .fill(.surfaceSubtle)
             .overlay {
                 if let request = ArtworkImage.request(for: member.imageURL) {
@@ -114,10 +114,10 @@ struct DetailCastCard: View {
                 }
             }
             .frame(width: avatarSize, height: avatarSize)
-            .clipShape(Circle())
+            .clipShape(.circle)
             .overlay {
-                Circle()
-                    .strokeBorder(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
+                AnyShape(.circle)
+                    .stroke(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
                     .opacity(isFocused ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -158,7 +158,7 @@ struct CastSkeleton: View {
             HStack(alignment: .top, spacing: LayoutMetrics.railSpacing(for: .portrait)) {
                 ForEach(0 ..< 8, id: \.self) { _ in
                     VStack(spacing: LayoutMetrics.cardLabelSpacing) {
-                        Circle()
+                        AnyShape(.circle)
                             .fill(.surfaceSubtle)
                             .frame(width: LayoutMetrics.castAvatarSize, height: LayoutMetrics.castAvatarSize)
                         VStack(spacing: 2) {

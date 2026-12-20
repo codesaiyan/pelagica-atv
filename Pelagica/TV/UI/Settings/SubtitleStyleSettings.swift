@@ -102,7 +102,7 @@ private struct SubtitleStylePreview: View {
 
             Text(Strings.Settings.subtitlePreviewText)
                 .font(.custom(style.font.familyName, size: style.pointSize * 0.33))
-                .fontWeight(style.isBold ? .bold : .regular)
+                .bold(style.isBold)
                 .foregroundStyle(Color(rgb: style.textColor.rgb))
                 .modifier(SubtitleEdge(edge: style.edge))
                 .padding(.horizontal, 6)

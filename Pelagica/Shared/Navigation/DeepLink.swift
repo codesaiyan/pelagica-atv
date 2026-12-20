@@ -22,7 +22,7 @@ enum DeepLink: Hashable {
 
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let parts = url.pathComponents.filter { $0 != "/" }
-        let first = parts.first
+        let first = parts.first ?? ""
 
         switch (host, parts.count) {
         case ("home", 0):
@@ -35,13 +35,13 @@ enum DeepLink: Hashable {
             let query = components?.queryItems?.first { $0.name == "q" }?.value ?? ""
             self = query.isEmpty ? .tab(.search) : .search(query)
         case ("item", 1):
-            self = .item(id: first!)
+            self = .item(id: first)
         case ("play", 1):
-            self = .play(id: first!)
+            self = .play(id: first)
         case ("person", 1):
-            self = .person(id: first!)
+            self = .person(id: first)
         case ("library", 1):
-            self = .library(id: first!)
+            self = .library(id: first)
         default:
             return nil
         }
