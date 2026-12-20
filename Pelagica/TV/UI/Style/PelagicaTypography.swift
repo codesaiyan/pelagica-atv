@@ -68,6 +68,8 @@ extension Font {
     static var playerControlIcon: Font { .system(size: 28, weight: .semibold) }
     static var iconMedium: Font { .system(size: 22, weight: .semibold) }
     static var iconSmall: Font { .system(size: 18, weight: .semibold) }
+    /// Fold marker chevron that hints at more content below.
+    static var scrollHint: Font { .system(size: 34, weight: .semibold) }
 
     /// For glyphs sized from layout math, such as a centered placeholder or a badge check.
     static func icon(size: CGFloat, weight: Font.Weight = .regular) -> Font {
