@@ -13,12 +13,12 @@ enum QRCodeGenerator {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(string.utf8)
         filter.correctionLevel = "M"
-        
+
         guard let outputImage = filter.outputImage else { return nil }
-        
+
         let transform = CGAffineTransform(scaleX: scale, y: scale)
         let scaledImage = outputImage.transformed(by: transform)
-        
+
         return context.createCGImage(scaledImage, from: scaledImage.extent)
     }
 }

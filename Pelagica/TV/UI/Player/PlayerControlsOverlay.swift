@@ -36,7 +36,7 @@ struct PlayerControlsOverlay: View {
     let onSelectSubtitle: (MediaStream?) -> Void
     let onClose: () -> Void
 
-    private enum Field: Hashable {
+    enum Field: Hashable {
         case scrubber
         case audio
         case subtitles
@@ -46,37 +46,37 @@ struct PlayerControlsOverlay: View {
         case trackOption(Int?)
     }
 
-    private enum TrackPanel {
+    enum TrackPanel {
         case audio
         case subtitles
     }
 
-    private struct TrackOption: Identifiable {
+    struct TrackOption: Identifiable {
         let streamIndex: Int?
         let title: String
         var id: Int { streamIndex ?? -1 }
     }
 
-    @FocusState private var focusedField: Field?
-    @State private var controlsVisible = true
-    @State private var hideGeneration = 0
-    @State private var activeSkipSegment: ActiveSkipSegment?
-    @State private var openPanel: TrackPanel?
-    @State private var scrubGeneration = 0
-    @State private var holdDirection: MoveCommandDirection?
-    @State private var showsPlaybackInfo = false
-    @State private var touchScrubActivity: ContinuousClock.Instant?
-    @State private var isTouchScrubbing = false
+    @FocusState var focusedField: Field?
+    @State var controlsVisible = true
+    @State var hideGeneration = 0
+    @State var activeSkipSegment: ActiveSkipSegment?
+    @State var openPanel: TrackPanel?
+    @State var scrubGeneration = 0
+    @State var holdDirection: MoveCommandDirection?
+    @State var showsPlaybackInfo = false
+    @State var touchScrubActivity: ContinuousClock.Instant?
+    @State var isTouchScrubbing = false
 
-    private static let jumpSeconds: TimeInterval = 10
-    private static let autoHideDelay: Duration = .seconds(5)
+    static let jumpSeconds: TimeInterval = 10
+    static let autoHideDelay: Duration = .seconds(5)
     /// How long the scrub position rests before it's committed
-    private static let scrubCommitDelay: Duration = .seconds(0.8)
-    private static let holdTickInterval: Duration = .milliseconds(200)
-    private static let swipeMoveCommandGrace: Duration = .milliseconds(400)
+    static let scrubCommitDelay: Duration = .seconds(0.8)
+    static let holdTickInterval: Duration = .milliseconds(200)
+    static let swipeMoveCommandGrace: Duration = .milliseconds(400)
 
     /// Seconds to move per tick while an arrow is held, speeding up the longer it's held.
-    private static func holdStep(after held: Duration) -> TimeInterval {
+    static func holdStep(after held: Duration) -> TimeInterval {
         switch held {
         case ..<Duration.seconds(1.5): return 10
         case ..<Duration.seconds(3.5): return 30
@@ -99,7 +99,7 @@ struct PlayerControlsOverlay: View {
                     .tint(.white)
                     .scaleEffect(1.4)
             }
-            
+
             if !controller.isBuffering && !controller.isPlaying {
                 Image(systemName: "pause.fill")
                     .foregroundColor(.white)
@@ -193,7 +193,11 @@ struct PlayerControlsOverlay: View {
         .onChange(of: controller.isPlaying) { _, _ in scheduleAutoHide() }
         .task(id: hideGeneration) {
             try? await Task.sleep(for: Self.autoHideDelay)
-            guard !Task.isCancelled, controller.isPlaying, focusedField == .scrubber, !controller.isScrubbing else { return }
+            guard !Task.isCancelled,
+                controller.isPlaying,
+                focusedField == .scrubber,
+                !controller.isScrubbing
+            else { return }
             controlsVisible = false
         }
         .background {
@@ -221,266 +225,11 @@ struct PlayerControlsOverlay: View {
         }
     }
 
-    private struct ActiveSkipSegment: Equatable {
+    struct ActiveSkipSegment: Equatable {
         let kind: SkipSegmentKind
         let endSeconds: TimeInterval
     }
 
-    /// Driven from the clock without observing it, so this view only re-renders when a segment starts or ends rather than on every position update.
-    private func updateSkipSegment(at now: TimeInterval) {
-        let segment: ActiveSkipSegment?
-        if let introRange, introRange.contains(now) {
-            segment = ActiveSkipSegment(kind: .intro, endSeconds: introRange.upperBound)
-        } else if let outroRange, outroRange.contains(now) {
-            segment = ActiveSkipSegment(kind: .outro, endSeconds: outroRange.upperBound)
-        } else {
-            segment = nil
-        }
-        if segment != activeSkipSegment {
-            activeSkipSegment = segment
-        }
-    }
-
-    // MARK: Header
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let subtitle {
-                Text(title)
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
-                Text(subtitle)
-                    .font(.system(size: 40, weight: .bold))
-            } else {
-                Text(title)
-                    .font(.system(size: 40, weight: .bold))
-            }
-        }
-        .foregroundStyle(.white)
-        .lineLimit(1)
-    }
-
-    // MARK: Transport bar
-
-    private var transportBar: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Button {
-                if controller.isScrubbing {
-                    controller.commitScrub()
-                } else if controlsVisible {
-                    controller.togglePlayPause()
-                }
-                showControls()
-            } label: {
-                ScrubberBar(clock: controller.clock, trickplay: trickplay)
-                    .opacity(controlsVisible ? 1 : 0)
-            }
-            .buttonStyle(ScrubberButtonStyle())
-            .focused($focusedField, equals: .scrubber)
-            .onMoveCommand { direction in
-                guard !isSwipeMoveCommand else { return }
-                switch direction {
-                case .left:
-                    controller.scrub(by: -Self.jumpSeconds)
-                    scrubGeneration += 1
-                case .right:
-                    controller.scrub(by: Self.jumpSeconds)
-                    scrubGeneration += 1
-                default: break
-                }
-                showControls()
-            }
-
-            if controlsVisible {
-                trackMenus
-                    .transition(.opacity)
-            }
-        }
-    }
-
-    private var isSwipeMoveCommand: Bool {
-        if isTouchScrubbing { return true }
-        guard let touchScrubActivity else { return false }
-        return .now - touchScrubActivity < Self.swipeMoveCommandGrace
-    }
-
-    private func handleTouchScrub(_ event: TouchpadScrubDetector.Event) {
-        touchScrubActivity = .now
-        switch event {
-        case .began:
-            isTouchScrubbing = true
-        case .scrub(let seconds):
-            controller.scrub(by: seconds)
-            scrubGeneration += 1
-            showControls()
-        case .ended:
-            isTouchScrubbing = false
-        }
-    }
-
-    private var trackMenus: some View {
-        HStack(spacing: 24) {
-            if audioStreams.count > 1 {
-                Button {
-                    togglePanel(.audio)
-                } label: {
-                    Label(Strings.Player.audiotracks, systemImage: "waveform")
-                }
-                .focused($focusedField, equals: .audio)
-            }
-
-            if !subtitleStreams.isEmpty {
-                Button {
-                    togglePanel(.subtitles)
-                } label: {
-                    Label(Strings.Common.subtitles, systemImage: "captions.bubble")
-                }
-                .focused($focusedField, equals: .subtitles)
-            }
-            
-            Spacer()
-
-            if playbackInfo != nil {
-                Button {
-                    showsPlaybackInfo.toggle()
-                } label: {
-                    Image(systemName: showsPlaybackInfo ? "info.circle.fill" : "info.circle")
-                }
-                .focused($focusedField, equals: .playbackInfo)
-            }
-        }
-        .font(.system(size: 24, weight: .semibold))
-        .focusSection()
-    }
-
-    // MARK: Track panel
-
-    /// An in-overlay replacement for `Menu`: a system menu takes focus out of this view tree and
-    /// doesn't reliably hand it back, which leaves the remote's commands with nowhere to go.
-    private func trackPanel(_ panel: TrackPanel) -> some View {
-        let options = trackOptions(for: panel)
-        let selected = selectedIndex(for: panel)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(options) { option in
-                    Button {
-                        select(option, in: panel)
-                    } label: {
-                        HStack(spacing: 16) {
-                            Image(systemName: "checkmark")
-                                .opacity(option.streamIndex == selected ? 1 : 0)
-                            Text(option.title)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    .buttonStyle(TrackOptionButtonStyle())
-                    .focused($focusedField, equals: .trackOption(option.streamIndex))
-                }
-            }
-            .padding(16)
-        }
-        .scrollClipDisabled()
-        .frame(width: 640)
-        .frame(maxHeight: 560)
-        .fixedSize(horizontal: false, vertical: true)
-        .background {
-            if DeviceCapabilities.usesSolidEffects {
-                RoundedRectangle(cornerRadius: 24)
-                    .fill(Color.black.opacity(0.82))
-            } else {
-                RoundedRectangle(cornerRadius: 24)
-                    .fill(.ultraThinMaterial)
-            }
-        }
-        .clipped()
-        .focusSection()
-    }
-
-    private func trackOptions(for panel: TrackPanel) -> [TrackOption] {
-        switch panel {
-        case .audio:
-            return audioStreams.map { TrackOption(streamIndex: $0.index, title: audioTitle(for: $0)) }
-        case .subtitles:
-            return [TrackOption(streamIndex: nil, title: Strings.Player.off)]
-                + subtitleStreams.map { TrackOption(streamIndex: $0.index, title: subtitleTitle(for: $0)) }
-        }
-    }
-
-    private func selectedIndex(for panel: TrackPanel) -> Int? {
-        switch panel {
-        case .audio: return selectedAudioIndex
-        case .subtitles: return selectedSubtitleIndex
-        }
-    }
-
-    private func togglePanel(_ panel: TrackPanel) {
-        if openPanel == panel {
-            closePanel(panel)
-            return
-        }
-        openPanel = panel
-        let row = initialRow(for: panel)
-        // Defer until the panel's rows exist, otherwise the focus request is dropped.
-        Task { @MainActor in
-            focusedField = .trackOption(row)
-        }
-    }
-
-    private func initialRow(for panel: TrackPanel) -> Int? {
-        let options = trackOptions(for: panel)
-        let selected = selectedIndex(for: panel)
-        return options.contains { $0.streamIndex == selected } ? selected : options.first?.streamIndex
-    }
-
-    private func closePanel(_ panel: TrackPanel) {
-        openPanel = nil
-        Task { @MainActor in
-            switch panel {
-            case .audio: focusedField = .audio
-            case .subtitles: focusedField = .subtitles
-            }
-        }
-    }
-
-    private func select(_ option: TrackOption, in panel: TrackPanel) {
-        switch panel {
-        case .audio:
-            if let stream = audioStreams.first(where: { $0.index == option.streamIndex }) {
-                onSelectAudio(stream)
-            }
-        case .subtitles:
-            onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
-        }
-        closePanel(panel)
-    }
-
-    private func audioTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(Strings.Item.audio) \(stream.index ?? 0)"
-    }
-
-    private func subtitleTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(Strings.Item.subtitle) \(stream.index ?? 0)"
-    }
-
-    // MARK: Visibility
-
-    private func showControls() {
-        controlsVisible = true
-        scheduleAutoHide()
-    }
-
-    private func hideControls() {
-        controlsVisible = false
-        openPanel = nil
-        if focusedField != .skip {
-            focusedField = .scrubber
-        }
-    }
-
-    private func scheduleAutoHide() {
-        hideGeneration += 1
-    }
 }
 
 // MARK: - Scrubber
@@ -572,8 +321,7 @@ private struct ScrubPreview: View {
                     Color.black
                     if let image {
                         Image(decorative: image, scale: 1)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
+                            .resizable().scaledToFill()
                     }
                 }
                 .frame(
@@ -600,7 +348,7 @@ private struct ScrubPreview: View {
     }
 }
 
-private struct TrackOptionButtonStyle: ButtonStyle {
+struct TrackOptionButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         TrackOptionBody(configuration: configuration)
     }
@@ -626,7 +374,7 @@ private struct TrackOptionButtonStyle: ButtonStyle {
     }
 }
 
-private struct ScrubberButtonStyle: ButtonStyle {
+struct ScrubberButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())

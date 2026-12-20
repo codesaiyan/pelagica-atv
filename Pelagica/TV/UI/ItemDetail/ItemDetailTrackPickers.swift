@@ -17,17 +17,29 @@ struct DetailTrackPickers: View {
         if showsVersion || showsAudio || showsSubtitles {
             HStack(spacing: 16) {
                 if showsVersion {
-                    pill(title: model.versionTitle, systemImage: "film.stack", accessibilityLabel: DetailStrings.version) {
+                    pill(
+                        title: model.versionTitle,
+                        systemImage: "film.stack",
+                        accessibilityLabel: DetailStrings.version
+                    ) {
                         DetailVersionMenuItems(model: model)
                     }
                 }
                 if showsAudio, let audioTitle = model.selectedAudioTrackTitle {
-                    pill(title: audioTitle, systemImage: "speaker.wave.2.fill", accessibilityLabel: DetailStrings.audio) {
+                    pill(
+                        title: audioTitle,
+                        systemImage: "speaker.wave.2.fill",
+                        accessibilityLabel: DetailStrings.audio
+                    ) {
                         DetailAudioMenuItems(model: model)
                     }
                 }
                 if showsSubtitles {
-                    pill(title: model.selectedSubtitleTrackTitle, systemImage: "captions.bubble.fill", accessibilityLabel: DetailStrings.subtitles) {
+                    pill(
+                        title: model.selectedSubtitleTrackTitle,
+                        systemImage: "captions.bubble.fill",
+                        accessibilityLabel: DetailStrings.subtitles
+                    ) {
                         DetailSubtitleMenuItems(model: model)
                     }
                 }

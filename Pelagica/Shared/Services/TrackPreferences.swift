@@ -45,13 +45,18 @@ struct TrackPreferences {
     // MARK: - Reading
 
     func resolve(for item: BaseItemDto, audioStreams: [MediaStream], subtitleStreams: [MediaStream]) -> Resolved {
-        guard let itemID = item.id, let scopeID = Self.scopeID(for: item), let stored = load()[scopeID] else { return Resolved() }
+        guard let itemID = item.id,
+            let scopeID = Self.scopeID(for: item),
+            let stored = load()[scopeID]
+        else { return Resolved() }
 
         let audioIndex = stored.audio.flatMap { Self.bestMatch(for: $0, itemID: itemID, in: audioStreams)?.index }
         let subtitle: SubtitleChoice? = if stored.subtitlesOff {
             .off
         } else {
-            stored.subtitle.flatMap { Self.bestMatch(for: $0, itemID: itemID, in: subtitleStreams)?.index }.map(SubtitleChoice.stream)
+            stored.subtitle
+                .flatMap { Self.bestMatch(for: $0, itemID: itemID, in: subtitleStreams)?.index }
+                .map(SubtitleChoice.stream)
         }
         return Resolved(audioIndex: audioIndex, subtitle: subtitle)
     }
@@ -83,7 +88,9 @@ struct TrackPreferences {
     private static func bestMatch(for track: StoredTrack, itemID: String, in streams: [MediaStream]) -> MediaStream? {
         // Same file: the index is reliable as long as the stream still looks the same
         if track.itemID == itemID,
-           let stream = streams.first(where: { $0.index == track.index && normalizedLanguage($0.language) == track.language }) {
+           let stream = streams.first(where: {
+               $0.index == track.index && normalizedLanguage($0.language) == track.language
+           }) {
             return stream
         }
 

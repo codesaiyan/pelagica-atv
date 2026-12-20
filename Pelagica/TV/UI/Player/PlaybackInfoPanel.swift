@@ -78,7 +78,7 @@ struct PlaybackInfoPanel: View {
         var rows = [
             Row(label: "Method", value: details.playMethod.rawValue),
             Row(label: "Session", value: details.playSessionID ?? "–"),
-            Row(label: "Stream", value: redactedStreamPath ?? "–"),
+            Row(label: "Stream", value: redactedStreamPath ?? "–")
         ]
         let reasons = details.transcodeReasons
         if !reasons.isEmpty {
@@ -86,7 +86,10 @@ struct PlaybackInfoPanel: View {
         }
         if let container = details.mediaSource.transcodingContainer, details.playMethod == .transcode {
             let subProtocol = details.mediaSource.transcodingSubProtocol?.rawValue
-            rows.append(Row(label: "Output", value: [container, subProtocol].compactMap { $0 }.joined(separator: " / ")))
+            rows.append(Row(
+                label: "Output",
+                value: [container, subProtocol].compactMap { $0 }.joined(separator: " / ")
+            ))
         }
         return Section(title: "Playback", rows: rows)
     }
@@ -96,23 +99,49 @@ struct PlaybackInfoPanel: View {
         return Section(title: "Source", rows: [
             Row(label: "File", value: source.path.map { ($0 as NSString).lastPathComponent } ?? source.name ?? "–"),
             Row(label: "Container", value: source.container ?? "–"),
-            Row(label: "Size", value: source.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "–"),
-            Row(label: "Bitrate", value: Self.bitrate(source.bitrate)),
+            Row(
+                label: "Size",
+                value: source.size.map {
+                    ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+                } ?? "–"
+            ),
+            Row(label: "Bitrate", value: Self.bitrate(source.bitrate))
         ])
     }
 
     private func videoSection(_ video: MediaStream) -> Section {
         let resolution = both(video.width, video.height).map { "\($0)×\($1)" } ?? "–"
-        let aspect = [video.aspectRatio, video.isAnamorphic == true ? "anamorphic" : nil].compactMap { $0 }.joined(separator: ", ")
+        let aspect = [video.aspectRatio, video.isAnamorphic == true ? "anamorphic" : nil]
+            .compactMap { $0 }
+            .joined(separator: ", ")
         let color = [video.colorPrimaries, video.colorTransfer].compactMap { $0 }.joined(separator: " / ")
         return Section(title: "Video", rows: [
-            Row(label: "Codec", value: Self.join(video.codec?.uppercased(), video.profile, video.level.map { "L\(Self.number($0))" })),
+            Row(
+                label: "Codec",
+                value: Self.join(
+                    video.codec?.uppercased(),
+                    video.profile,
+                    video.level.map { "L\(Self.number($0))" }
+                )
+            ),
             Row(label: "Resolution", value: resolution),
-            Row(label: "Frame rate", value: video.realFrameRate.map { "\(Self.number(Double($0))) fps" + (video.isInterlaced == true ? " (interlaced)" : "") } ?? "–"),
+            Row(
+                label: "Frame rate",
+                value: video.realFrameRate.map {
+                    "\(Self.number(Double($0))) fps" + (video.isInterlaced == true ? " (interlaced)" : "")
+                } ?? "–"
+            ),
             Row(label: "Bitrate", value: Self.bitrate(video.bitRate)),
-            Row(label: "Range", value: Self.join(video.videoRangeType?.rawValue, video.bitDepth.map { "\($0)-bit" }, video.pixelFormat)),
+            Row(
+                label: "Range",
+                value: Self.join(
+                    video.videoRangeType?.rawValue,
+                    video.bitDepth.map { "\($0)-bit" },
+                    video.pixelFormat
+                )
+            ),
             Row(label: "Color", value: color.isEmpty ? "–" : color),
-            Row(label: "Aspect", value: aspect.isEmpty ? "–" : aspect),
+            Row(label: "Aspect", value: aspect.isEmpty ? "–" : aspect)
         ])
     }
 
@@ -132,7 +161,7 @@ struct PlaybackInfoPanel: View {
             Row(label: "Codec", value: Self.join(audio.codec?.uppercased(), audio.profile)),
             Row(label: "Channels", value: Self.join(audio.channels.map(String.init), audio.channelLayout)),
             Row(label: "Sample rate", value: audio.sampleRate.map { "\(Self.number(Double($0) / 1000)) kHz" } ?? "–"),
-            Row(label: "Bitrate", value: Self.bitrate(audio.bitRate)),
+            Row(label: "Bitrate", value: Self.bitrate(audio.bitRate))
         ])
     }
 
@@ -145,7 +174,14 @@ struct PlaybackInfoPanel: View {
             : subtitle.isExternal == true ? "external" : "embedded"
         return Section(title: "Subtitles", rows: [
             Row(label: "Track", value: subtitle.displayTitle ?? subtitle.language ?? "–"),
-            Row(label: "Format", value: Self.join(subtitle.codec?.uppercased(), delivery, subtitle.isForced == true ? "forced" : nil)),
+            Row(
+                label: "Format",
+                value: Self.join(
+                    subtitle.codec?.uppercased(),
+                    delivery,
+                    subtitle.isForced == true ? "forced" : nil
+                )
+            )
         ])
     }
 
@@ -159,9 +195,13 @@ struct PlaybackInfoPanel: View {
             Row(label: "Phase", value: current.phase),
             Row(label: "Route", value: current.route),
             Row(label: "Range", value: current.format),
-            Row(label: "Position", value: "\(ScrubberBar.format(controller.currentSeconds)) / \(ScrubberBar.format(controller.durationSeconds))"),
+            Row(
+                label: "Position",
+                value: "\(ScrubberBar.format(controller.currentSeconds)) / " +
+                    "\(ScrubberBar.format(controller.durationSeconds))"
+            ),
             Row(label: "Buffered", value: buffered > 0 ? "+\(ScrubberBar.format(buffered))" : "–"),
-            Row(label: "Audio path", value: current.audioDecoder ?? "–"),
+            Row(label: "Audio path", value: current.audioDecoder ?? "–")
         ])
     }
 
@@ -169,7 +209,9 @@ struct PlaybackInfoPanel: View {
 
     /// The stream URL without its API key, so the panel is safe to screenshot
     private var redactedStreamPath: String? {
-        guard let url = current?.streamURL, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        guard let url = current?.streamURL,
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return nil }
         components.queryItems = components.queryItems?.filter { !["api_key", "apikey"].contains($0.name.lowercased()) }
         components.scheme = nil
         components.host = nil
@@ -195,7 +237,7 @@ struct PlaybackInfoPanel: View {
     }
 }
 
-private func both<A, B>(_ a: A?, _ b: B?) -> (A, B)? {
-    guard let a, let b else { return nil }
-    return (a, b)
+private func both<A, B>(_ first: A?, _ second: B?) -> (A, B)? {
+    guard let first, let second else { return nil }
+    return (first, second)
 }

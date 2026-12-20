@@ -66,7 +66,10 @@ final class SubtitleStyleStore: ObservableObject {
     // MARK: - Server
 
     private func save(_ style: SubtitleStyle, userID: String) async {
-        guard let client, let data = try? JSONEncoder().encode(style), let json = String(data: data, encoding: .utf8) else { return }
+        guard let client,
+            let data = try? JSONEncoder().encode(style),
+            let json = String(data: data, encoding: .utf8)
+        else { return }
         do {
             var preferences = try await Self.fetchPreferences(client: client, userID: userID)
             guard style == self.style else { return }
@@ -92,7 +95,9 @@ final class SubtitleStyleStore: ObservableObject {
         )
         let data = try await client.send(request.withResponse(Data.self)).value
         guard var json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Display preferences aren't a JSON object"))
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: [], debugDescription: "Display preferences aren't a JSON object")
+            )
         }
         if let customPrefs = json["CustomPrefs"] as? [String: Any] {
             json["CustomPrefs"] = customPrefs.compactMapValues { $0 as? String }

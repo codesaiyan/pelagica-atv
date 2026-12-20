@@ -258,4 +258,3 @@ struct MediaHubSection<Content: View>: View {
         }
     }
 }
-

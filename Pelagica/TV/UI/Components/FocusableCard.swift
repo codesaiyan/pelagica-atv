@@ -17,7 +17,7 @@ enum CardFocusMode {
 /// effect: tvOS lifts, lights and scales the card itself.
 struct FocusableCard<Content: View>: View {
     var focusMode: CardFocusMode = .system
-    var onFocusChange: ((Bool) -> Void)? = nil
+    var onFocusChange: ((Bool) -> Void)?
     /// A new value asks the card to take focus, used when the viewer enters a row.
     var focusRequest: Int = 0
     let action: () -> Void

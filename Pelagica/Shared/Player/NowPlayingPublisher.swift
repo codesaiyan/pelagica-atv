@@ -24,7 +24,10 @@ final class NowPlayingPublisher {
         guard commandTargets.isEmpty else { return }
         let center = MPRemoteCommandCenter.shared()
 
-        func register(_ command: MPRemoteCommand, _ action: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) {
+        func register(
+            _ command: MPRemoteCommand,
+            _ action: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
+        ) {
             command.isEnabled = true
             commandTargets.append((command, command.addTarget(handler: action)))
         }

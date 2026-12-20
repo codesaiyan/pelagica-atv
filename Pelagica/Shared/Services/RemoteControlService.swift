@@ -99,36 +99,52 @@ final class RemoteControlService: ObservableObject {
     private func handle(_ message: OutboundWebSocketMessage) {
         switch message {
         case let .playstateMessage(message):
-            switch message.data?.command {
-            case .playPause: activePlayback?.controller.togglePlayPause()
-            case .stop: activePlayback?.close()
-            default: break
-            }
+            handlePlaystate(message)
         case let .generalCommandMessage(message):
-            if message.data?.name == .displayMessage {
-                showMessage(message.data?.arguments ?? [:])
-            }
+            handleGeneralCommand(message)
         case let .libraryChangedMessage(message):
-            if let data = message.data {
-                onLibraryChanged?(data)
-            }
+            handleLibraryChanged(message)
         case let .userDataChangedMessage(message):
-            guard message.data?.userID == currentUserID else { return }
-            for update in message.data?.userDataList ?? [] {
-                let id = update.itemID ?? update.key
-                if !id.isEmpty { pendingUserData[id] = update }
-            }
-            // Bursts arrive during playback, so wait for them to settle.
-            userDataTask?.cancel()
-            userDataTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let self else { return }
-                let updates = Array(self.pendingUserData.values)
-                self.pendingUserData.removeAll()
-                self.onUserDataChanged?(updates)
-            }
+            handleUserDataChanged(message)
         default:
             break
+        }
+    }
+
+    private func handlePlaystate(_ message: PlaystateMessage) {
+        switch message.data?.command {
+        case .playPause: activePlayback?.controller.togglePlayPause()
+        case .stop: activePlayback?.close()
+        default: break
+        }
+    }
+
+    private func handleGeneralCommand(_ message: GeneralCommandMessage) {
+        if message.data?.name == .displayMessage {
+            showMessage(message.data?.arguments ?? [:])
+        }
+    }
+
+    private func handleLibraryChanged(_ message: LibraryChangedMessage) {
+        if let data = message.data {
+            onLibraryChanged?(data)
+        }
+    }
+
+    private func handleUserDataChanged(_ message: UserDataChangedMessage) {
+        guard message.data?.userID == currentUserID else { return }
+        for update in message.data?.userDataList ?? [] {
+            let id = update.itemID ?? update.key
+            if !id.isEmpty { pendingUserData[id] = update }
+        }
+        // Bursts arrive during playback, so wait for them to settle.
+        userDataTask?.cancel()
+        userDataTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self else { return }
+            let updates = Array(self.pendingUserData.values)
+            self.pendingUserData.removeAll()
+            self.onUserDataChanged?(updates)
         }
     }
 

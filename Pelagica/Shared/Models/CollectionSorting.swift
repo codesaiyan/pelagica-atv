@@ -23,8 +23,8 @@ enum CollectionSorting {
                 return false
             case (_, nil):
                 return true
-            case let (a?, b?):
-                return ascending ? a < b : a > b
+            case let (lhsDate?, rhsDate?):
+                return ascending ? lhsDate < rhsDate : lhsDate > rhsDate
             }
         }
     }

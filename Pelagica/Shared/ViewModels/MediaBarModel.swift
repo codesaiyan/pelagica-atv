@@ -33,7 +33,12 @@ final class MediaBarModel: ObservableObject {
         Task {
             defer { isTogglingFavorite = false }
             do {
-                try await ItemActions.setFavorite(newValue, itemID: id, client: client, userID: appState?.currentUser?.id)
+                try await ItemActions.setFavorite(
+                    newValue,
+                    itemID: id,
+                    client: client,
+                    userID: appState?.currentUser?.id
+                )
                 await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
                 appState?.notifyWatchStateChanged()
             } catch {

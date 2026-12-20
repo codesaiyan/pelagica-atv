@@ -21,17 +21,17 @@ struct AdaptiveGridLayout: Layout {
         let columns = columnCount(for: bounds.width)
         let itemWidth = itemWidth(for: bounds.width, columns: columns)
         let itemProposal = ProposedViewSize(width: itemWidth, height: nil)
-        var y = bounds.minY
+        var rowY = bounds.minY
         for (row, height) in rowHeights(for: subviews, width: bounds.width).enumerated() {
             for column in 0..<columns {
                 let index = row * columns + column
                 guard index < subviews.count else { break }
                 subviews[index].place(
-                    at: CGPoint(x: bounds.minX + CGFloat(column) * (itemWidth + horizontalSpacing), y: y),
+                    at: CGPoint(x: bounds.minX + CGFloat(column) * (itemWidth + horizontalSpacing), y: rowY),
                     proposal: itemProposal
                 )
             }
-            y += height + verticalSpacing
+            rowY += height + verticalSpacing
         }
     }
 

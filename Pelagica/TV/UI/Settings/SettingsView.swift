@@ -12,23 +12,23 @@ struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
     @State private var currentIconName: String? = UIApplication.shared.alternateIconName
     @State private var cacheBytes = 0
-    
+
     private let icons: [AppIconOption] = [
         AppIconOption(name: nil, assetName: "AppIconDefault", label: Strings.Sidebar.appIconClassic),
         AppIconOption(name: "AppIconPride", assetName: "AppIconPride", label: Strings.Sidebar.appIconPride),
-        AppIconOption(name: "AppIconLight", assetName: "AppIconLight", label: Strings.Sidebar.appIconClassicLight),
+        AppIconOption(name: "AppIconLight", assetName: "AppIconLight", label: Strings.Sidebar.appIconClassicLight)
     ]
-    
+
     var body: some View {
         NavigationStack {
             content
         }
     }
-    
+
     private var content: some View {
         ZStack {
             PelagicaBackground()
-            
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     Text(Strings.Settings.title)
@@ -38,7 +38,7 @@ struct SettingsView: View {
                     SettingsSection(title: Strings.Settings.accountSectionTitle) {
                         profileSection
                     }
-                
+
                     SettingsSection(title: Strings.Common.subtitles) {
                         SubtitleStyleSettings()
                     }
@@ -53,17 +53,17 @@ struct SettingsView: View {
                                     changeAppIcon(to: icon.name)
                                 }
                             }
-                        
+
                             Spacer()
                         }
                     }
-                    
+
                     SettingsSection(title: "Storage") {
                         cacheSection
                     }
 
                     configurationNotice
-                
+
                     SettingsSection(title: Strings.Settings.aboutSectionTitle) {
                         aboutSection
                     }
@@ -73,7 +73,7 @@ struct SettingsView: View {
             }
         }
     }
-    
+
     // MARK: - Storage
 
     private var cacheSection: some View {
@@ -112,7 +112,7 @@ struct SettingsView: View {
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
         return "\(version) (\(build))"
     }
-    
+
     // MARK: - Configuration notice
 
     private var configurationNotice: some View {
@@ -134,15 +134,15 @@ struct SettingsView: View {
     }
 
     // MARK: - About section
-    
+
     private var aboutSection: some View {
         HStack(spacing: 15) {
             Text("\(Strings.Settings.versionLabel) \(appVersionString)")
                 .foregroundStyle(.white)
                 .font(.system(size: 28, weight: .semibold))
-            
+
             Spacer()
-            
+
             NavigationLink {
                 AttributionsView()
             } label: {
@@ -152,27 +152,30 @@ struct SettingsView: View {
             .frame(maxWidth: 320)
         }
     }
-    
+
     // MARK: - Profile section
-    
+
     private var profileSection: some View {
         HStack(spacing: 15) {
             ProfileImageView(url: userProfileImageUrl)
                 .frame(width: 80, height: 80)
-            
+
             VStack(alignment: .leading, spacing: 5) {
                 Text(appState.currentUser?.name ?? Strings.Sidebar.unknownUser)
                     .foregroundStyle(.white)
                     .font(.system(size: 34, weight: .bold))
                     .lineLimit(1)
-                
-                Text((appState.serverName ?? Strings.Player.unknown) + " ⋅ " + (appState.client?.configuration.url.absoluteString ?? Strings.Player.unknown))
+
+                Text(
+                    (appState.serverName ?? Strings.Player.unknown) + " ⋅ " +
+                        (appState.client?.configuration.url.absoluteString ?? Strings.Player.unknown)
+                )
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            
+
             Spacer()
-            
+
             Button {
                 appState.switchProfile()
             } label: {
@@ -180,7 +183,7 @@ struct SettingsView: View {
             }
             .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
             .frame(maxWidth: 320)
-            
+
             Button {
                 appState.signOut()
             } label: {
@@ -190,21 +193,24 @@ struct SettingsView: View {
             .frame(maxWidth: 250)
         }
     }
-    
+
     private var userProfileImageUrl: URL? {
-        guard let id = appState.currentUser?.id, let tag = appState.currentUser?.primaryImageTag, let client = appState.client else { return nil }
+        guard let id = appState.currentUser?.id,
+            let tag = appState.currentUser?.primaryImageTag,
+            let client = appState.client
+        else { return nil }
         let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(
             userID: id,
             tag: tag
         ))
         return client.url(with: request, queryAPIKey: true)
     }
-    
+
     // MARK: - App Icon section
-    
+
     private func changeAppIcon(to iconName: String?) {
         guard UIApplication.shared.supportsAlternateIcons else { return }
-        
+
         UIApplication.shared.setAlternateIconName(iconName) { error in
             if let error {
                 print("Failed to change icon: \(error.localizedDescription)")
@@ -221,7 +227,7 @@ private struct AppIconOption: Identifiable {
     let name: String?
     let assetName: String
     let label: String
-    
+
     var id: String { name ?? "default" }
 }
 
@@ -229,7 +235,7 @@ private struct AppIconButton: View {
     let icon: AppIconOption
     let isSelected: Bool
     let action: () -> Void
-    
+
     var body: some View {
         VStack(spacing: 12) {
             Button(action: action) {
@@ -244,7 +250,7 @@ private struct AppIconButton: View {
                     )
             }
             .buttonStyle(.card)
-            
+
             Text(icon.label)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(isSelected ? .white : .secondary)
@@ -255,13 +261,13 @@ private struct AppIconButton: View {
 private struct SettingsSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.secondary)
-            
+
             content
                 .padding(.horizontal, 28)
                 .padding(.vertical, 24)
@@ -274,7 +280,7 @@ private struct SettingsSection<Content: View>: View {
 
 private struct ProfileImageView: View {
     let url: URL?
-    
+
     var body: some View {
         LazyImage(request: ArtworkImage.request(for: url)) { state in
             if let image = state.image {

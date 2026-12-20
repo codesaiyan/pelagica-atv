@@ -20,8 +20,20 @@ struct LoginView: View {
             PelagicaHeader()
 
             VStack(alignment: .leading, spacing: 20) {
-                PelagicaField(placeholder: Strings.Login.username, text: $username, label: Strings.Login.username, contentType: .username)
-                PelagicaField(placeholder: Strings.Login.password, text: $password, isSecure: true, label: Strings.Login.password, contentType: .password, onCommit: signIn)
+                PelagicaField(
+                    placeholder: Strings.Login.username,
+                    text: $username,
+                    label: Strings.Login.username,
+                    contentType: .username
+                )
+                PelagicaField(
+                    placeholder: Strings.Login.password,
+                    text: $password,
+                    isSecure: true,
+                    label: Strings.Login.password,
+                    contentType: .password,
+                    onCommit: signIn
+                )
 
                 Button {
                     signIn()

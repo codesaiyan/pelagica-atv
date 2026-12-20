@@ -17,19 +17,32 @@ enum ItemActions {
                 : Paths.unmarkFavoriteItem(itemID: itemID, userID: userID)
             )
         } catch {
-            log.error("setFavorite item=\(itemID, privacy: .public) user=\(userID ?? "nil", privacy: .public) error=\(String(describing: error), privacy: .public)")
+            let message = "setFavorite item=\(itemID) "
+                + "user=\(userID ?? "nil") "
+                + "error=\(String(describing: error))"
+            log.error("\(message, privacy: .public)")
             throw error
         }
     }
 
-    static func setPlayed(_ isPlayed: Bool, itemID: String, client: JellyfinClient, userID: String?) async throws -> UserItemDataDto {
+    static func setPlayed(
+        _ isPlayed: Bool,
+        itemID: String,
+        client: JellyfinClient,
+        userID: String?
+    ) async throws -> UserItemDataDto {
         try await client.send(isPlayed
             ? Paths.markPlayedItem(itemID: itemID, userID: userID)
             : Paths.markUnplayedItem(itemID: itemID, userID: userID)
         ).value
     }
 
-    static func nextEpisode(seriesID: String, fields: [ItemFields]? = nil, client: JellyfinClient, userID: String?) async throws -> BaseItemDto? {
+    static func nextEpisode(
+        seriesID: String,
+        fields: [ItemFields]? = nil,
+        client: JellyfinClient,
+        userID: String?
+    ) async throws -> BaseItemDto? {
         let nextUp = try await client.send(Paths.getNextUp(parameters: .init(
             userID: userID,
             limit: 1,

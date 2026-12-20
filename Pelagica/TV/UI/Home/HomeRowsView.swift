@@ -11,7 +11,36 @@ import Nuke
 import NukeUI
 import SwiftUI
 
-private let homeCardFocusRing = Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255)
+struct HomeCardFocus: Hashable {
+    let rowID: String
+    let index: Int
+}
+
+@MainActor
+private final class HomeCardCenters {
+    private var centers: [HomeCardFocus: CGFloat] = [:]
+
+    func center(for id: HomeCardFocus) -> CGFloat? {
+        centers[id]
+    }
+
+    func setCenter(_ center: CGFloat, for id: HomeCardFocus) {
+        centers[id] = center
+    }
+}
+
+private struct HomeCardCenterRecorder: ViewModifier {
+    let id: HomeCardFocus
+    let centers: HomeCardCenters
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .global).midX
+        } action: { center in
+            centers.setCenter(center, for: id)
+        }
+    }
+}
 
 struct HomeRowsView: View {
     @EnvironmentObject private var appState: AppState
@@ -19,6 +48,9 @@ struct HomeRowsView: View {
     @Environment(HomeFocusModel.self) private var focusModel
     @Environment(\.displayScale) private var displayScale
     @State private var focusPrefetcher = ImagePrefetcher(destination: .memoryCache)
+    @FocusState private var focusedCard: HomeCardFocus?
+    @State private var lastFocusedCard: HomeCardFocus?
+    @State private var cardCenters = HomeCardCenters()
 
     let rows: [HomeRow]
     let leadingInset: CGFloat
@@ -43,6 +75,9 @@ struct HomeRowsView: View {
         }
         .scrollIndicators(.hidden)
         .snapsToRows(rowSnapping)
+        .onChange(of: focusedCard) { _, newCard in
+            handleFocusedCardChange(to: newCard)
+        }
     }
 
     @ViewBuilder
@@ -59,37 +94,105 @@ struct HomeRowsView: View {
 
             switch row.kind {
             case .poster:
-                let route = seeAllRoute(for: row)
-                rail {
-                    ForEach(Array(row.items.prefix(rowDisplayLimit).enumerated()), id: \.offset) { _, item in
-                        PosterCard(
-                            item: item,
-                            client: appState.client,
-                            displayScale: displayScale,
-                            onFocus: { handleFocus($0) },
-                            onSelect: { navigationCoordinator.openItem($0) }
-                        )
-                    }
-                    if let route {
-                        SeeAllCard {
-                            navigationCoordinator.homePath.append(route)
-                        }
-                    }
-                }
-
+                posterRow(row)
             case .continueStyle:
-                rail {
-                    ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
-                        HomeLandscapeCard(
-                            item: item,
-                            client: appState.client,
-                            displayScale: displayScale,
-                            onFocus: { handleFocus($0) },
-                            onSelect: { navigationCoordinator.openItem($0) }
-                        )
-                    }
-                }
+                continueRow(row)
             }
+        }
+    }
+
+    private func posterRow(_ row: HomeRow) -> some View {
+        let route = seeAllRoute(for: row)
+        let shownCount = min(row.items.count, rowDisplayLimit)
+        return rail {
+            ForEach(Array(row.items.prefix(rowDisplayLimit).enumerated()), id: \.offset) { index, item in
+                let focusID = HomeCardFocus(rowID: row.id, index: index)
+                PosterCard(
+                    item: item,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onFocus: { handleFocus($0) },
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+            if let route {
+                let focusID = HomeCardFocus(rowID: row.id, index: shownCount)
+                SeeAllCard(
+                    action: { navigationCoordinator.homePath.append(route) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+        }
+    }
+
+    private func continueRow(_ row: HomeRow) -> some View {
+        rail {
+            ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
+                let focusID = HomeCardFocus(rowID: row.id, index: index)
+                HomeLandscapeCard(
+                    item: item,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onFocus: { handleFocus($0) },
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+        }
+    }
+
+    private func handleFocusedCardChange(to newCard: HomeCardFocus?) {
+        guard let newCard else {
+            lastFocusedCard = nil
+            return
+        }
+        guard let previous = lastFocusedCard, previous.rowID != newCard.rowID else {
+            lastFocusedCard = newCard
+            return
+        }
+        let count = focusableCount(for: newCard.rowID)
+        guard count > 0 else {
+            lastFocusedCard = nil
+            return
+        }
+        let target = nearestCard(
+            in: newCard.rowID,
+            count: count,
+            to: cardCenters.center(for: previous),
+            fallbackIndex: previous.index
+        )
+        lastFocusedCard = target
+        if target != newCard {
+            focusedCard = target
+        }
+    }
+
+    private func nearestCard(in rowID: String, count: Int, to center: CGFloat?, fallbackIndex: Int) -> HomeCardFocus {
+        let fallback = HomeCardFocus(rowID: rowID, index: min(fallbackIndex, count - 1))
+        guard let center else { return fallback }
+        let candidates = (0..<count).compactMap { index -> (HomeCardFocus, CGFloat)? in
+            let id = HomeCardFocus(rowID: rowID, index: index)
+            guard let candidateCenter = cardCenters.center(for: id) else { return nil }
+            return (id, candidateCenter)
+        }
+        return candidates.min { abs($0.1 - center) < abs($1.1 - center) }?.0 ?? fallback
+    }
+
+    private func focusableCount(for rowID: String) -> Int {
+        guard let row = rows.first(where: { $0.id == rowID }) else { return 0 }
+        switch row.kind {
+        case .poster:
+            let shownCount = min(row.items.count, rowDisplayLimit)
+            return shownCount + (seeAllRoute(for: row) == nil ? 0 : 1)
+        case .continueStyle:
+            return row.items.count
         }
     }
 
@@ -108,7 +211,7 @@ struct HomeRowsView: View {
 
     private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
+            HStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
                 content()
             }
             .padding(.leading, leadingInset)
@@ -130,304 +233,5 @@ struct HomeRowsView: View {
             libraryID: libraryID,
             collectionType: collectionType.rawValue
         )
-    }
-}
-
-// MARK: - Cards
-
-struct PosterCard: View {
-    let item: BaseItemDto
-    let client: JellyfinClient?
-    let displayScale: CGFloat
-    let onFocus: (BaseItemDto) -> Void
-    let onSelect: (BaseItemDto) -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var isFocused: Bool
-
-    private var width: CGFloat { PelagicaTheme.posterWidth }
-    private var height: CGFloat { width / PelagicaTheme.posterAspectRatio }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
-            artwork
-            labels
-        }
-        .frame(width: width, alignment: .leading)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .zIndex(isFocused ? 1 : 0)
-        .onTapGesture {
-            onSelect(item)
-        }
-        .onChange(of: isFocused) { _, focused in
-            if focused { onFocus(item) }
-        }
-    }
-
-    /// Card labels: title, episode or time left, then episode number with the
-    /// time left.
-    private var labels: some View {
-        let remainingTime = item.detailRemainingTimeText
-        let remainingLine: CaptionLine? = remainingTime == nil
-            ? nil
-            : (item.type == .episode ? .tertiary : .secondary)
-        let secondary = secondaryLabel(remainingTime: remainingLine == .secondary ? remainingTime : nil)
-        let tertiary = tertiaryLabel(remainingTime: remainingLine == .tertiary ? remainingTime : nil)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(item.detailPrimaryLabel)
-                .font(.cardTitle)
-                .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))
-                .lineLimit(1)
-            Text(secondary ?? "")
-                .font(.cardMetadata)
-                .foregroundStyle(remainingLine == .secondary ? .textTertiary : .textSecondary)
-                .opacity(metadataOpacity)
-                .lineLimit(1)
-            Text(tertiary ?? "")
-                .font(.cardMetadata)
-                .foregroundStyle(remainingLine == .tertiary ? .textTertiary : .textSecondary)
-                .opacity(metadataOpacity)
-                .lineLimit(1)
-        }
-        // Follows the bottom edge of the focused artwork so the lifted card does not cover its caption.
-        .offset(y: isFocused && !reduceMotion ? height * 0.025 : 0)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-    }
-
-    private enum CaptionLine {
-        case secondary
-        case tertiary
-    }
-
-    private var metadataOpacity: Double {
-        isFocused ? 1 : 0.32 / 0.65
-    }
-
-    private func secondaryLabel(remainingTime: String?) -> String? {
-        let year = item.productionYear.map(String.init)
-        switch item.type {
-        case .episode:
-            return item.name
-        case .season:
-            return item.name ?? year
-        case .series, .movie:
-            return remainingTime ?? year
-        default:
-            if item.detailIsClip { return remainingTime }
-            return remainingTime ?? year
-        }
-    }
-
-    private func tertiaryLabel(remainingTime: String?) -> String? {
-        guard item.type == .episode else { return nil }
-        let parts = [item.detailEpisodeLabel, remainingTime].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var artwork: some View {
-        ZStack {
-            if let url = imageURL, let request = ArtworkImage.request(for: url) {
-                LazyImage(request: request) { state in
-                    if let image = state.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Color.white.opacity(0.06)
-                    }
-                }
-            } else {
-                Color.white.opacity(0.06)
-            }
-        }
-        .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            if item.userData?.isPlayed == true {
-                WatchedBadge()
-                    .padding(PelagicaTheme.watchedBadgeInset)
-            }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                .strokeBorder(homeCardFocusRing, lineWidth: 5)
-                .opacity(isFocused ? 1 : 0)
-        }
-        .scaleEffect(isFocused ? 1.05 : 1)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-    }
-
-    private var imageURL: URL? {
-        guard let client else { return nil }
-        return ArtworkURL.card(
-            for: item,
-            client: client,
-            pixelWidth: Int((width * displayScale).rounded()),
-            pixelHeight: Int((height * displayScale).rounded())
-        )
-    }
-}
-
-private struct HomeLandscapeCard: View {
-    let item: BaseItemDto
-    let client: JellyfinClient?
-    let displayScale: CGFloat
-    let onFocus: (BaseItemDto) -> Void
-    let onSelect: (BaseItemDto) -> Void
-
-    @FocusState private var isFocused: Bool
-
-    private var width: CGFloat { PelagicaTheme.continueWatchingWidth }
-    private var height: CGFloat { width / PelagicaTheme.landscapeAspectRatio }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
-            artwork
-            labels
-        }
-        .frame(width: width, alignment: .leading)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .zIndex(isFocused ? 1 : 0)
-        .onTapGesture {
-            onSelect(item)
-        }
-        .onChange(of: isFocused) { _, focused in
-            if focused { onFocus(item) }
-        }
-    }
-
-    private var artwork: some View {
-        ZStack {
-            if let url = imageURL, let request = ArtworkImage.request(for: url) {
-                LazyImage(request: request) { state in
-                    if let image = state.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Color.white.opacity(0.06)
-                    }
-                }
-            } else {
-                Color.white.opacity(0.06)
-            }
-        }
-        .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: PelagicaTheme.landscapeCornerRadius, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            if item.userData?.isPlayed == true {
-                WatchedBadge()
-                    .padding(PelagicaTheme.watchedBadgeInset)
-            }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: PelagicaTheme.landscapeCornerRadius, style: .continuous)
-                .strokeBorder(homeCardFocusRing, lineWidth: 5)
-                .opacity(isFocused ? 1 : 0)
-        }
-        .scaleEffect(isFocused ? 1.05 : 1)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-    }
-
-    /// Card labels: title, episode or time left, then episode number with the
-    /// time left.
-    private var labels: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(primaryLabel)
-                .font(.cardTitle)
-                .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))
-                .lineLimit(1)
-            Text(secondaryLabel ?? "")
-                .font(.cardMetadata)
-                .foregroundStyle(remainingLineIsSecondary ? .textTertiary : .textSecondary)
-                .opacity(metadataOpacity)
-                .lineLimit(1)
-            Text(tertiaryLabel ?? "")
-                .font(.cardMetadata)
-                .foregroundStyle(remainingLineIsTertiary ? .textTertiary : .textSecondary)
-                .opacity(metadataOpacity)
-                .lineLimit(1)
-        }
-    }
-
-    private var primaryLabel: String {
-        item.detailPrimaryLabel
-    }
-
-    private var secondaryLabel: String? {
-        if item.type == .episode {
-            return item.name
-        }
-        return remainingTimeText ?? item.productionYear.map(String.init)
-    }
-
-    private var tertiaryLabel: String? {
-        guard item.type == .episode else { return nil }
-        let parts = [item.detailEpisodeLabel, remainingTimeText].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var remainingTimeText: String? {
-        let position = item.userData?.playbackPositionTicks ?? 0
-        return RemainingTimeFormatter.text(
-            duration: item.detailRunTimeSeconds,
-            viewOffset: position > 0 ? Double(position) / 10_000_000 : nil
-        )
-    }
-
-    private var remainingLineIsSecondary: Bool {
-        remainingTimeText != nil && item.type != .episode
-    }
-
-    private var remainingLineIsTertiary: Bool {
-        remainingTimeText != nil && item.type == .episode
-    }
-
-    private var metadataOpacity: Double {
-        isFocused ? 1 : 0.32 / 0.65
-    }
-
-    private var imageURL: URL? {
-        guard let client else { return nil }
-        let pixelWidth = Int((width * displayScale).rounded())
-        let pixelHeight = Int((height * displayScale).rounded())
-        return ItemImages.url(
-            ItemImages.backdropLandscape(item),
-            client: client,
-            width: pixelWidth,
-            height: pixelHeight
-        )
-    }
-}
-
-struct SeeAllCard: View {
-    let action: () -> Void
-    @FocusState private var isFocused: Bool
-
-    private var width: CGFloat { PelagicaTheme.posterWidth }
-    private var height: CGFloat { width / PelagicaTheme.posterAspectRatio }
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-            Image(systemName: "chevron.right.2")
-                .font(.system(size: 56, weight: .semibold))
-                .foregroundStyle(.white)
-        }
-        .frame(width: width, height: height)
-        .overlay {
-            RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                .strokeBorder(homeCardFocusRing, lineWidth: 5)
-                .opacity(isFocused ? 1 : 0)
-        }
-        .scaleEffect(isFocused ? 1.05 : 1)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .zIndex(isFocused ? 1 : 0)
-        .onTapGesture(perform: action)
-        .accessibilityLabel(Text("See All"))
     }
 }

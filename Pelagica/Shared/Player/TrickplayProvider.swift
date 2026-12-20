@@ -68,14 +68,17 @@ final class TrickplayProvider {
         self.rows = rows
     }
 
-    /// The manifest is keyed by media source ID in `N` format; fall back to the only entry if the IDs are formatted differently.
+    /// The manifest is keyed by media source ID in `N` format; fall back to the only entry if
+    /// the IDs are formatted differently.
     private static func resolutions(
         in manifest: [String: [String: TrickplayInfoDto]],
         mediaSourceID: String
     ) -> [String: TrickplayInfoDto]? {
         if let exact = manifest[mediaSourceID] { return exact }
         let normalized = mediaSourceID.replacingOccurrences(of: "-", with: "").lowercased()
-        if let match = manifest.first(where: { $0.key.replacingOccurrences(of: "-", with: "").lowercased() == normalized }) {
+        if let match = manifest.first(where: {
+            $0.key.replacingOccurrences(of: "-", with: "").lowercased() == normalized
+        }) {
             return match.value
         }
         return manifest.count == 1 ? manifest.first?.value : nil

@@ -144,4 +144,3 @@ struct WatchedBadge: View {
             .accessibilityLabel(Text("Watched"))
     }
 }
-

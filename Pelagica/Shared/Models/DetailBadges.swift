@@ -37,61 +37,97 @@ enum DetailBadges {
 
     static func value(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
         switch type {
+        case .releaseYear, .releaseYearAndMonth, .releaseDate:
+            return releaseDateValue(for: item, type: type)
+        case .communityRating, .criticsRating:
+            return ratingValue(for: item, type: type)
+        case .playDuration, .playEnd, .duration:
+            return durationValue(for: item, type: type)
+        case .seasonCount, .episodeCount:
+            return countValue(for: item, type: type)
+        case .ageRating:
+            return ageRatingValue(for: item)
+        case .episodeNumber:
+            return episodeNumberValue(for: item)
+        case .videoQuality:
+            return videoQualityValue(for: item)
+        }
+    }
+
+    private static func releaseDateValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+        guard let date = item.premiereDate else { return nil }
+        switch type {
         case .releaseYear:
-            guard let date = item.premiereDate else { return nil }
             return DetailBadgeValue(text: String(Calendar.current.component(.year, from: date)))
-
         case .releaseYearAndMonth:
-            guard let date = item.premiereDate else { return nil }
-            let formatter = DateFormatter()
-            formatter.setLocalizedDateFormatFromTemplate("MMMMyyyy")
-            return DetailBadgeValue(text: formatter.string(from: date))
-
+            return DetailBadgeValue(text: formattedDate(date, template: "MMMMyyyy"))
         case .releaseDate:
-            guard let date = item.premiereDate else { return nil }
-            let formatter = DateFormatter()
-            formatter.setLocalizedDateFormatFromTemplate("MMMMdyyyy")
-            return DetailBadgeValue(text: formatter.string(from: date))
+            return DetailBadgeValue(text: formattedDate(date, template: "MMMMdyyyy"))
+        default:
+            return nil
+        }
+    }
 
+    private static func formattedDate(_ date: Date, template: String) -> String {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        return formatter.string(from: date)
+    }
+
+    private static func ratingValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+        switch type {
         case .communityRating:
             guard let rating = item.communityRating else { return nil }
             return DetailBadgeValue(text: String(format: "%.1f", rating), icon: .star)
-
         case .criticsRating:
             guard let rating = item.criticRating else { return nil }
             return DetailBadgeValue(text: "\(Int(rating.rounded()))%", icon: .award)
+        default:
+            return nil
+        }
+    }
 
+    private static func durationValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+        guard let ticks = item.runTimeTicks else { return nil }
+        switch type {
         case .playDuration, .duration:
-            guard let ticks = item.runTimeTicks else { return nil }
             return DetailBadgeValue(text: readableTime(ticks: ticks))
-
         case .playEnd:
-            guard let ticks = item.runTimeTicks else { return nil }
             let endsAt = Date().addingTimeInterval(Double(ticks) / 10_000_000)
             let formatter = DateFormatter()
             formatter.timeStyle = .short
             return DetailBadgeValue(text: Strings.Common.endsAt(formatter.string(from: endsAt)))
+        default:
+            return nil
+        }
+    }
 
+    private static func countValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+        switch type {
         case .seasonCount:
             guard let count = item.childCount else { return nil }
             return DetailBadgeValue(text: Strings.Common.seasonCount(count))
-
         case .episodeCount:
             guard let count = item.recursiveItemCount else { return nil }
             return DetailBadgeValue(text: Strings.Common.episodeCount(count))
-
-        case .ageRating:
-            guard let rating = item.officialRating else { return nil }
-            return DetailBadgeValue(text: rating)
-
-        case .episodeNumber:
-            guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
-            return DetailBadgeValue(text: Strings.Item.seasonEpisode(season, episode))
-
-        case .videoQuality:
-            guard let streams = item.mediaStreams else { return nil }
-            return DetailBadgeValue(text: videoQualityLabel(streams: streams))
+        default:
+            return nil
         }
+    }
+
+    private static func ageRatingValue(for item: BaseItemDto) -> DetailBadgeValue? {
+        guard let rating = item.officialRating else { return nil }
+        return DetailBadgeValue(text: rating)
+    }
+
+    private static func episodeNumberValue(for item: BaseItemDto) -> DetailBadgeValue? {
+        guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
+        return DetailBadgeValue(text: Strings.Item.seasonEpisode(season, episode))
+    }
+
+    private static func videoQualityValue(for item: BaseItemDto) -> DetailBadgeValue? {
+        guard let streams = item.mediaStreams else { return nil }
+        return DetailBadgeValue(text: videoQualityLabel(streams: streams))
     }
 
     private static func readableTime(ticks: Int) -> String {

@@ -40,8 +40,8 @@ struct QuickConnectInitResult: Hashable {
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published private(set) var client: JellyfinClient?
-    @Published private(set) var currentUser: UserDto?
+    @Published var client: JellyfinClient?
+    @Published var currentUser: UserDto?
 
     /// The signed-in user, fetched once and kept. A caller that needs the user's settings asks for
     /// this instead of sending `getCurrentUser` again.
@@ -52,16 +52,16 @@ final class AppState: ObservableObject {
         currentUser = user
         return user
     }
-    @Published private(set) var serverName: String?
-    @Published private(set) var isRestoringSession = true
-    @Published private(set) var profiles: [Profile] = []
-    @Published private(set) var activeProfile: Profile?
-    @Published private(set) var isAddingProfile = false
-    @Published private(set) var reauthServer: DiscoveredServer?
-    @Published private(set) var watchStateVersion = 0
+    @Published var serverName: String?
+    @Published var isRestoringSession = true
+    @Published var profiles: [Profile] = []
+    @Published var activeProfile: Profile?
+    @Published var isAddingProfile = false
+    @Published var reauthServer: DiscoveredServer?
+    @Published var watchStateVersion = 0
     @Published var pendingDeepLink: DeepLink?
 
-    private var cachedUserViews: [BaseItemDto]?
+    var cachedUserViews: [BaseItemDto]?
 
     /// One request per session: libraries change only when the server changes.
     func userViews(client wantedClient: JellyfinClient) async -> [BaseItemDto]? {
@@ -76,22 +76,22 @@ final class AppState: ObservableObject {
         cachedUserViews = views
         return views
     }
-    
+
     let remoteControl = RemoteControlService()
     let mirror = MirrorCoordinator()
 
-    private let keychain = KeychainStore()
-    private let defaults = UserDefaults.standard
-    
-    private enum DefaultsKey {
+    let keychain = KeychainStore()
+    let defaults = UserDefaults.standard
+
+    enum DefaultsKey {
         static let profiles = "pelagica.profiles"
         static let deviceID = "pelagica.deviceID"
-        
+
         // Single Session storage from before profiles existed. Only read for migration
         static let legacyServerURL = "pelagica.serverURL"
         static let legacyServerName = "pelagica.serverName"
     }
-    
+
     init() {
         if let data = defaults.data(forKey: DefaultsKey.profiles),
            let saved = try? JSONDecoder().decode([Profile].self, from: data) {
@@ -99,7 +99,7 @@ final class AppState: ObservableObject {
         }
         mirror.isPlaying = { [weak self] in self?.remoteControl.isPlaying == true }
     }
-    
+
     func notifyWatchStateChanged() {
         watchStateVersion += 1
         mirror.requestNextUpRefresh()
@@ -108,12 +108,12 @@ final class AppState: ObservableObject {
     var isLoggedIn: Bool {
         client?.accessToken != nil && currentUser != nil
     }
-    
+
     var showsProfilePicker: Bool {
         !isLoggedIn && !profiles.isEmpty && !isAddingProfile
     }
-    
-    private var deviceID: String {
+
+    var deviceID: String {
         if let existing = defaults.string(forKey: DefaultsKey.deviceID) {
             return existing
         }
@@ -121,25 +121,25 @@ final class AppState: ObservableObject {
         defaults.set(generated, forKey: DefaultsKey.deviceID)
         return generated
     }
-    
-    private var deviceName: String {
+
+    var deviceName: String {
         "Apple TV"
     }
-    
-    private var clientName: String {
+
+    var clientName: String {
         "Pelagica tvOS"
     }
 
     /// Every client shares one cached session, so a repeated screen revalidates instead of
     /// downloading its answer again.
-    private func makeClient(url: URL, accessToken: String? = nil) -> JellyfinClient {
+    func makeClient(url: URL, accessToken: String? = nil) -> JellyfinClient {
         JellyfinClient(
             configuration: makeConfiguration(url: url, accessToken: accessToken),
             sessionConfiguration: HTTPCaching.sessionConfiguration
         )
     }
 
-    private func makeConfiguration(url: URL, accessToken: String? = nil) -> JellyfinClient.Configuration {
+    func makeConfiguration(url: URL, accessToken: String? = nil) -> JellyfinClient.Configuration {
         .init(
             url: url,
             accessToken: accessToken,
@@ -149,24 +149,24 @@ final class AppState: ObservableObject {
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         )
     }
-    
+
     /// Normalizes user input into a server URL and confirms it's reachable.
     func resolveServer(fromInput input: String) async throws -> DiscoveredServer {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ConnectionError.invalidAddress }
-        
+
         if trimmed.contains("://") {
             guard let url = URL(string: trimmed), url.host != nil else {
                 throw ConnectionError.invalidAddress
             }
             return try await fetchServerInfo(url: url)
         }
-        
+
         guard let httpsURL = URL(string: "https://\(trimmed)"), httpsURL.host != nil,
               let httpURL = URL(string: "http://\(trimmed)") else {
             throw ConnectionError.invalidAddress
         }
-        
+
         return try await withThrowingTaskGroup(of: DiscoveredServer.self) { group in
             for url in [httpsURL, httpURL] {
                 group.addTask {
@@ -178,7 +178,7 @@ final class AppState: ObservableObject {
                     }
                 }
             }
-            
+
             var lastError: Error = ConnectionError.invalidAddress
             while true {
                 do {
@@ -192,33 +192,33 @@ final class AppState: ObservableObject {
             }
         }
     }
-    
+
     func fetchServerInfo(url: URL) async throws -> DiscoveredServer {
         let probeClient = makeClient(url: url)
         let info = try await probeClient.send(Paths.getPublicSystemInfo).value
         return DiscoveredServer(name: info.serverName ?? url.host ?? url.absoluteString, url: url)
     }
-    
+
     func signIn(server: DiscoveredServer, username: String, password: String) async throws {
         let newClient = makeClient(url: server.url)
         let result = try await newClient.signIn(username: username, password: password)
         _ = try completeSignIn(client: newClient, result: result, server: server)
     }
-    
+
     func initiateQuickConnect(server: DiscoveredServer) async throws -> QuickConnectInitResult? {
         let newClient = makeClient(url: server.url)
         let result = try await newClient.send(Paths.initiateQuickConnect).value
         guard let resultCode = result.code, let resultSecret = result.secret else { return nil }
         return QuickConnectInitResult(code: resultCode, secret: resultSecret)
     }
-    
+
     func checkQuickConnectStatus(server: DiscoveredServer, secret: String) async throws -> Bool {
         let newClient = makeClient(url: server.url)
         let result = try await newClient.send(Paths.getQuickConnectState(secret: secret)).value
         guard let isAuthenticated = result.isAuthenticated else { return false }
         return isAuthenticated
     }
-    
+
     func authenticateQuickConnect(server: DiscoveredServer, secret: String) async throws {
         let newClient = makeClient(url: server.url)
         let result = try await newClient.signIn(quickConnectSecret: secret)
@@ -229,229 +229,7 @@ final class AppState: ObservableObject {
     func authorizeQuickConnect(code: String) async throws -> Bool {
         guard let client else { return false }
         let data = try await client.send(Paths.authorizeQuickConnect(code: code, userID: currentUser?.id)).value
-        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "true"
+        return String(bytes: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) == "true"
     }
 
-    // MARK: - Profiles
-    
-    func profileImageURL(for profile: Profile) -> URL? {
-        guard let tag = profile.imageTag else { return nil }
-        let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(userID: profile.userID, tag: tag))
-        return makeClient(url: profile.serverURL).url(with: request)
-    }
-    
-    func restoreSession() async {
-        defer { isRestoringSession = false }
-        
-        await migrateLegacySession()
-        
-        // With several profiles the user chooses; with exactly one we sign straight back in.
-        if profiles.count == 1, let profile = profiles.first {
-            try? await selectProfile(profile)
-        }
-    }
-    
-    /// Signs in with a profile's stored token. The saved profile and local mirror open at once;
-    /// the server check runs in the background. If the token is missing or rejected, routes to
-    /// the login flow for that profile's server instead.
-    func selectProfile(_ profile: Profile) async throws {
-        guard let token = keychain.readToken(forAccount: profile.id.uuidString) else {
-            beginReauth(for: profile)
-            return
-        }
-
-        let restoredClient = makeClient(url: profile.serverURL, accessToken: token)
-        let savedUser = UserDto(
-            id: profile.userID,
-            name: profile.userName,
-            primaryImageTag: profile.imageTag
-        )
-        activate(profile, client: restoredClient, user: savedUser)
-
-        Task { [weak self] in
-            await self?.refreshUserDetails(for: profile, client: restoredClient)
-        }
-    }
-
-    /// Refreshes the user object without blocking startup or restarting the mirror.
-    private func refreshUserDetails(for profile: Profile, client restoredClient: JellyfinClient) async {
-        do {
-            let user = try await restoredClient.send(Paths.getCurrentUser).value
-            guard activeProfile?.id == profile.id else { return }
-            currentUser = user
-            var updated = profile
-            updated.userName = user.name ?? profile.userName
-            updated.imageTag = user.primaryImageTag
-            profiles.removeAll { $0.id == updated.id }
-            profiles.insert(updated, at: 0)
-            activeProfile = updated
-            persistProfiles()
-        } catch {
-            guard activeProfile?.id == profile.id else { return }
-            guard isUnauthorized(error) else { return }
-            keychain.deleteToken(forAccount: profile.id.uuidString)
-            switchProfile()
-            beginReauth(for: profile)
-        }
-    }
-    
-    func beginAddingProfile() {
-        reauthServer = nil
-        isAddingProfile = true
-    }
-    
-    func cancelAddingProfile() {
-        reauthServer = nil
-        isAddingProfile = false
-    }
-    
-    /// Leaves the current profile signed in on the server, and returns to the profile picker.
-    func switchProfile() {
-        mirror.stop()
-        remoteControl.disconnect()
-        client = nil
-        currentUser = nil
-        serverName = nil
-        activeProfile = nil
-        isAddingProfile = false
-        reauthServer = nil
-    }
-    
-    /// Signs the current profile out of its server and forgets it.
-    func signOut() {
-        guard let profile = activeProfile else { return }
-        // The stored answers and rows carry this user's watched state, so they go with the sign-in.
-        Task { await HTTPCaching.clearAll() }
-        ShelfCache.clear()
-        let signedOutClient = client
-        switchProfile()
-        mirror.delete(profileID: profile.id)
-        forget(profile)
-        
-        Task {
-            try? await signedOutClient?.signOut()
-        }
-    }
-    
-    /// Forgets a profile without needing it to be active. The server session is revoked best-effort.
-    func removeProfile(_ profile: Profile) {
-        let token = keychain.readToken(forAccount: profile.id.uuidString)
-        mirror.delete(profileID: profile.id)
-        forget(profile)
-        
-        guard let token else { return }
-        let staleClient = makeClient(url: profile.serverURL, accessToken: token)
-        Task {
-            try? await staleClient.signOut()
-        }
-    }
-    
-    private func forget(_ profile: Profile) {
-        keychain.deleteToken(forAccount: profile.id.uuidString)
-        profiles.removeAll { $0.id == profile.id }
-        persistProfiles()
-    }
-    
-    private func beginReauth(for profile: Profile) {
-        reauthServer = profile.server
-        isAddingProfile = true
-    }
-    
-    private func isUnauthorized(_ error: Error) -> Bool {
-        if let apiError = error as? APIError, case .unacceptableStatusCode(401) = apiError {
-            return true
-        }
-        return false
-    }
-    
-    /// Saves (or refreshes) the profile for a completed sign-in and makes it the active one.
-    @discardableResult
-    private func completeSignIn(client newClient: JellyfinClient, result: AuthenticationResult, server: DiscoveredServer) throws -> Profile {
-        guard let user = result.user, let userID = user.id, let token = result.accessToken else {
-            throw ConnectionError.noAccessToken
-        }
-        
-        let profile = profiles.first { $0.serverURL == server.url && $0.userID == userID }
-            ?? Profile(id: UUID(), serverURL: server.url, serverName: server.name, userID: userID, userName: user.name ?? "Unknown")
-        
-        keychain.saveToken(token, forAccount: profile.id.uuidString)
-        activate(profile, client: newClient, user: user, serverName: server.name)
-        return profile
-    }
-    
-    /// Makes a profile current, refreshing its cached details from the server's view of the user.
-    private func activate(_ profile: Profile, client newClient: JellyfinClient, user: UserDto, serverName newServerName: String? = nil) {
-        var profile = profile
-        profile.userName = user.name ?? profile.userName
-        profile.imageTag = user.primaryImageTag
-        if let newServerName { profile.serverName = newServerName }
-        
-        profiles.removeAll { $0.id == profile.id }
-        profiles.insert(profile, at: 0)
-        persistProfiles()
-        
-        client = newClient
-        currentUser = user
-        cachedUserViews = nil
-        serverName = profile.serverName
-        activeProfile = profile
-        isAddingProfile = false
-        reauthServer = nil
-        remoteControl.onUserDataChanged = { [weak self] updates in
-            guard let self else { return }
-            self.mirror.handleUserDataChanged(updates)
-            self.notifyWatchStateChanged()
-        }
-        remoteControl.onLibraryChanged = { [weak self] info in
-            self?.mirror.handleLibraryChanged(info)
-        }
-        remoteControl.onReconnect = { [weak self] in
-            self?.mirror.handleReconnect()
-        }
-        remoteControl.connect(client: newClient, userID: profile.userID)
-        mirror.start(profile: profile, client: newClient, user: user)
-    }
-    
-    private func persistProfiles() {
-        defaults.set(try? JSONEncoder().encode(profiles), forKey: DefaultsKey.profiles)
-    }
-    
-    /// Turns the pre-profiles single session (server URL in defaults, token keyed by URL) into a profile.
-    private func migrateLegacySession() async {
-        guard let urlString = defaults.string(forKey: DefaultsKey.legacyServerURL) else { return }
-        
-        func clearLegacy() {
-            keychain.deleteToken(forAccount: urlString)
-            defaults.removeObject(forKey: DefaultsKey.legacyServerURL)
-            defaults.removeObject(forKey: DefaultsKey.legacyServerName)
-        }
-        
-        guard let url = URL(string: urlString), let token = keychain.readToken(forAccount: urlString) else {
-            clearLegacy()
-            return
-        }
-        
-        let legacyClient = makeClient(url: url, accessToken: token)
-        
-        do {
-            let user = try await legacyClient.send(Paths.getCurrentUser).value
-            guard let userID = user.id else { return }
-            
-            let profile = Profile(
-                id: UUID(),
-                serverURL: url,
-                serverName: defaults.string(forKey: DefaultsKey.legacyServerName) ?? url.host ?? urlString,
-                userID: userID,
-                userName: user.name ?? "Unknown",
-                imageTag: user.primaryImageTag
-            )
-            keychain.saveToken(token, forAccount: profile.id.uuidString)
-            profiles.append(profile)
-            persistProfiles()
-            clearLegacy()
-        } catch {
-            // Keep the legacy session for the next launch unless the server has rejected it.
-            if isUnauthorized(error) { clearLegacy() }
-        }
-    }
 }

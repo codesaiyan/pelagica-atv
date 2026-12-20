@@ -67,22 +67,22 @@ private struct LicenseRow: View {
 
 private struct LicenseDetailView: View {
     let license: OpenSourceLicense
-    
+
     var body: some View {
         ZStack {
             PelagicaBackground()
-            
+
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(license.name)
                         .font(.system(size: 40, weight: .bold))
                         .foregroundStyle(.white)
-                    
+
                     Text("\(license.license) ⋅ \(license.url)")
                         .font(.system(size: 22))
                         .foregroundStyle(.secondary)
                 }
-                
+
                 LicenseTextView(text: license.text)
             }
             .padding(60)
@@ -93,7 +93,7 @@ private struct LicenseDetailView: View {
 
 private struct LicenseTextView: UIViewRepresentable {
     let text: String
-    
+
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView()
         textView.backgroundColor = .clear
@@ -106,7 +106,7 @@ private struct LicenseTextView: UIViewRepresentable {
         textView.showsVerticalScrollIndicator = true
         return textView
     }
-    
+
     func updateUIView(_ textView: UITextView, context: Context) {
         if textView.text != text {
             textView.text = text

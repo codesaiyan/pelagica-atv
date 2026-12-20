@@ -186,7 +186,7 @@ nonisolated enum HeroBackdropRenderer {
             CGPoint.zero,
             CGPoint(x: size.width, y: 0),
             CGPoint(x: size.width, y: size.height),
-            CGPoint(x: 0, y: size.height),
+            CGPoint(x: 0, y: size.height)
         ]
         let radius = max(size.width, size.height) * 0.75
         for (color, corner) in zip(colors, corners) {
@@ -207,7 +207,7 @@ nonisolated enum HeroBackdropRenderer {
         let stops = [
             UIColor.black.cgColor,
             UIColor.black.cgColor,
-            UIColor.black.withAlphaComponent(0).cgColor,
+            UIColor.black.withAlphaComponent(0).cgColor
         ] as CFArray
         guard let gradient = CGGradient(colorsSpace: nil, colors: stops, locations: [0, 0.25, 1]) else { return }
         context.drawLinearGradient(

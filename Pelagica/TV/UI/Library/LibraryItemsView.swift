@@ -20,7 +20,11 @@ struct LibraryItemsView: View {
     init(library: BaseItemDto) {
         title = library.name ?? Strings.Item.unknownLibrary
         emptyMessage = Strings.Library.noItemsDescription
-        _model = StateObject(wrappedValue: LibraryItemsModel(query: .library(id: library.id, collectionType: library.collectionType)))
+        _model = StateObject(
+            wrappedValue: LibraryItemsModel(
+                query: .library(id: library.id, collectionType: library.collectionType)
+            )
+        )
         isFilterable = library.collectionType == .movies || library.collectionType == .tvshows
     }
 
@@ -76,9 +80,18 @@ struct LibraryItemsView: View {
         Menu {
             Picker(Strings.Library.filter, selection: $model.watchFilter) {
                 Label(Strings.Live.filterAll, systemImage: "square.grid.2x2").tag(LibraryItemsModel.WatchFilter.all)
-                Label(Strings.Library.filterUnwatched, systemImage: "circle").tag(LibraryItemsModel.WatchFilter.unwatched)
-                Label(Strings.Library.filterInProgress, systemImage: "circle.lefthalf.filled").tag(LibraryItemsModel.WatchFilter.inProgress)
-                Label(Strings.Library.filterWatched, systemImage: "checkmark.circle.fill").tag(LibraryItemsModel.WatchFilter.watched)
+                Label(
+                    Strings.Library.filterUnwatched,
+                    systemImage: "circle"
+                ).tag(LibraryItemsModel.WatchFilter.unwatched)
+                Label(
+                    Strings.Library.filterInProgress,
+                    systemImage: "circle.lefthalf.filled"
+                ).tag(LibraryItemsModel.WatchFilter.inProgress)
+                Label(
+                    Strings.Library.filterWatched,
+                    systemImage: "checkmark.circle.fill"
+                ).tag(LibraryItemsModel.WatchFilter.watched)
             }
         } label: {
             Label(
@@ -95,15 +108,15 @@ struct LibraryItemsView: View {
             Image(systemName: "film.stack")
                 .font(.system(size: 64))
                 .foregroundStyle(.white.opacity(0.3))
-            
+
             Text(Strings.Library.noItemsTitle)
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(.white)
-            
+
             Text(emptyMessage)
                 .font(.system(size: 20))
                 .foregroundStyle(.secondary)
-            
+
             Button {
                 dismiss()
             } label: {

@@ -21,10 +21,8 @@ final class ServerConnectModel: ObservableObject {
     /// Collects servers announcing themselves on the local network until the task is cancelled.
     func discoverServers() async {
         do {
-            for try await server in JellyfinClient.discover() {
-                if !discoveredServers.contains(server) {
-                    discoveredServers.append(server)
-                }
+            for try await server in JellyfinClient.discover() where !discoveredServers.contains(server) {
+                discoveredServers.append(server)
             }
         } catch {
         }

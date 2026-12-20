@@ -27,8 +27,8 @@ nonisolated enum ArtworkCorners {
         context.interpolationQuality = .medium
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-        func color(x: Int, y: Int) -> UIColor {
-            let offset = (y * width + x) * bytesPerPixel
+        func color(column: Int, row: Int) -> UIColor {
+            let offset = (row * width + column) * bytesPerPixel
             return UIColor(
                 red: CGFloat(data[offset]) / 255,
                 green: CGFloat(data[offset + 1]) / 255,
@@ -38,10 +38,10 @@ nonisolated enum ArtworkCorners {
         }
 
         return [
-            color(x: 0, y: height - 1),
-            color(x: width - 1, y: height - 1),
-            color(x: width - 1, y: 0),
-            color(x: 0, y: 0),
+            color(column: 0, row: height - 1),
+            color(column: width - 1, row: height - 1),
+            color(column: width - 1, row: 0),
+            color(column: 0, row: 0)
         ]
     }
 }

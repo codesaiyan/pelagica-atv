@@ -98,7 +98,10 @@ struct PelagicaButtonStyle: ButtonStyle {
                             .fill(fill)
                             .overlay(
                                 RoundedRectangle(cornerRadius: cornerRadius)
-                                    .strokeBorder(Color.white.opacity(emphasis == .secondary ? 0.35 : 0), lineWidth: 1.5)
+                                    .strokeBorder(
+                                        Color.white.opacity(emphasis == .secondary ? 0.35 : 0),
+                                        lineWidth: 1.5
+                                    )
                             )
                     }
                 }
@@ -110,17 +113,17 @@ struct PelagicaButtonStyle: ButtonStyle {
         private var foreground: Color {
             guard isEnabled else { return .white.opacity(0.3) }
             switch emphasis {
-                case .primary: return .black
-                case .secondary, .plain: return .white
+            case .primary: return .black
+            case .secondary, .plain: return .white
             }
         }
 
         private var fill: Color {
             guard isEnabled else { return .white.opacity(0.05) }
             switch emphasis {
-                case .primary: return Color(white: 0.9)
-                case .secondary: return .white.opacity(0.08)
-                case .plain: return .clear
+            case .primary: return Color(white: 0.9)
+            case .secondary: return .white.opacity(0.08)
+            case .plain: return .clear
             }
         }
     }

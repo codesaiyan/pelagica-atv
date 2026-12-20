@@ -45,7 +45,7 @@ struct DirectionalHoldDetector: UIViewRepresentable {
             guard let window else { return }
             recognizers = [
                 makeRecognizer(for: .leftArrow, action: #selector(handleLeft(_:))),
-                makeRecognizer(for: .rightArrow, action: #selector(handleRight(_:))),
+                makeRecognizer(for: .rightArrow, action: #selector(handleRight(_:)))
             ]
             recognizers.forEach(window.addGestureRecognizer)
         }
@@ -55,7 +55,10 @@ struct DirectionalHoldDetector: UIViewRepresentable {
             recognizers = []
         }
 
-        private func makeRecognizer(for pressType: UIPress.PressType, action: Selector) -> UILongPressGestureRecognizer {
+        private func makeRecognizer(
+            for pressType: UIPress.PressType,
+            action: Selector
+        ) -> UILongPressGestureRecognizer {
             let recognizer = UILongPressGestureRecognizer(target: self, action: action)
             recognizer.allowedPressTypes = [NSNumber(value: pressType.rawValue)]
             recognizer.allowedTouchTypes = []

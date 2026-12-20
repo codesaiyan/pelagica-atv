@@ -153,7 +153,11 @@ struct ItemDetailView: View {
                         MediaHeroContentView(
                             media: heroMedia,
                             title: heroMedia.detailPrimaryLabel,
-                            logoURL: DetailArtwork.logoURL(for: heroMedia, client: appState.client, fallback: rootLogoURL),
+                            logoURL: DetailArtwork.logoURL(
+                                for: heroMedia,
+                                client: appState.client,
+                                fallback: rootLogoURL
+                            ),
                             facts: DetailFactsFormatter.facts(for: heroMedia),
                             badges: model.heroBadges(for: heroMedia),
                             onExpandSummary: { expandedSummaryMedia = $0 },
@@ -235,6 +239,46 @@ struct ItemDetailView: View {
     private var rootLogoURL: URL? {
         DetailArtwork.logoURL(for: model.item, client: appState.client)
     }
+
+}
+
+/// Icon of a round button beside Play. A fixed box keeps every circle the same size, a little shorter than Play,
+/// whatever the glyph's own height.
+private struct DetailRoundIcon: View {
+    let systemImage: String
+    var isLoading = false
+
+    var body: some View {
+        ZStack {
+            Image(systemName: systemImage)
+                .font(.system(size: 22, weight: .semibold))
+                .opacity(isLoading ? 0 : 1)
+            if isLoading {
+                ProgressView()
+                    .scaleEffect(0.5)
+            }
+        }
+        .frame(width: 28, height: 28)
+    }
+}
+
+private extension View {
+    /// Round icon button beside Play; the system bordered style keeps the native tvOS focus lift.
+    func detailRoundButtonStyle() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .controlSize(.regular)
+    }
+}
+
+#Preview {
+    ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
+        .environmentObject(AppState())
+        .environmentObject(TabNavigationCoordinator())
+}
+
+@MainActor
+extension ItemDetailView {
 
     private func settle(_ update: @escaping @MainActor () -> Void) {
         settleTask?.cancel()
@@ -329,39 +373,4 @@ struct ItemDetailView: View {
         .accessibilityLabel(Text(model.favoriteActionTitle))
     }
 
-}
-
-/// Icon of a round button beside Play. A fixed box keeps every circle the same size, a little shorter than Play,
-/// whatever the glyph's own height.
-private struct DetailRoundIcon: View {
-    let systemImage: String
-    var isLoading = false
-
-    var body: some View {
-        ZStack {
-            Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .opacity(isLoading ? 0 : 1)
-            if isLoading {
-                ProgressView()
-                    .scaleEffect(0.5)
-            }
-        }
-        .frame(width: 28, height: 28)
-    }
-}
-
-private extension View {
-    /// Round icon button beside Play; the system bordered style keeps the native tvOS focus lift.
-    func detailRoundButtonStyle() -> some View {
-        buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .controlSize(.regular)
-    }
-}
-
-#Preview {
-    ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
-        .environmentObject(AppState())
-        .environmentObject(TabNavigationCoordinator())
 }

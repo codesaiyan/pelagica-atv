@@ -20,7 +20,13 @@ struct ServerConnectView: View {
                 Text(Strings.Login.enterManually)
                     .foregroundStyle(.secondary)
 
-                PelagicaField(placeholder: "jellyfin.example.com", text: $model.address, label: Strings.Login.serverAddress, contentType: .URL, onCommit: connectManually)
+                PelagicaField(
+                    placeholder: "jellyfin.example.com",
+                    text: $model.address,
+                    label: Strings.Login.serverAddress,
+                    contentType: .URL,
+                    onCommit: connectManually
+                )
 
                 Button {
                     connectManually()

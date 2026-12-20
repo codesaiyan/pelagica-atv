@@ -58,10 +58,9 @@ extension MediaSourceInfo {
     /// One line that names the version and its main specs: "Director's Cut · 4K · HEVC · 45 GB".
     var versionLabel: String {
         var parts = [versionName]
-        for spec in [versionResolution, versionCodec, versionSize].compactMap({ $0 }) {
-            if !parts.contains(where: { $0.caseInsensitiveCompare(spec) == .orderedSame }) {
-                parts.append(spec)
-            }
+        for spec in [versionResolution, versionCodec, versionSize].compactMap({ $0 })
+        where !parts.contains(where: { $0.caseInsensitiveCompare(spec) == .orderedSame }) {
+            parts.append(spec)
         }
         return parts.joined(separator: " · ")
     }

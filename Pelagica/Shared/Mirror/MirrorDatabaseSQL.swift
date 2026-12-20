@@ -1,0 +1,275 @@
+//
+//  MirrorDatabaseSQL.swift
+//  Pelagica
+//
+
+import Foundation
+import GRDB
+import JellyfinAPI
+
+nonisolated enum MirrorSQL {
+    static let itemSelect = """
+    SELECT items.dto, items.id, items.played, items.playback_position_ticks, items.play_count,
+           items.is_favorite, items.unplayed_item_count, items.last_played_date
+    FROM items
+    """
+
+    static let upsertSQL = """
+    INSERT INTO items (
+        id, parent_id, library_id, series_id, season_id, item_type, name, sort_name,
+        index_number, parent_index_number, production_year, premiere_date, runtime_ticks,
+        date_created, played, playback_position_ticks, play_count, is_favorite,
+        unplayed_item_count, primary_tag, backdrop_tag, thumb_tag, logo_tag,
+        series_primary_tag, parent_backdrop_item_id, parent_backdrop_tag,
+        parent_thumb_item_id, parent_thumb_tag, overview, is_virtual, series_name,
+        series_status, location_type, path, last_played_date, resume_rank, next_up_rank,
+        dto, updated_at
+    ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    )
+    ON CONFLICT(id) DO UPDATE SET
+        parent_id = CASE
+            WHEN EXISTS (SELECT 1 FROM views v WHERE v.id = excluded.parent_id) THEN excluded.parent_id
+            WHEN EXISTS (SELECT 1 FROM views v WHERE v.id = items.parent_id) THEN items.parent_id
+            ELSE excluded.parent_id END,
+        library_id = COALESCE(excluded.library_id, items.library_id),
+        series_id = COALESCE(excluded.series_id, items.series_id),
+        season_id = COALESCE(excluded.season_id, items.season_id),
+        item_type = excluded.item_type,
+        name = excluded.name,
+        sort_name = excluded.sort_name,
+        index_number = excluded.index_number,
+        parent_index_number = excluded.parent_index_number,
+        production_year = excluded.production_year,
+        premiere_date = excluded.premiere_date,
+        runtime_ticks = excluded.runtime_ticks,
+        date_created = excluded.date_created,
+        played = excluded.played,
+        playback_position_ticks = excluded.playback_position_ticks,
+        play_count = excluded.play_count,
+        is_favorite = excluded.is_favorite,
+        unplayed_item_count = excluded.unplayed_item_count,
+        primary_tag = excluded.primary_tag,
+        backdrop_tag = excluded.backdrop_tag,
+        thumb_tag = excluded.thumb_tag,
+        logo_tag = excluded.logo_tag,
+        series_primary_tag = excluded.series_primary_tag,
+        parent_backdrop_item_id = excluded.parent_backdrop_item_id,
+        parent_backdrop_tag = excluded.parent_backdrop_tag,
+        parent_thumb_item_id = excluded.parent_thumb_item_id,
+        parent_thumb_tag = excluded.parent_thumb_tag,
+        overview = excluded.overview,
+        is_virtual = excluded.is_virtual,
+        series_name = excluded.series_name,
+        series_status = excluded.series_status,
+        location_type = excluded.location_type,
+        path = excluded.path,
+        last_played_date = excluded.last_played_date,
+        resume_rank = COALESCE(excluded.resume_rank, items.resume_rank),
+        next_up_rank = COALESCE(excluded.next_up_rank, items.next_up_rank),
+        dto = excluded.dto,
+        updated_at = excluded.updated_at
+    WHERE excluded.updated_at >= items.updated_at
+    RETURNING rowid
+    """
+
+    static func meta(_ key: String, in database: Database) throws -> String? {
+        try String.fetchOne(database, sql: "SELECT value FROM meta WHERE key = ?", arguments: [key])
+    }
+
+    static func isReady(in database: Database) throws -> Bool {
+        guard try meta("last_views_sync", in: database) != nil else { return false }
+        return try Int.fetchOne(database, sql: "SELECT 1 FROM items LIMIT 1") != nil
+    }
+
+    static func views(in database: Database) throws -> [MirrorView] {
+        try MirrorView.fetchAll(
+            database,
+            sql: """
+                SELECT id, name, collection_type, item_type, sort_index FROM views
+                ORDER BY sort_index ASC, name COLLATE NOCASE ASC
+                """
+        )
+    }
+
+    static func queryItems(
+        in database: Database,
+        orderBy: String,
+        whereClause: String,
+        limit: Int
+    ) throws -> [BaseItemDto] {
+        try queryItemSQL(database, "\(itemSelect) WHERE \(whereClause) ORDER BY \(orderBy) LIMIT ?", [limit])
+    }
+
+    static func queryItemSQL(
+        _ database: Database,
+        _ sql: String,
+        _ arguments: StatementArguments = []
+    ) throws -> [BaseItemDto] {
+        try Row.fetchAll(database, sql: sql, arguments: arguments).compactMap(MirrorRows.item)
+    }
+
+    static func itemTypes(for collection: CollectionType) -> [String] {
+        switch collection {
+        case .movies: [BaseItemKind.movie.rawValue]
+        case .tvshows: [BaseItemKind.series.rawValue]
+        case .boxsets: [BaseItemKind.boxSet.rawValue]
+        default: []
+        }
+    }
+
+    static func upsert(
+        _ record: MirrorItemRecord,
+        updatedAt: Int64,
+        skipUnchanged: Bool,
+        in database: Database
+    ) throws -> Bool {
+        let old = try Row.fetchOne(
+            database,
+            sql: "SELECT dto, library_id, parent_id FROM items WHERE id = ?",
+            arguments: [record.id]
+        )
+        let oldDTO: Data? = old?["dto"]
+        let oldLibraryID: String? = old?["library_id"]
+        let oldParentID: String? = old?["parent_id"]
+        if skipUnchanged, let oldDTO {
+            let libraryUnchanged = record.libraryID == nil || record.libraryID == oldLibraryID
+            let parentUnchanged = record.parentID == oldParentID
+            if oldDTO == record.dto && libraryUnchanged && parentUnchanged {
+                return false
+            }
+        }
+
+        return try Int64.fetchOne(
+            database,
+            sql: upsertSQL,
+            arguments: StatementArguments(bindings(record, updatedAt: updatedAt))
+        ) != nil
+    }
+
+    static func deleteItemRow(_ database: Database, row row: Row) throws -> Bool {
+        let id: String = row["id"]
+        try database.execute(sql: "DELETE FROM items WHERE id = ?", arguments: [id])
+        let deleted = database.changesCount > 0
+        try database.execute(
+            sql: "DELETE FROM collection_members WHERE collection_id = ? OR item_id = ?",
+            arguments: [id, id]
+        )
+        return deleted
+    }
+
+    static func bindings(_ record: MirrorItemRecord, updatedAt: Int64) -> [(any DatabaseValueConvertible)?] {
+        [
+            record.id,
+            record.parentID,
+            record.libraryID,
+            record.seriesID,
+            record.seasonID,
+            record.itemType,
+            record.name,
+            record.sortName,
+            record.indexNumber,
+            record.parentIndexNumber,
+            record.productionYear,
+            record.premiereDate,
+            record.runtimeTicks,
+            record.dateCreated,
+            record.played ? 1 : 0,
+            record.playbackPositionTicks,
+            record.playCount,
+            record.isFavorite ? 1 : 0,
+            record.unplayedItemCount,
+            record.primaryTag,
+            record.backdropTag,
+            record.thumbTag,
+            record.logoTag,
+            record.seriesPrimaryTag,
+            record.parentBackdropItemID,
+            record.parentBackdropTag,
+            record.parentThumbItemID,
+            record.parentThumbTag,
+            record.overview,
+            record.isVirtual ? 1 : 0,
+            record.seriesName,
+            record.seriesStatus,
+            record.locationType,
+            record.path,
+            record.lastPlayedDate,
+            record.resumeRank,
+            record.nextUpRank,
+            record.dto,
+            updatedAt
+        ]
+    }
+}
+
+nonisolated enum MirrorRows {
+    static func item(_ row: Row) -> BaseItemDto? {
+        let data: Data = row["dto"]
+        guard var item = try? MirrorJSON.decode(data) else { return nil }
+        let rowID: String? = row["id"]
+        let id = rowID ?? item.id ?? ""
+        var userData = item.userData ?? UserItemDataDto(key: id)
+        let played: Int = row["played"]
+        let playbackPositionTicks: Int = row["playback_position_ticks"]
+        let playCount: Int = row["play_count"]
+        let isFavorite: Int = row["is_favorite"]
+        let unplayedItemCount: Int? = row["unplayed_item_count"]
+        let lastPlayedDate: Double? = row["last_played_date"]
+        userData.itemID = id
+        userData.isPlayed = played != 0
+        userData.playbackPositionTicks = playbackPositionTicks
+        userData.playCount = playCount
+        userData.isFavorite = isFavorite != 0
+        userData.unplayedItemCount = unplayedItemCount
+        userData.lastPlayedDate = lastPlayedDate.map(Date.init(timeIntervalSince1970:))
+        item.userData = userData
+        return item
+    }
+}
+
+extension MirrorItemRecord {
+    /// Copy of a record with new rank values, without re-encoding the DTO.
+    nonisolated init(dtoRecord: MirrorItemRecord, resumeRank: Int?, nextUpRank: Int?) {
+        id = dtoRecord.id
+        dto = dtoRecord.dto
+        parentID = dtoRecord.parentID
+        libraryID = dtoRecord.libraryID
+        seriesID = dtoRecord.seriesID
+        seasonID = dtoRecord.seasonID
+        itemType = dtoRecord.itemType
+        name = dtoRecord.name
+        originalTitle = dtoRecord.originalTitle
+        sortName = dtoRecord.sortName
+        indexNumber = dtoRecord.indexNumber
+        parentIndexNumber = dtoRecord.parentIndexNumber
+        productionYear = dtoRecord.productionYear
+        premiereDate = dtoRecord.premiereDate
+        runtimeTicks = dtoRecord.runtimeTicks
+        dateCreated = dtoRecord.dateCreated
+        played = dtoRecord.played
+        playbackPositionTicks = dtoRecord.playbackPositionTicks
+        playCount = dtoRecord.playCount
+        isFavorite = dtoRecord.isFavorite
+        unplayedItemCount = dtoRecord.unplayedItemCount
+        primaryTag = dtoRecord.primaryTag
+        backdropTag = dtoRecord.backdropTag
+        thumbTag = dtoRecord.thumbTag
+        logoTag = dtoRecord.logoTag
+        seriesPrimaryTag = dtoRecord.seriesPrimaryTag
+        parentBackdropItemID = dtoRecord.parentBackdropItemID
+        parentBackdropTag = dtoRecord.parentBackdropTag
+        parentThumbItemID = dtoRecord.parentThumbItemID
+        parentThumbTag = dtoRecord.parentThumbTag
+        overview = dtoRecord.overview
+        isVirtual = dtoRecord.isVirtual
+        seriesName = dtoRecord.seriesName
+        seriesStatus = dtoRecord.seriesStatus
+        locationType = dtoRecord.locationType
+        path = dtoRecord.path
+        lastPlayedDate = dtoRecord.lastPlayedDate
+        self.resumeRank = resumeRank
+        self.nextUpRank = nextUpRank
+    }
+}

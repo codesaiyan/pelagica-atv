@@ -55,7 +55,7 @@ enum HomeLayout {
             detailLine: [.timeRemaining],
             limit: 20
         )),
-        .libraryRows,
+        .libraryRows
     ]
 }
 

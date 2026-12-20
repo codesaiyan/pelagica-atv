@@ -100,11 +100,23 @@ struct MainView: View {
     private func handleExitCommand() {
         switch navigationCoordinator.selectedTab {
         case .home:
-            if navigationCoordinator.homePath.isEmpty { goBackToRoot() } else { navigationCoordinator.homePath.removeLast() }
+            if navigationCoordinator.homePath.isEmpty {
+                goBackToRoot()
+            } else {
+                navigationCoordinator.homePath.removeLast()
+            }
         case .favorites:
-            if navigationCoordinator.favoritesPath.isEmpty { goBackToRoot() } else { navigationCoordinator.favoritesPath.removeLast() }
+            if navigationCoordinator.favoritesPath.isEmpty {
+                goBackToRoot()
+            } else {
+                navigationCoordinator.favoritesPath.removeLast()
+            }
         case .search:
-            if navigationCoordinator.searchPath.isEmpty { navigationCoordinator.selectedTab = .home } else { navigationCoordinator.searchPath.removeLast() }
+            if navigationCoordinator.searchPath.isEmpty {
+                navigationCoordinator.selectedTab = .home
+            } else {
+                navigationCoordinator.searchPath.removeLast()
+            }
         case .settings:
             goBackToRoot()
         }

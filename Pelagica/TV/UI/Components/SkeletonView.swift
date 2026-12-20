@@ -7,7 +7,7 @@ import SwiftUI
 
 struct SkeletonView: View {
     @State private var isPulsing = false
-    
+
     var body: some View {
         Rectangle()
             .fill(Color.white.opacity(isPulsing ? 0.12 : 0.05))

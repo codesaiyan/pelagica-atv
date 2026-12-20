@@ -11,8 +11,7 @@ final class HomeFocusLogicTests: XCTestCase {
             blockedDirection: nil
         )
         XCTAssertEqual(
-            HomeFocusBoundaryLogic.decision(
-                state: state,
+            state.decision(
                 fromHero: true,
                 fromRows: false,
                 heading: .down,
@@ -31,8 +30,7 @@ final class HomeFocusLogicTests: XCTestCase {
             blockedDirection: nil
         )
         XCTAssertEqual(
-            HomeFocusBoundaryLogic.decision(
-                state: state,
+            state.decision(
                 fromHero: true,
                 fromRows: false,
                 heading: .down,
@@ -51,11 +49,10 @@ final class HomeFocusLogicTests: XCTestCase {
             blockedDirection: nil
         )
         XCTAssertEqual(
-            HomeFocusBoundaryLogic.decision(
-                state: state,
+            state.decision(
                 fromHero: false,
                 fromRows: true,
-                heading: .up,
+                heading: .upward,
                 nextInHero: false,
                 nextInRows: false
             ),
@@ -71,11 +68,10 @@ final class HomeFocusLogicTests: XCTestCase {
             blockedDirection: nil
         )
         XCTAssertEqual(
-            HomeFocusBoundaryLogic.decision(
-                state: state,
+            state.decision(
                 fromHero: false,
                 fromRows: true,
-                heading: .up,
+                heading: .upward,
                 nextInHero: false,
                 nextInRows: false
             ),
@@ -88,14 +84,13 @@ final class HomeFocusLogicTests: XCTestCase {
             rowsActive: true,
             canEnterRows: true,
             canExitRows: true,
-            blockedDirection: .up
+            blockedDirection: .upward
         )
         XCTAssertEqual(
-            HomeFocusBoundaryLogic.decision(
-                state: state,
+            state.decision(
                 fromHero: false,
                 fromRows: true,
-                heading: .up,
+                heading: .upward,
                 nextInHero: false,
                 nextInRows: false
             ),
@@ -115,7 +110,7 @@ final class HomeFocusLogicTests: XCTestCase {
                 state: state,
                 focusedInHero: false,
                 focusedInRows: true,
-                heading: .up
+                heading: .upward
             ),
             false
         )
@@ -157,14 +152,14 @@ final class HomeFocusLogicTests: XCTestCase {
 
     func testRowMoveUpFromFirstRowHandsOffToStage() {
         XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 0, direction: .up, rowCount: 3),
+            HomeRowMoveLogic.decision(from: 0, direction: .upward, rowCount: 3),
             .handoffToStage
         )
     }
 
     func testRowMoveUpFromLowerRowTargetsPreviousRow() {
         XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 2, direction: .up, rowCount: 3),
+            HomeRowMoveLogic.decision(from: 2, direction: .upward, rowCount: 3),
             .move(toRow: 1)
         )
     }
@@ -184,7 +179,7 @@ final class HomeFocusLogicTests: XCTestCase {
     }
 
     func testNearestItemIndexKeepsColumn() {
-        let index = HomeRowMoveLogic.nearestItemIndex(
+        let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
             windowMidX: 450,
             targetFrameMinX: 0,
             contentOffsetX: 0,
@@ -192,12 +187,12 @@ final class HomeFocusLogicTests: XCTestCase {
             itemWidth: 200,
             spacing: 24,
             itemCount: 5
-        )
+        ))
         XCTAssertEqual(index, 1)
     }
 
     func testNearestItemIndexClampsToLastItem() {
-        let index = HomeRowMoveLogic.nearestItemIndex(
+        let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
             windowMidX: 4000,
             targetFrameMinX: 0,
             contentOffsetX: 0,
@@ -205,7 +200,7 @@ final class HomeFocusLogicTests: XCTestCase {
             itemWidth: 200,
             spacing: 24,
             itemCount: 3
-        )
+        ))
         XCTAssertEqual(index, 2)
     }
 }

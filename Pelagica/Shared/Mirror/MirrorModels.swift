@@ -17,7 +17,7 @@ nonisolated enum MirrorJSON {
         fractional,
         wholeSeconds,
         fractional.year().month().day().time(includingFractionalSeconds: true),
-        wholeSeconds.year().month().day().time(includingFractionalSeconds: false),
+        wholeSeconds.year().month().day().time(includingFractionalSeconds: false)
     ]
 
     static func encode(_ item: BaseItemDto) throws -> Data {

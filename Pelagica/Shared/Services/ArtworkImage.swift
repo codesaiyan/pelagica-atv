@@ -51,7 +51,10 @@ nonisolated enum ArtworkImage {
     private static func maxPixelSize(from url: URL) -> Int? {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let values = items
-            .filter { $0.name == "fillWidth" || $0.name == "maxWidth" || $0.name == "fillHeight" || $0.name == "maxHeight" }
+            .filter { item in
+                item.name == "fillWidth" || item.name == "maxWidth"
+                    || item.name == "fillHeight" || item.name == "maxHeight"
+            }
             .compactMap { $0.value.flatMap(Int.init) }
         return values.max()
     }
@@ -79,7 +82,12 @@ private final class CacheGuard {}
 
 extension CacheGuard: ImagePipeline.Delegate {
     @ImagePipelineActor
-    func willCache(data: Data, image: ImageContainer?, for request: ImageRequest, pipeline: ImagePipeline) async -> Data? {
+    func willCache(
+        data: Data,
+        image: ImageContainer?,
+        for request: ImageRequest,
+        pipeline: ImagePipeline
+    ) async -> Data? {
         ImagePayload.isComplete(data) ? data : nil
     }
 }

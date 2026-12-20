@@ -7,7 +7,7 @@ import SwiftUI
 
 struct PageLoadingView: View {
     var text: String
-    
+
     var body: some View {
         ZStack {
             PelagicaBackground()

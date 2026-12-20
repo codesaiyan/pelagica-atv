@@ -18,11 +18,11 @@ struct QuickConnectView: View {
         _path = path
         _model = StateObject(wrappedValue: QuickConnectModel(server: server))
     }
-    
+
     var body: some View {
         PelagicaScreen {
             PelagicaHeader()
-            
+
             VStack(spacing: 40) {
                 VStack(spacing: 20) {
                     if let errorMessage = model.errorMessage {

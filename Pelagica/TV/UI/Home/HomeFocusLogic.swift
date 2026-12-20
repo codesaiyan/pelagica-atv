@@ -10,7 +10,7 @@
 import CoreGraphics
 
 enum HomeFocusDirection: Equatable {
-    case up
+    case upward
     case down
     case left
     case right
@@ -29,28 +29,29 @@ enum HomeFocusBoundaryDecision: Equatable {
     case handoff(rowsActive: Bool)
 }
 
-enum HomeFocusBoundaryLogic {
-    static func decision(
-        state: HomeFocusBoundaryState,
+extension HomeFocusBoundaryState {
+    func decision(
         fromHero: Bool,
         fromRows: Bool,
         heading: HomeFocusDirection,
         nextInHero: Bool,
         nextInRows: Bool
     ) -> HomeFocusBoundaryDecision {
-        if (fromHero || fromRows), state.blockedDirection == heading {
+        if fromHero || fromRows, blockedDirection == heading {
             return .block
         }
-        if !state.rowsActive, fromHero, heading == .down,
-           !nextInHero, state.canEnterRows {
+        if !rowsActive, fromHero, heading == .down,
+           !nextInHero, canEnterRows {
             return .handoff(rowsActive: true)
         }
-        if state.rowsActive, fromRows, heading == .up, state.canExitRows {
+        if rowsActive, fromRows, heading == .upward, canExitRows {
             return .handoff(rowsActive: false)
         }
         return .allow
     }
+}
 
+enum HomeFocusBoundaryLogic {
     /// Returns the rows-active state to hand off to, or nil when this input
     /// is not a hero/rows boundary move.
     static func boundaryHandoff(
@@ -63,7 +64,7 @@ enum HomeFocusBoundaryLogic {
         if !state.rowsActive, heading == .down, state.canEnterRows, focusedInHero {
             return true
         }
-        if state.rowsActive, heading == .up, state.canExitRows, focusedInRows {
+        if state.rowsActive, heading == .upward, state.canExitRows, focusedInRows {
             return false
         }
         return nil
@@ -92,6 +93,16 @@ enum HomeRowMoveDecision: Equatable {
     case move(toRow: Int)
 }
 
+struct HomeRowMoveGeometry {
+    let windowMidX: CGFloat
+    let targetFrameMinX: CGFloat
+    let contentOffsetX: CGFloat
+    let horizontalInset: CGFloat
+    let itemWidth: CGFloat
+    let spacing: CGFloat
+    let itemCount: Int
+}
+
 enum HomeRowMoveLogic {
     static func decision(
         from index: Int,
@@ -99,7 +110,7 @@ enum HomeRowMoveLogic {
         rowCount: Int
     ) -> HomeRowMoveDecision {
         switch direction {
-        case .up:
+        case .upward:
             guard index > 0 else { return .handoffToStage }
             guard index - 1 < rowCount else { return .block }
             return .move(toRow: index - 1)
@@ -111,20 +122,12 @@ enum HomeRowMoveLogic {
         }
     }
 
-    static func nearestItemIndex(
-        windowMidX: CGFloat,
-        targetFrameMinX: CGFloat,
-        contentOffsetX: CGFloat,
-        horizontalInset: CGFloat,
-        itemWidth: CGFloat,
-        spacing: CGFloat,
-        itemCount: Int
-    ) -> Int {
-        guard itemCount > 0 else { return 0 }
-        let contentX = windowMidX - targetFrameMinX + contentOffsetX
-        let stride = itemWidth + spacing
+    static func nearestItemIndex(_ geometry: HomeRowMoveGeometry) -> Int {
+        guard geometry.itemCount > 0 else { return 0 }
+        let contentX = geometry.windowMidX - geometry.targetFrameMinX + geometry.contentOffsetX
+        let stride = geometry.itemWidth + geometry.spacing
         guard stride > 0 else { return 0 }
-        let raw = (contentX - horizontalInset - itemWidth / 2) / stride
-        return min(max(Int(raw.rounded()), 0), itemCount - 1)
+        let raw = (contentX - geometry.horizontalInset - geometry.itemWidth / 2) / stride
+        return min(max(Int(raw.rounded()), 0), geometry.itemCount - 1)
     }
 }

@@ -20,14 +20,14 @@ struct LoginMethodView: View {
                     Text(Strings.Login.signInWithQuickConnect)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .primary))
-                
+
                 Button {
                     path.append(AuthRoute.login(server))
                 } label: {
                     Text(Strings.Login.signInWithPassword)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
-                
+
                 Button {
                     path.removeLast(path.count)
                 } label: {

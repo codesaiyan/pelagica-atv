@@ -98,7 +98,8 @@ nonisolated enum Strings {
         static let password = "Password"
         static let quickConnectFailed = "Quick Connect failed. Please try again."
         static func quickConnectQrInstructions(_ server: Any) -> String {
-            "Scan this QR code and authorize or go to \(server) on your phone or computer, sign in, and enter this code manually."
+            "Scan this QR code and authorize or go to \(server) on your phone or computer, " +
+                "sign in, and enter this code manually."
         }
         static let serverAddress = "Server Address"
         static let signInWithPassword = "Sign in with username & password"
@@ -181,7 +182,9 @@ nonisolated enum Strings {
         static let subtitlePreviewText = "The quick brown fox jumps over the lazy dog."
         static let subtitleSizeLarger = "Larger"
         static let subtitleSizeSmaller = "Smaller"
-        static let subtitleStyleDescription = "Applies to text subtitles such as SubRip and WebVTT, and syncs to your other Pelagica devices."
+        static let subtitleStyleDescription =
+            "Applies to text subtitles such as SubRip and WebVTT, " +
+            "and syncs to your other Pelagica devices."
         static let subtitleStyleReset = "Reset"
         static let title = "Settings"
         static let tmdbAttribution = "This product uses the TMDB API but is not endorsed or certified by TMDB."

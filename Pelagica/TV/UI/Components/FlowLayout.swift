@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// Lays subviews out left to right at their ideal size, wrapping onto a new line when the row is full. Basically like `flex-wrap: wrap`
+/// Lays subviews out left to right at their ideal size, wrapping onto a new line when the row is
+/// full. Basically like `flex-wrap: wrap`
 struct FlowLayout: Layout {
     var horizontalSpacing: CGFloat = 20
     var verticalSpacing: CGFloat = 20
@@ -18,18 +19,18 @@ struct FlowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
+        var originY = bounds.minY
         for row in rows(for: subviews, maxWidth: bounds.width) {
-            var x = bounds.minX
+            var originX = bounds.minX
             for index in row.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)
                 subviews[index].place(
-                    at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
+                    at: CGPoint(x: originX, y: originY + (row.height - size.height) / 2),
                     proposal: ProposedViewSize(size)
                 )
-                x += size.width + horizontalSpacing
+                originX += size.width + horizontalSpacing
             }
-            y += row.height + verticalSpacing
+            originY += row.height + verticalSpacing
         }
     }
 
