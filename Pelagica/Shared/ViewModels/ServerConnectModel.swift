@@ -3,16 +3,17 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class ServerConnectModel: ObservableObject {
-    @Published var address = ""
-    @Published private(set) var isConnecting = false
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var discoveredServers: [JellyfinClient.PublicServer] = []
+@Observable
+final class ServerConnectModel {
+    var address = ""
+    private(set) var isConnecting = false
+    private(set) var errorMessage: String?
+    private(set) var discoveredServers: [JellyfinClient.PublicServer] = []
 
     var canConnect: Bool {
         !address.trimmingCharacters(in: .whitespaces).isEmpty && !isConnecting

@@ -9,12 +9,13 @@ import JellyfinAPI
 import SwiftUI
 
 struct MainView: View {
-    @EnvironmentObject private var appState: AppState
-    @StateObject private var subtitleStyleStore = SubtitleStyleStore()
-    @StateObject private var navigationCoordinator = TabNavigationCoordinator()
+    @Environment(AppState.self) private var appState
+    @State private var subtitleStyleStore = SubtitleStyleStore()
+    @State private var navigationCoordinator = TabNavigationCoordinator()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        @Bindable var navigationCoordinator = navigationCoordinator
         TabView(selection: tabSelection) {
             Tab(Strings.Home.title, systemImage: "house.fill", value: MainTab.home) {
                 HomeTabView()
@@ -54,8 +55,8 @@ struct MainView: View {
                 }
             )
         }
-        .environmentObject(navigationCoordinator)
-        .environmentObject(subtitleStyleStore)
+        .environment(navigationCoordinator)
+        .environment(subtitleStyleStore)
         .task {
             guard let client = appState.client else { return }
             Task {
@@ -143,5 +144,5 @@ struct MainView: View {
 
 #Preview {
     MainView()
-        .environmentObject(AppState())
+        .environment(AppState())
 }

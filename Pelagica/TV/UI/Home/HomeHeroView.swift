@@ -11,12 +11,11 @@ import JellyfinAPI
 import Nuke
 import NukeUI
 import SwiftUI
-import UIKit
 
 // MARK: - Copy
 
 struct HomeHeroDetailsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let item: BaseItemDto
 
     /// Showcase slides show the resume bar; the browsing hero does not.
@@ -92,13 +91,8 @@ struct HomeHeroDetailsView: View {
             Text(overview)
                 .font(.bodyText)
                 .foregroundStyle(.textSecondary)
-                .lineLimit(3)
-                .frame(minHeight: summaryLineHeight * 3, alignment: .top)
+                .lineLimit(3, reservesSpace: true)
         }
-    }
-
-    private var summaryLineHeight: CGFloat {
-        UIFont.systemFont(ofSize: 26).lineHeight
     }
 
     private var progress: Double? {
@@ -167,7 +161,7 @@ private struct HeroResumeProgress: View {
 // MARK: - Actions
 
 struct HomeHeroActionsView: View {
-    @ObservedObject var model: MediaBarModel
+    let model: MediaBarModel
     let showFavoriteButton: Bool
     let itemCount: Int
     let currentIndex: Int

@@ -3,16 +3,17 @@
 //  Pelagica
 //
 
-import Combine
+import CoreGraphics
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
 import Nuke
-import UIKit
+import Observation
 
 @MainActor
-final class LibraryItemsModel: ObservableObject {
+@Observable
+final class LibraryItemsModel {
     enum Query {
         case library(id: String?, collectionType: CollectionType?)
         /// All favorites of one type, for a "See All" page.
@@ -37,19 +38,20 @@ final class LibraryItemsModel: ObservableObject {
 
     let query: Query
 
-    @Published private(set) var items: IdentifiedArrayOf<BaseItemDto> = []
-    @Published private(set) var totalCount: Int?
-    @Published private(set) var isLoadingMore = false
-    @Published private(set) var errorMessage: String?
+    private(set) var items: IdentifiedArrayOf<BaseItemDto> = []
+    private(set) var totalCount: Int?
+    private(set) var isLoadingMore = false
+    private(set) var errorMessage: String?
     /// Optional filter, so a caller can ask for exactly the same set as another request.
     var locationTypes: [LocationType]?
-    @Published var watchFilter: WatchFilter = .all
+    var watchFilter: WatchFilter = .all
 
     private var loadedQueryKey: String?
     private var inProgressIDs: [String]?
     private var usesMirror = false
     private var localCursor: (sortName: String, id: String)?
 
+    var displayScale: CGFloat = 1
     let prefetchThreshold = 8
     private let batchSize = 48
 
@@ -322,7 +324,7 @@ extension LibraryItemsModel {
     private func warmFirstScreen(client: JellyfinClient?) {
         guard let client, appState?.remoteControl.isPlaying != true else { return }
         let width = PelagicaTheme.posterWidth
-        let scale = UIScreen.main.scale
+        let scale = displayScale
         let pixelWidth = Int((width * scale).rounded())
         let pixelHeight = Int((Double(pixelWidth) / (2.0 / 3.0)).rounded())
         let requests = items.prefix(18).compactMap { item in

@@ -6,7 +6,7 @@
 import SwiftUI
 
 private struct RemoteMessageOverlay: ViewModifier {
-    @EnvironmentObject private var remoteControl: RemoteControlService
+    @Environment(RemoteControlService.self) private var remoteControl
 
     func body(content: Content) -> some View {
         content

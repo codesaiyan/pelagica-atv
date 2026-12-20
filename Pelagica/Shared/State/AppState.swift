@@ -3,11 +3,11 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 struct DiscoveredServer: Hashable {
     let name: String
@@ -40,9 +40,10 @@ struct QuickConnectInitResult: Hashable {
 }
 
 @MainActor
-final class AppState: ObservableObject {
-    @Published var client: JellyfinClient?
-    @Published var currentUser: UserDto?
+@Observable
+final class AppState {
+    var client: JellyfinClient?
+    var currentUser: UserDto?
 
     /// The signed-in user, fetched once and kept. A caller that needs the user's settings asks for
     /// this instead of sending `getCurrentUser` again.
@@ -53,14 +54,14 @@ final class AppState: ObservableObject {
         currentUser = user
         return user
     }
-    @Published var serverName: String?
-    @Published var isRestoringSession = true
-    @Published var profiles: IdentifiedArrayOf<Profile> = []
-    @Published var activeProfile: Profile?
-    @Published var isAddingProfile = false
-    @Published var reauthServer: DiscoveredServer?
-    @Published var watchStateVersion = 0
-    @Published var pendingDeepLink: DeepLink?
+    var serverName: String?
+    var isRestoringSession = true
+    var profiles: IdentifiedArrayOf<Profile> = []
+    var activeProfile: Profile?
+    var isAddingProfile = false
+    var reauthServer: DiscoveredServer?
+    var watchStateVersion = 0
+    var pendingDeepLink: DeepLink?
 
     var cachedUserViews: [BaseItemDto]?
 

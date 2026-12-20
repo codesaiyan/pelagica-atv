@@ -7,13 +7,14 @@ import AetherEngine
 import AVFoundation
 import Combine
 import JellyfinAPI
-import UIKit
+import Observation
 
-final class PlaybackClock: ObservableObject {
-    @Published var currentSeconds: TimeInterval = 0
-    @Published var durationSeconds: TimeInterval = 0
+@Observable
+final class PlaybackClock {
+    var currentSeconds: TimeInterval = 0
+    var durationSeconds: TimeInterval = 0
     /// Where the user is scrubbing to, before the seek is committed. `nil` when not scrubbing.
-    @Published var scrubSeconds: TimeInterval?
+    var scrubSeconds: TimeInterval?
 }
 
 struct PlayerLoadTracks {
@@ -24,12 +25,13 @@ struct PlayerLoadTracks {
 
 /// Drives playback through AetherEngine and publishes the small surface the TV player UI needs.
 @MainActor
-final class PlayerEngineController: ObservableObject {
+@Observable
+final class PlayerEngineController {
     let clock = PlaybackClock()
-    @Published var isPlaying = false
-    @Published var isBuffering = true
+    var isPlaying = false
+    var isBuffering = true
     /// Cues of the selected subtitle track that are on screen for the current frame.
-    @Published var subtitleCues: [SubtitleCue] = []
+    var subtitleCues: [SubtitleCue] = []
     /// Longest cue in the current track, so a cue lookup never walks the whole track.
     var maxCueSpan: TimeInterval = 0
 
@@ -119,7 +121,7 @@ final class PlayerEngineController: ObservableObject {
 
         loadGeneration += 1
         let generation = loadGeneration
-        UIApplication.shared.isIdleTimerDisabled = true
+        nowPlaying.setIdleTimerDisabled(true)
         activateNowPlaying()
         publishTimeline()
 
@@ -165,7 +167,7 @@ final class PlayerEngineController: ObservableObject {
         loadGeneration += 1
         engine?.stop()
         nowPlaying.deactivate()
-        UIApplication.shared.isIdleTimerDisabled = false
+        nowPlaying.setIdleTimerDisabled(false)
         publishTimeline()
     }
 

@@ -8,20 +8,20 @@ import JellyfinAPI
 import SwiftUI
 
 struct LibraryItemsView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigation: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigation
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     let title: String
     let emptyMessage: String
     let isFilterable: Bool
 
-    @StateObject private var model: LibraryItemsModel
+    @State private var model: LibraryItemsModel
 
     init(library: BaseItemDto) {
         title = library.name ?? Strings.Item.unknownLibrary
         emptyMessage = Strings.Library.noItemsDescription
-        _model = StateObject(
+        _model = State(
             wrappedValue: LibraryItemsModel(
                 query: .library(id: library.id, collectionType: library.collectionType)
             )
@@ -73,12 +73,14 @@ struct LibraryItemsView: View {
         }
         .task(id: model.queryKey) {
             model.bind(appState: appState)
+            model.displayScale = displayScale
             await model.reload()
         }
     }
 
     private var filterMenu: some View {
-        Menu {
+        @Bindable var model = model
+        return Menu {
             Picker(Strings.Library.filter, selection: $model.watchFilter) {
                 Label(Strings.Live.filterAll, systemImage: "square.grid.2x2").tag(LibraryItemsModel.WatchFilter.all)
                 Label(
@@ -136,5 +138,5 @@ struct LibraryItemsView: View {
 
 #Preview {
     LibraryItemsView(library: BaseItemDto(name: "Movies"))
-        .environmentObject(AppState())
+        .environment(AppState())
 }

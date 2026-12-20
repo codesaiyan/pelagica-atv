@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct LoginView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let server: DiscoveredServer
     @Binding var path: NavigationPath
 
@@ -81,5 +81,5 @@ struct LoginView: View {
         server: DiscoveredServer(name: "JanNAS", url: URL(string: "http://192.168.178.131:8096")!),
         path: .constant(NavigationPath())
     )
-    .environmentObject(AppState())
+    .environment(AppState())
 }

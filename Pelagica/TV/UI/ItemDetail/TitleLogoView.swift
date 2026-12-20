@@ -6,7 +6,6 @@
 import JellyfinAPI
 import Nuke
 import SwiftUI
-import UIKit
 
 /// The title's logo when the server has one, its name otherwise. The name stays
 /// until the logo is decoded, so a slow or broken logo never leaves an empty title.
@@ -79,9 +78,10 @@ struct TitleLogoView: View {
     private func load() async {
         guard let cacheKey, let logoURL, currentImage == nil,
               let request = ArtworkImage.request(for: logoURL),
-              let uiImage = try? await ImagePipeline.shared.image(for: request),
+              let platformImage = try? await ImagePipeline.shared.image(for: request),
+              let cgImage = platformImage.cgImage,
               !Task.isCancelled else { return }
-        let image = Image(uiImage: uiImage)
+        let image = Image(decorative: cgImage, scale: 1)
         if Self.cache.count >= 64 {
             Self.cache.removeAll()
         }

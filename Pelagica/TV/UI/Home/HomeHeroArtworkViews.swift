@@ -8,7 +8,6 @@ import JellyfinAPI
 import Nuke
 import NukeUI
 import SwiftUI
-import UIKit
 
 enum HomeHeroMode {
     /// The hero fills the screen with the featured titles.
@@ -81,52 +80,30 @@ enum HomeHeroArtwork {
 
 /// Loads the backdrop the way Pelagica already does: one image, no crossfade layers.
 struct HomeBackdropView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let item: BaseItemDto?
 
-    @State private var image: UIImage?
-
-    private var url: URL? {
+    private var request: ImageRequest? {
         HomeHeroArtwork.backdropURL(for: item, client: appState.client)
+            .flatMap { ArtworkImage.request(for: $0) }
     }
 
     var body: some View {
         ZStack {
             Color.black
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
+            LazyImage(request: request) { state in
+                if let image = state.image {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .ignoresSafeArea()
         .allowsHitTesting(false)
-        .task(id: url) {
-            await load(url)
-        }
-    }
-
-    @MainActor
-    private func load(_ url: URL?) async {
-        guard let url, let request = ArtworkImage.request(for: url) else {
-            image = nil
-            return
-        }
-        let task = ImagePipeline.shared.imageTask(with: request)
-        task.priority = .high
-        let loaded = await withTaskCancellationHandler {
-            try? await task.image
-        } onCancel: {
-            task.cancel()
-        }
-        guard !Task.isCancelled, let loaded, loaded !== image else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            image = loaded
-        }
+        .transaction { $0.disablesAnimations = true }
     }
 }
 

@@ -35,5 +35,5 @@ struct AuthFlowView: View {
 
 #Preview {
     AuthFlowView()
-        .environmentObject(AppState())
+        .environment(AppState())
 }

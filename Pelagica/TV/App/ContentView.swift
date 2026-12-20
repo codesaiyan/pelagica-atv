@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var appState = AppState()
+    @State private var appState = AppState()
 
     var body: some View {
         Group {
@@ -21,8 +21,8 @@ struct ContentView: View {
             }
         }
         .remoteMessageOverlay()
-        .environmentObject(appState)
-        .environmentObject(appState.remoteControl)
+        .environment(appState)
+        .environment(appState.remoteControl)
         .preferredColorScheme(.dark)
         .task { await appState.restoreSession() }
         .onOpenURL { url in

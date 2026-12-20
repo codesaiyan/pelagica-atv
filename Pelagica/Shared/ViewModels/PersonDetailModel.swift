@@ -3,14 +3,15 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class PersonDetailModel: ObservableObject {
+@Observable
+final class PersonDetailModel {
     struct Fact {
         let label: String
         let value: String
@@ -18,9 +19,9 @@ final class PersonDetailModel: ObservableObject {
 
     let route: PersonDetailRoute
 
-    @Published private(set) var person: BaseItemDto?
-    @Published private(set) var filmography: IdentifiedArrayOf<BaseItemDto> = []
-    @Published private(set) var isLoadingFilmography = true
+    private(set) var person: BaseItemDto?
+    private(set) var filmography: IdentifiedArrayOf<BaseItemDto> = []
+    private(set) var isLoadingFilmography = true
 
     private var appState: AppState?
 

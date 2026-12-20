@@ -3,10 +3,10 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Observation
 import SwiftUI
 
 enum MainTab: Hashable {
@@ -17,15 +17,16 @@ enum MainTab: Hashable {
 }
 
 @MainActor
-final class TabNavigationCoordinator: ObservableObject {
-    @Published var selectedTab: MainTab = .home
+@Observable
+final class TabNavigationCoordinator {
+    var selectedTab: MainTab = .home
 
-    @Published var homePath = NavigationPath()
-    @Published var favoritesPath = NavigationPath()
-    @Published var searchPath = NavigationPath()
+    var homePath = NavigationPath()
+    var favoritesPath = NavigationPath()
+    var searchPath = NavigationPath()
 
-    @Published var pendingSearchQuery: String?
-    @Published var playbackTarget: PlaybackTarget?
+    var pendingSearchQuery: String?
+    var playbackTarget: PlaybackTarget?
 
     // MARK: - Deep links
 

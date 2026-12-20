@@ -3,15 +3,16 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
+import Observation
 
 @MainActor
-final class QuickConnectModel: ObservableObject {
+@Observable
+final class QuickConnectModel {
     let server: DiscoveredServer
 
-    @Published private(set) var code: String?
-    @Published private(set) var errorMessage: String?
+    private(set) var code: String?
+    private(set) var errorMessage: String?
 
     private var pollingTask: Task<Void, Never>?
 

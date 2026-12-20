@@ -7,12 +7,13 @@ import SwiftUI
 import JellyfinAPI
 
 struct ServerConnectView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Binding var path: NavigationPath
 
-    @StateObject private var model = ServerConnectModel()
+    @State private var model = ServerConnectModel()
 
     var body: some View {
+        @Bindable var model = model
         PelagicaScreen {
             PelagicaHeader()
 
@@ -93,5 +94,5 @@ struct ServerConnectView: View {
 
 #Preview {
     ServerConnectView(path: .constant(NavigationPath()))
-        .environmentObject(AppState())
+        .environment(AppState())
 }

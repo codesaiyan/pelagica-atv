@@ -3,14 +3,15 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class MediaBarModel: ObservableObject {
-    @Published private(set) var isFavorite = false
-    @Published private(set) var isTogglingFavorite = false
+@Observable
+final class MediaBarModel {
+    private(set) var isFavorite = false
+    private(set) var isTogglingFavorite = false
 
     private var item: BaseItemDto?
     private var appState: AppState?

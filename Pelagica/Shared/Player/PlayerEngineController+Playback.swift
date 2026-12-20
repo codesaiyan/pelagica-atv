@@ -7,7 +7,7 @@ import AetherEngine
 import AVFoundation
 import Combine
 import JellyfinAPI
-import UIKit
+import Nuke
 
 extension PlayerEngineController {
 
@@ -18,7 +18,7 @@ extension PlayerEngineController {
         publishTimeline()
     }
 
-    func setNowPlayingArtwork(_ image: UIImage?) {
+    func setNowPlayingArtwork(_ image: PlatformImage?) {
         nowPlaying.setArtwork(image)
     }
 
@@ -322,7 +322,7 @@ extension PlayerEngineController {
     func finish() {
         guard !didReachEnd else { return }
         didReachEnd = true
-        UIApplication.shared.isIdleTimerDisabled = false
+        nowPlaying.setIdleTimerDisabled(false)
         onPlaybackEnded?()
     }
 }

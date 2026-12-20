@@ -34,7 +34,7 @@ packages:
 
 settings:
   base:
-    SWIFT_VERSION: "6.0"
+    SWIFT_VERSION: "6.4.2"
     TVOS_DEPLOYMENT_TARGET: "26.5"
   configs:
     Debug:

@@ -3,56 +3,57 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class ItemDetailModel: ObservableObject {
-    @Published var item: BaseItemDto
-    @Published var nextEpisode: BaseItemDto?
-    @Published var isFavorite: Bool
-    @Published var isLoading = false
-    @Published var isUpdatingFavorite = false
-    @Published var favoriteActionErrorMessage: String?
-    @Published var watchActionErrorMessage: String?
-    @Published var similarItems: IdentifiedArrayOf<BaseItemDto> = []
-    @Published var isLoadingRelatedHubs = false
-    @Published var relatedHubsErrorMessage: String?
-    @Published var cast: [DetailCastMember] = []
+@Observable
+final class ItemDetailModel {
+    var item: BaseItemDto
+    var nextEpisode: BaseItemDto?
+    var isFavorite: Bool
+    var isLoading = false
+    var isUpdatingFavorite = false
+    var favoriteActionErrorMessage: String?
+    var watchActionErrorMessage: String?
+    var similarItems: IdentifiedArrayOf<BaseItemDto> = []
+    var isLoadingRelatedHubs = false
+    var relatedHubsErrorMessage: String?
+    var cast: [DetailCastMember] = []
 
-    @Published var seasons: [BaseItemDto] = []
-    @Published var selectedSeasonID: String?
-    @Published var episodes: IdentifiedArrayOf<BaseItemDto> = []
-    @Published var isLoadingSeasons = false
-    @Published var isLoadingEpisodes = false
-    @Published var seasonsErrorMessage: String?
-    @Published var episodesErrorMessage: String?
+    var seasons: [BaseItemDto] = []
+    var selectedSeasonID: String?
+    var episodes: IdentifiedArrayOf<BaseItemDto> = []
+    var isLoadingSeasons = false
+    var isLoadingEpisodes = false
+    var seasonsErrorMessage: String?
+    var episodesErrorMessage: String?
 
     /// Episode to bring into view, when the page opens from that episode's card.
     let focusEpisode: BaseItemDto?
     /// Episode the row scrolls to and rings: the one the page opened from, then the one that just played.
-    @Published var rowFocusEpisodeID: String?
+    var rowFocusEpisodeID: String?
 
     // Box sets.
-    @Published var boxSetItems: IdentifiedArrayOf<BaseItemDto> = []
-    @Published var isLoadingMoreBoxSetItems = false
+    var boxSetItems: IdentifiedArrayOf<BaseItemDto> = []
+    var isLoadingMoreBoxSetItems = false
     var lastBoxSetPageWasFull = false
     static let boxSetPageSize = 48
 
     // Tracks and versions.
-    @Published var versions: [MediaSourceInfo] = []
-    @Published var selectedVersionID: String?
-    @Published var automaticVersionID: String?
-    @Published var hasVersionPreference = false
-    @Published var audioTracks: IdentifiedArrayOf<DetailTrack> = []
-    @Published var subtitleTracks: IdentifiedArrayOf<DetailTrack> = []
-    @Published var selectedAudioStreamIndex: Int?
-    @Published var selectedSubtitleStreamIndex: Int?
-    @Published var isLoadingTracks = false
-    @Published var trackItemID: String?
+    var versions: [MediaSourceInfo] = []
+    var selectedVersionID: String?
+    var automaticVersionID: String?
+    var hasVersionPreference = false
+    var audioTracks: IdentifiedArrayOf<DetailTrack> = []
+    var subtitleTracks: IdentifiedArrayOf<DetailTrack> = []
+    var selectedAudioStreamIndex: Int?
+    var selectedSubtitleStreamIndex: Int?
+    var isLoadingTracks = false
+    var trackItemID: String?
     var requestedTrackItemID: String?
     var trackMediaItem: BaseItemDto?
     var tracksLoaded = false
@@ -62,7 +63,7 @@ final class ItemDetailModel: ObservableObject {
     var updatingFavoriteIDs: Set<String> = []
     var favoriteOverrides: [String: Bool] = [:]
 
-    @Published var playbackTarget: PlaybackTarget?
+    var playbackTarget: PlaybackTarget?
 
     var appState: AppState?
 

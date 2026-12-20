@@ -3,18 +3,19 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Observation
 
 /// The first favorites of each type, for the two rows on the Favorites tab.
 @MainActor
-final class FavoritesModel: ObservableObject {
-    @Published private(set) var movies: [BaseItemDto] = []
-    @Published private(set) var shows: [BaseItemDto] = []
-    @Published private(set) var movieHasMore = false
-    @Published private(set) var showHasMore = false
+@Observable
+final class FavoritesModel {
+    private(set) var movies: [BaseItemDto] = []
+    private(set) var shows: [BaseItemDto] = []
+    private(set) var movieHasMore = false
+    private(set) var showHasMore = false
 
     static let rowLimit = 10
 

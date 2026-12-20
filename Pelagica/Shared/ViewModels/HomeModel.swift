@@ -3,22 +3,23 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class HomeModel: ObservableObject {
-    @Published var slots: [HomeSlot] = []
-    @Published var isLoadingConfig = true
-    @Published var mediaBarItems: [BaseItemDto] = []
-    @Published var mediaBarShowFavoriteButton = false
-    @Published var hasMediaBarSection = false
+@Observable
+final class HomeModel {
+    var slots: [HomeSlot] = []
+    var isLoadingConfig = true
+    var mediaBarItems: [BaseItemDto] = []
+    var mediaBarShowFavoriteButton = false
+    var hasMediaBarSection = false
     /// Set when a row request fails at the transport level, so the rest are not sent to a server
     /// that is not answering.
-    @Published var serverUnreachable = false
+    var serverUnreachable = false
 
     var appState: AppState?
     /// The tab keeps this model alive, so a return to Home refreshes the progress rows only.

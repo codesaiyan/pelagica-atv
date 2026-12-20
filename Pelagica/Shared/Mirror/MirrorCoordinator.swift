@@ -6,17 +6,18 @@
 //  local snapshots from here. Network fails fall back to nil.
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class MirrorCoordinator: ObservableObject {
-    @Published private(set) var revision = 0
-    @Published private(set) var lastChange: MirrorChange?
-    @Published private(set) var isSyncing = false
-    @Published private(set) var lastError: String?
+@Observable
+final class MirrorCoordinator {
+    private(set) var revision = 0
+    private(set) var lastChange: MirrorChange?
+    private(set) var isSyncing = false
+    private(set) var lastError: String?
 
     /// Set by AppState. Low-priority sync waits while the player is open.
     var isPlaying: () -> Bool = { false }

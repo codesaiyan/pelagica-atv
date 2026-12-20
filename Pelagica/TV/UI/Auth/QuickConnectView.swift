@@ -4,19 +4,18 @@
 //
 
 import SwiftUI
-import UIKit
 
 struct QuickConnectView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     let server: DiscoveredServer
     @Binding var path: NavigationPath
 
-    @StateObject private var model: QuickConnectModel
+    @State private var model: QuickConnectModel
 
     init(server: DiscoveredServer, path: Binding<NavigationPath>) {
         self.server = server
         _path = path
-        _model = StateObject(wrappedValue: QuickConnectModel(server: server))
+        _model = State(wrappedValue: QuickConnectModel(server: server))
     }
 
     var body: some View {
@@ -60,12 +59,8 @@ struct QuickConnectView: View {
         .task {
             await model.start(appState: appState)
         }
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
         .onDisappear {
             model.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 }

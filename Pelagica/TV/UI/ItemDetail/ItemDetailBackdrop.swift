@@ -10,10 +10,9 @@
 import JellyfinAPI
 import Nuke
 import SwiftUI
-import UIKit
 
 struct HeroBackdrop {
-    var resource: UIImage?
+    var resource: CGImage?
     var colors: [Color] = []
 }
 
@@ -60,7 +59,7 @@ struct DetailHeroBackdropView<Key: Equatable>: View {
         ZStack {
             Group {
                 if let artwork = layer.artwork {
-                    Image(uiImage: artwork)
+                    Image(decorative: artwork, scale: 1)
                         .resizable()
                         .scaledToFill()
                 } else {
@@ -75,9 +74,11 @@ struct DetailHeroBackdropView<Key: Equatable>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .ignoresSafeArea()
 
-            Image(uiImage: layer.cover)
-                .resizable()
-                .ignoresSafeArea()
+            if let cover = layer.cover {
+                Image(decorative: cover, scale: 1)
+                    .resizable()
+                    .ignoresSafeArea()
+            }
         }
         .accessibilityHidden(true)
     }
@@ -106,26 +107,26 @@ struct DetailHeroBackdropView<Key: Equatable>: View {
     }
 
     private func render(_ backdrop: HeroBackdrop) async -> Layer {
-        async let cover = HeroBackdropRenderer.cover(
-            glowColors: backdrop.colors.count == 4 ? backdrop.colors.map { UIColor($0) } : nil,
-            background: UIColor.black,
+        let cover = await HeroBackdropRenderer.cover(
+            glowColors: backdrop.colors.count == 4 ? backdrop.colors : nil,
+            background: .black,
             aspectRatio: fullAspectRatio,
             isRightToLeft: layoutDirection == .rightToLeft
         )
-        let artwork = backdrop.resource
-        return await Layer(id: nextLayerID, artwork: artwork, cover: cover)
+        return Layer(id: nextLayerID, artwork: backdrop.resource, cover: cover)
     }
 
     private struct Layer: Identifiable {
         let id: Int
-        let artwork: UIImage?
-        let cover: UIImage
+        let artwork: CGImage?
+        let cover: CGImage?
     }
 }
 
 /// Blending the backdrop's gradients, artwork, overlay and masks live on every
 /// frame dropped frames on an Apple TV 4K.
-nonisolated enum HeroBackdropRenderer {
+@MainActor
+enum HeroBackdropRenderer {
     /// Share of the screen the artwork takes, from the top trailing corner.
     static let artworkShare: CGFloat = 0.66
     private static let artworkDimming: CGFloat = 0.2
@@ -134,88 +135,88 @@ nonisolated enum HeroBackdropRenderer {
 
     /// Everything drawn over the artwork as one full-screen image: the corner glows,
     /// with a soft hole over the artwork that carries its fades and its dimming.
-    @concurrent
     static func cover(
-        glowColors: [UIColor]?,
-        background: UIColor,
+        glowColors: [Color]?,
+        background: Color,
         aspectRatio: CGFloat,
         isRightToLeft: Bool
-    ) async -> UIImage {
+    ) async -> CGImage? {
         let size = CGSize(width: coverWidth, height: (coverWidth / max(aspectRatio, 0.1)).rounded())
-        let rect = CGRect(origin: .zero, size: size)
-        let visibility = artworkVisibility(size: size, isRightToLeft: isRightToLeft)
-        return UIGraphicsImageRenderer(size: size, format: format(opaque: false)).image { context in
-            background.setFill()
-            context.fill(rect)
-            if let glowColors {
-                drawGlows(glowColors, in: context.cgContext, size: size)
-            }
-            visibility.draw(in: rect, blendMode: .destinationOut, alpha: 1)
-            visibility.draw(in: rect, blendMode: .plusLighter, alpha: artworkDimming)
-        }
-    }
-
-    /// Black where the artwork is fully visible, fading out towards its leading and bottom edges.
-    private static func artworkVisibility(size: CGSize, isRightToLeft: Bool) -> UIImage {
-        UIGraphicsImageRenderer(size: size, format: format(opaque: false)).image { context in
-            UIColor.black.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-
-            let cgContext = context.cgContext
-            cgContext.setBlendMode(.destinationIn)
-            fade(in: cgContext, from: .zero, to: CGPoint(x: 0, y: size.height * artworkShare))
-            let trailing = CGPoint(x: isRightToLeft ? 0 : size.width, y: 0)
-            let leading = CGPoint(
-                x: isRightToLeft ? size.width * artworkShare : size.width * (1 - artworkShare),
-                y: 0
-            )
-            fade(in: cgContext, from: trailing, to: leading)
-        }
-    }
-
-    private static func format(opaque: Bool) -> UIGraphicsImageRendererFormat {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = opaque
-        format.preferredRange = .standard
-        return format
-    }
-
-    private static func drawGlows(_ colors: [UIColor], in context: CGContext, size: CGSize) {
-        let corners = [
-            CGPoint.zero,
-            CGPoint(x: size.width, y: 0),
-            CGPoint(x: size.width, y: size.height),
-            CGPoint(x: 0, y: size.height)
-        ]
-        let radius = max(size.width, size.height) * 0.75
-        for (color, corner) in zip(colors, corners) {
-            let stops = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
-            guard let glow = CGGradient(colorsSpace: nil, colors: stops, locations: [0, 1]) else { continue }
-            context.drawRadialGradient(
-                glow,
-                startCenter: corner,
-                startRadius: 0,
-                endCenter: corner,
-                endRadius: radius,
-                options: []
-            )
-        }
-    }
-
-    private static func fade(in context: CGContext, from start: CGPoint, to end: CGPoint) {
-        let stops = [
-            UIColor.black.cgColor,
-            UIColor.black.cgColor,
-            UIColor.black.withAlphaComponent(0).cgColor
-        ] as CFArray
-        guard let gradient = CGGradient(colorsSpace: nil, colors: stops, locations: [0, 0.25, 1]) else { return }
-        context.drawLinearGradient(
-            gradient,
-            start: start,
-            end: end,
-            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        let renderer = ImageRenderer(content: HeroBackdropCoverView(
+            glowColors: glowColors,
+            background: background,
+            artworkShare: artworkShare,
+            artworkDimming: artworkDimming,
+            isRightToLeft: isRightToLeft
         )
+        .frame(width: size.width, height: size.height))
+        renderer.scale = 1
+        renderer.isOpaque = false
+        return renderer.cgImage
+    }
+}
+
+private struct HeroBackdropCoverView: View {
+    let glowColors: [Color]?
+    let background: Color
+    let artworkShare: CGFloat
+    let artworkDimming: CGFloat
+    let isRightToLeft: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                background
+                if let glowColors {
+                    ForEach(Array(glowColors.enumerated()), id: \.offset) { index, color in
+                        RadialGradient(
+                            colors: [color, color.opacity(0)],
+                            center: Self.corner(at: index),
+                            startRadius: 0,
+                            endRadius: max(proxy.size.width, proxy.size.height) * 0.75
+                        )
+                    }
+                }
+                HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
+                    .blendMode(.destinationOut)
+                HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
+                    .opacity(artworkDimming)
+                    .blendMode(.plusLighter)
+            }
+            .compositingGroup()
+        }
+    }
+
+    private static func corner(at index: Int) -> UnitPoint {
+        switch index {
+        case 0: .topLeading
+        case 1: .topTrailing
+        case 2: .bottomTrailing
+        default: .bottomLeading
+        }
+    }
+}
+
+/// Opaque where the artwork is fully visible, fading out towards its leading and bottom edges.
+private struct HeroBackdropVisibilityView: View {
+    let share: CGFloat
+    let isRightToLeft: Bool
+
+    var body: some View {
+        let stops: [Gradient.Stop] = [
+            .init(color: .black, location: 0),
+            .init(color: .black, location: share * 0.25),
+            .init(color: .black.opacity(0), location: share),
+            .init(color: .black.opacity(0), location: 1)
+        ]
+        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+            .mask {
+                LinearGradient(
+                    stops: stops,
+                    startPoint: isRightToLeft ? .leading : .trailing,
+                    endPoint: isRightToLeft ? .trailing : .leading
+                )
+            }
     }
 }
 
@@ -240,13 +241,14 @@ struct MediaHeroBackgroundView: View {
         guard let url = backdropURL,
               let request = ArtworkImage.request(for: url),
               let image = try? await ImagePipeline.shared.image(for: request),
+              let cgImage = image.cgImage,
               !Task.isCancelled else {
             return HeroBackdrop()
         }
-        let corners = await (try? ArtworkCorners.colors(of: image)) ?? []
+        let corners = await ArtworkCorners.colors(of: cgImage)
         return HeroBackdrop(
-            resource: image,
-            colors: corners.count == 4 ? corners.map { Color(uiColor: $0) } : []
+            resource: cgImage,
+            colors: corners.count == 4 ? corners : []
         )
     }
 }

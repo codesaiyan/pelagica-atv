@@ -3,32 +3,32 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
 import Nuke
-import UIKit
+import Observation
 
 /// Resolves streams with the server, drives the player engine, picks tracks and reports progress.
 /// The player view renders its own controls on top of this.
 @MainActor
-final class PlaybackSession: ObservableObject {
+@Observable
+final class PlaybackSession {
     let controller = PlayerEngineController()
 
-    @Published var currentItem: BaseItemDto
-    @Published var isLoaded = false
-    @Published var didFailToResolve = false
+    var currentItem: BaseItemDto
+    var isLoaded = false
+    var didFailToResolve = false
     /// Set when playback ran out with nothing queued, so the view can dismiss itself.
-    @Published var isFinished = false
-    @Published var audioStreams: [MediaStream] = []
-    @Published var selectedAudioStreamIndex: Int?
-    @Published var subtitleStreams: [MediaStream] = []
-    @Published var selectedSubtitleStreamIndex: Int?
-    @Published var introRange: ClosedRange<TimeInterval>?
-    @Published var outroRange: ClosedRange<TimeInterval>?
-    @Published var trickplay: TrickplayProvider?
-    @Published var currentMediaSourceID: String?
+    var isFinished = false
+    var audioStreams: [MediaStream] = []
+    var selectedAudioStreamIndex: Int?
+    var subtitleStreams: [MediaStream] = []
+    var selectedSubtitleStreamIndex: Int?
+    var introRange: ClosedRange<TimeInterval>?
+    var outroRange: ClosedRange<TimeInterval>?
+    var trickplay: TrickplayProvider?
+    var currentMediaSourceID: String?
 
     let initialItemID: String?
     let initialMediaSourceID: String?

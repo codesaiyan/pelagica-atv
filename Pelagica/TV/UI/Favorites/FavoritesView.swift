@@ -16,13 +16,14 @@ struct FavoritesSeeAllRoute: Hashable {
 
 /// Two home-style rows: favorite movies and favorite shows. A row hides when empty.
 struct FavoritesView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
 
-    @StateObject private var model = FavoritesModel()
+    @State private var model = FavoritesModel()
 
     var body: some View {
+        @Bindable var navigationCoordinator = navigationCoordinator
         NavigationStack(path: $navigationCoordinator.favoritesPath) {
             ZStack {
                 PelagicaBackground()
@@ -106,16 +107,16 @@ struct FavoritesView: View {
 
 /// Every favorite of one type as a grid, using the same SwiftUI poster cards as Home.
 struct FavoritesSeeAllView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigation: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigation
     @Environment(\.displayScale) private var displayScale
-    @StateObject private var model: LibraryItemsModel
+    @State private var model: LibraryItemsModel
 
     private let title: String
 
     init(route: FavoritesSeeAllRoute) {
         title = route.title
-        _model = StateObject(wrappedValue: LibraryItemsModel(
+        _model = State(wrappedValue: LibraryItemsModel(
             query: .favorites(type: BaseItemKind(rawValue: route.type) ?? .movie)
         ))
     }
@@ -148,6 +149,7 @@ struct FavoritesSeeAllView: View {
         }
         .task {
             model.bind(appState: appState)
+            model.displayScale = displayScale
             await model.reload()
         }
     }
@@ -156,6 +158,6 @@ struct FavoritesSeeAllView: View {
 
 #Preview {
     FavoritesView()
-        .environmentObject(AppState())
-        .environmentObject(TabNavigationCoordinator())
+        .environment(AppState())
+        .environment(TabNavigationCoordinator())
 }

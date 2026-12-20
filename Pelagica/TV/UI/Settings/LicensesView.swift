@@ -91,25 +91,15 @@ private struct LicenseDetailView: View {
     }
 }
 
-private struct LicenseTextView: UIViewRepresentable {
+private struct LicenseTextView: View {
     let text: String
 
-    func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
-        textView.backgroundColor = .clear
-        textView.textColor = UIColor.white.withAlphaComponent(0.85)
-        textView.font = .monospacedSystemFont(ofSize: 20, weight: .regular)
-        textView.isSelectable = true
-        textView.isScrollEnabled = true
-        textView.isUserInteractionEnabled = true
-        textView.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
-        textView.showsVerticalScrollIndicator = true
-        return textView
-    }
-
-    func updateUIView(_ textView: UITextView, context: Context) {
-        if textView.text != text {
-            textView.text = text
+    var body: some View {
+        ScrollView {
+            Text(text)
+                .font(.system(size: 20, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

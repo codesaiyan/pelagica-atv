@@ -3,18 +3,19 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class SearchModel: ObservableObject {
-    @Published var query = ""
-    @Published private(set) var results: IdentifiedArrayOf<BaseItemDto> = []
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var isLoading = false
+@Observable
+final class SearchModel {
+    var query = ""
+    private(set) var results: IdentifiedArrayOf<BaseItemDto> = []
+    private(set) var errorMessage: String?
+    private(set) var isLoading = false
 
     private let resultsCount = 25
 

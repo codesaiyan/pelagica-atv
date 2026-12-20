@@ -3,14 +3,15 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class SubtitleStyleStore: ObservableObject {
-    @Published private(set) var style: SubtitleStyle = .default
+@Observable
+final class SubtitleStyleStore {
+    private(set) var style: SubtitleStyle = .default
 
     private static let displayPreferencesID = "usersettings"
     private static let preferencesClient = "pelagica"

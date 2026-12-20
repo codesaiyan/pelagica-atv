@@ -9,7 +9,6 @@
 import JellyfinAPI
 import Nuke
 import SwiftUI
-import UIKit
 
 // MARK: - Hero content transition
 
@@ -171,22 +170,18 @@ private struct MediaHeroDetailsView: View {
                 ExpandableHeroSummary(summary: summary, lineLimit: summaryLineLimit) {
                     onExpandSummary(media)
                 }
-                .frame(minHeight: summaryLineHeight * CGFloat(summaryLineLimit), alignment: .top)
             } else {
                 Text(summary)
                     .font(.bodyText)
                     .foregroundStyle(.textSecondary)
-                    .lineLimit(summaryLineLimit)
-                    .frame(minHeight: summaryLineHeight * CGFloat(summaryLineLimit), alignment: .top)
+                    .lineLimit(summaryLineLimit, reservesSpace: true)
             }
         } else if reservedLines.contains(.summary) {
-            Color.clear
-                .frame(height: summaryLineHeight * CGFloat(summaryLineLimit))
+            Text(verbatim: " ")
+                .font(.bodyText)
+                .lineLimit(summaryLineLimit, reservesSpace: true)
+                .hidden()
         }
-    }
-
-    private var summaryLineHeight: CGFloat {
-        UIFont.systemFont(ofSize: 26).lineHeight
     }
 
     @ViewBuilder
@@ -222,7 +217,7 @@ private struct ExpandableHeroSummary: View {
                 Text(summary)
                     .font(.bodyText)
                     .foregroundStyle(.textSecondary)
-                    .lineLimit(lineLimit)
+                    .lineLimit(lineLimit, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
                     .background(alignment: .topLeading) {

@@ -11,7 +11,7 @@ import NukeUI
 import SwiftUI
 
 struct ItemDetailEpisodesSection: View {
-    @ObservedObject var model: ItemDetailModel
+    let model: ItemDetailModel
     let client: JellyfinClient?
 
     let onEpisodePlay: (BaseItemDto) -> Void

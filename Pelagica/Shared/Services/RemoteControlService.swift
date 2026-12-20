@@ -3,12 +3,13 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import JellyfinAPI
+import Observation
 
 @MainActor
-final class RemoteControlService: ObservableObject {
+@Observable
+final class RemoteControlService {
     struct Message: Identifiable, Equatable {
         let id = UUID()
         let header: String?
@@ -16,7 +17,7 @@ final class RemoteControlService: ObservableObject {
         let duration: Duration
     }
 
-    @Published var message: Message?
+    var message: Message?
 
     /// Called when this user's item data changes on the server, from any client.
     var onUserDataChanged: (([UserItemDataDto]) -> Void)?

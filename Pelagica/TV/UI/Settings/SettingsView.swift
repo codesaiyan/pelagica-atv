@@ -9,7 +9,7 @@ import NukeUI
 import SwiftUI
 
 struct SettingsView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @State private var currentIconName: String? = UIApplication.shared.alternateIconName
     @State private var cacheBytes = 0
 

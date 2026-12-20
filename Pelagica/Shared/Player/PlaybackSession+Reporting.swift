@@ -3,12 +3,10 @@
 //  Pelagica
 //
 
-import Combine
 import Foundation
 import Get
 import JellyfinAPI
 import Nuke
-import UIKit
 
 extension PlaybackSession {
     // MARK: - Playback reporting

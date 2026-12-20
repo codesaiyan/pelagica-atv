@@ -19,7 +19,7 @@ enum SkipSegmentKind {
 }
 
 struct PlayerControlsOverlay: View {
-    @ObservedObject var controller: PlayerEngineController
+    let controller: PlayerEngineController
 
     let title: String
     let subtitle: String?
@@ -176,7 +176,7 @@ struct PlayerControlsOverlay: View {
                 focusedField = .scrubber
             }
         }
-        .onReceive(controller.clock.$currentSeconds) { updateSkipSegment(at: $0) }
+        .onChange(of: controller.clock.currentSeconds, initial: true) { _, now in updateSkipSegment(at: now) }
         .onChange(of: focusedField) { _, field in
             scheduleAutoHide()
             if field == nil {
@@ -235,7 +235,7 @@ struct PlayerControlsOverlay: View {
 // MARK: - Scrubber
 
 struct ScrubberBar: View {
-    @ObservedObject var clock: PlaybackClock
+    let clock: PlaybackClock
     let trickplay: TrickplayProvider?
 
     @State private var previewWidth: CGFloat = 0

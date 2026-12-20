@@ -8,7 +8,7 @@ import NukeUI
 import SwiftUI
 
 struct ProfileSelectView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     @State private var signingInID: UUID?
     @State private var errorMessage: String?
@@ -159,5 +159,5 @@ private struct ProfileAvatar: View {
 
 #Preview {
     ProfileSelectView()
-        .environmentObject(AppState())
+        .environment(AppState())
 }

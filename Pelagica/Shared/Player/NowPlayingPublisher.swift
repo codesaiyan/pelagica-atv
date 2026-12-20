@@ -4,6 +4,7 @@
 //
 
 import MediaPlayer
+import Nuke
 import UIKit
 
 final class NowPlayingPublisher {
@@ -72,14 +73,18 @@ final class NowPlayingPublisher {
         publish()
     }
 
-    func setArtwork(_ image: UIImage?) {
+    func setArtwork(_ image: PlatformImage?) {
         info[MPMediaItemPropertyArtwork] = image.map(Self.makeArtwork)
         publish()
     }
 
+    func setIdleTimerDisabled(_ disabled: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = disabled
+    }
+
     /// MediaPlayer may ask for the artwork from a background queue, so its handler
     /// must not inherit this type's main-actor isolation.
-    private nonisolated static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
+    private nonisolated static func makeArtwork(_ image: PlatformImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 

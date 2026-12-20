@@ -8,13 +8,15 @@ import JellyfinAPI
 import SwiftUI
 
 struct SearchTabView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
 
-    @StateObject private var model = SearchModel()
+    @State private var model = SearchModel()
 
     var body: some View {
+        @Bindable var navigationCoordinator = navigationCoordinator
+        @Bindable var model = model
         NavigationStack(path: $navigationCoordinator.searchPath) {
             ZStack {
                 PelagicaBackground()

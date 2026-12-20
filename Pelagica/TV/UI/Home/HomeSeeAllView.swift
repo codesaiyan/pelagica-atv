@@ -17,16 +17,16 @@ struct HomeSeeAllRoute: Hashable {
 
 /// Shows every title of a home row as a grid, 6 cards per row.
 struct HomeSeeAllView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigation: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigation
     @Environment(\.displayScale) private var displayScale
-    @StateObject private var model: LibraryItemsModel
+    @State private var model: LibraryItemsModel
 
     private let title: String
 
     init(route: HomeSeeAllRoute) {
         title = route.title
-        _model = StateObject(wrappedValue: LibraryItemsModel(
+        _model = State(wrappedValue: LibraryItemsModel(
             query: .library(id: route.libraryID, collectionType: CollectionType(rawValue: route.collectionType))
         ))
     }
@@ -59,6 +59,7 @@ struct HomeSeeAllView: View {
         }
         .task {
             model.bind(appState: appState)
+            model.displayScale = displayScale
             // Same request as the home row: no sort, and the same file filter.
             model.locationTypes = [.fileSystem]
             await model.reload()

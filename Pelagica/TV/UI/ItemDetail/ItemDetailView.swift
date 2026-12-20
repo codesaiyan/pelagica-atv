@@ -10,11 +10,11 @@ import JellyfinAPI
 import SwiftUI
 
 struct ItemDetailView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
 
-    @StateObject private var model: ItemDetailModel
+    @State private var model: ItemDetailModel
     @State private var focusedMedia: BaseItemDto?
     @State private var contextualEpisodeID: String?
     @State private var settleTask: Task<Void, Never>?
@@ -22,10 +22,11 @@ struct ItemDetailView: View {
     @FocusState private var isPlayButtonFocused: Bool
 
     init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
-        _model = StateObject(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
+        _model = State(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
     }
 
     var body: some View {
+        @Bindable var model = model
         Group {
             if model.item.type == .boxSet {
                 boxSetBody
@@ -274,8 +275,8 @@ private extension View {
 
 #Preview {
     ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
-        .environmentObject(AppState())
-        .environmentObject(TabNavigationCoordinator())
+        .environment(AppState())
+        .environment(TabNavigationCoordinator())
 }
 
 @MainActor

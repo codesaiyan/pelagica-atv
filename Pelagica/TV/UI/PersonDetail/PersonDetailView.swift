@@ -9,11 +9,11 @@ import NukeUI
 import SwiftUI
 
 struct PersonDetailView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
 
-    @StateObject private var model: PersonDetailModel
+    @State private var model: PersonDetailModel
     @State private var isShowingBiography = false
 
     @Namespace private var heroNamespace
@@ -22,7 +22,7 @@ struct PersonDetailView: View {
     private static let topScrollAnchor = "personTop"
 
     init(route: PersonDetailRoute) {
-        _model = StateObject(wrappedValue: PersonDetailModel(route: route))
+        _model = State(wrappedValue: PersonDetailModel(route: route))
     }
 
     var body: some View {
@@ -170,5 +170,5 @@ struct PersonDetailView: View {
 
 #Preview {
     PersonDetailView(route: PersonDetailRoute(id: "preview", name: "Preview Person"))
-        .environmentObject(AppState())
+        .environment(AppState())
 }

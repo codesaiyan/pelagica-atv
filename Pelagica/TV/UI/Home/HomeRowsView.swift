@@ -44,8 +44,8 @@ private struct HomeCardCenterRecorder: ViewModifier {
 }
 
 struct HomeRowsView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(HomeFocusModel.self) private var focusModel
     @Environment(\.displayScale) private var displayScale
     @State private var focusPrefetcher = ImagePrefetcher(destination: .memoryCache)

@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct SubtitleStyleSettings: View {
-    @EnvironmentObject private var store: SubtitleStyleStore
+    @Environment(SubtitleStyleStore.self) private var store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

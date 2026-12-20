@@ -8,14 +8,14 @@ import JellyfinAPI
 import SwiftUI
 
 struct VideoPlayerView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var subtitleStyleStore: SubtitleStyleStore
+    @Environment(AppState.self) private var appState
+    @Environment(SubtitleStyleStore.self) private var subtitleStyleStore
     @Environment(\.dismiss) private var dismiss
 
-    @StateObject private var session: PlaybackSession
+    @State private var session: PlaybackSession
 
     init(target: PlaybackTarget) {
-        _session = StateObject(wrappedValue: PlaybackSession(
+        _session = State(wrappedValue: PlaybackSession(
             item: target.item,
             startTicks: target.startTicks,
             mediaSourceID: target.mediaSourceID,

@@ -8,7 +8,7 @@ import SwiftUI
 
 /// Draws the cues AetherEngine publishes. The engine does not paint subtitles, so the host does.
 struct SubtitleOverlay: View {
-    @ObservedObject var controller: PlayerEngineController
+    let controller: PlayerEngineController
     let style: SubtitleStyle
 
     var body: some View {

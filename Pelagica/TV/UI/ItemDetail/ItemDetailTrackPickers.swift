@@ -12,7 +12,7 @@ import JellyfinAPI
 import SwiftUI
 
 struct DetailTrackPickers: View {
-    @ObservedObject var model: ItemDetailModel
+    let model: ItemDetailModel
 
     var body: some View {
         if showsVersion || showsAudio || showsSubtitles {
@@ -93,7 +93,7 @@ struct DetailTrackPickers: View {
 }
 
 struct DetailVersionMenuItems: View {
-    @ObservedObject var model: ItemDetailModel
+    let model: ItemDetailModel
 
     var body: some View {
         Button {
@@ -132,7 +132,7 @@ struct DetailVersionMenuItems: View {
 }
 
 struct DetailAudioMenuItems: View {
-    @ObservedObject var model: ItemDetailModel
+    let model: ItemDetailModel
 
     var body: some View {
         ForEach(model.audioTracks) { track in
@@ -146,7 +146,7 @@ struct DetailAudioMenuItems: View {
 }
 
 struct DetailSubtitleMenuItems: View {
-    @ObservedObject var model: ItemDetailModel
+    let model: ItemDetailModel
 
     var body: some View {
         Button {

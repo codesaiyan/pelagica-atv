@@ -14,15 +14,15 @@ import Nuke
 import SwiftUI
 
 struct HomeTabView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var navigationCoordinator: TabNavigationCoordinator
+    @Environment(AppState.self) private var appState
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
 
-    @StateObject private var model = HomeModel()
-    @StateObject private var mediaBarModel = MediaBarModel()
+    @State private var model = HomeModel()
+    @State private var mediaBarModel = MediaBarModel()
     @State private var focusModel = HomeFocusModel()
     @State private var rowSnapping = RowSnapping()
     @State private var heroMode: HomeHeroMode = .showcase
@@ -39,6 +39,7 @@ struct HomeTabView: View {
     private static let showcaseRowsTop: CGFloat = 0.85
 
     var body: some View {
+        @Bindable var navigationCoordinator = navigationCoordinator
         NavigationStack(path: $navigationCoordinator.homePath) {
             ZStack {
                 PelagicaBackground()
@@ -309,6 +310,6 @@ private struct CardFocusObserver: View {
 
 #Preview {
     HomeTabView()
-        .environmentObject(AppState())
-        .environmentObject(TabNavigationCoordinator())
+        .environment(AppState())
+        .environment(TabNavigationCoordinator())
 }
