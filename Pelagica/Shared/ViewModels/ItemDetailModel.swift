@@ -20,7 +20,6 @@ final class ItemDetailModel: ObservableObject {
     @Published private(set) var similarItems: [BaseItemDto] = []
     @Published private(set) var isLoadingRelatedHubs = false
     @Published private(set) var relatedHubsErrorMessage: String?
-    @Published private(set) var extras: [BaseItemDto] = []
     @Published private(set) var cast: [DetailCastMember] = []
 
     @Published private(set) var seasons: [BaseItemDto] = []
@@ -100,7 +99,6 @@ final class ItemDetailModel: ObservableObject {
 
         isLoadingRelatedHubs = true
         async let related: Void = loadSimilarItems()
-        async let trailers: Void = loadExtras()
 
         if item.type == .series {
             await loadNextEpisode()
@@ -122,7 +120,7 @@ final class ItemDetailModel: ObservableObject {
             await loadTracks(for: item)
         }
 
-        _ = await (related, trailers)
+        _ = await related
     }
 
     /// Refreshes progress after the player closes.
@@ -714,19 +712,7 @@ final class ItemDetailModel: ObservableObject {
         }
     }
 
-    // MARK: - Extras and related
-
-    private func loadExtras() async {
-        guard let client, let itemID = item.id else { return }
-        let trailers = (try? await client.send(Paths.getLocalTrailers(itemID: itemID, userID: userID)).value) ?? []
-        let features = (try? await client.send(Paths.getSpecialFeatures(itemID: itemID, userID: userID)).value) ?? []
-        var seen = Set<String>()
-        extras = (trailers + features).filter { extra in
-            guard let id = extra.id, seen.insert(id).inserted else { return false }
-            let isClip = extra.detailIsClip || extra.type == .movie || extra.type == .episode
-            return isClip && extra.mediaSources?.isEmpty != true
-        }
-    }
+    // MARK: - Related
 
     private func loadSimilarItems() async {
         defer { isLoadingRelatedHubs = false }

@@ -204,13 +204,6 @@ struct ItemDetailView: View {
                             navigationCoordinator.openPerson(id: personID, name: member.name)
                         }
 
-                        DetailExtrasSection(
-                            extras: model.extras,
-                            client: appState.client
-                        ) { extra in
-                            model.startPlayback(for: extra)
-                        }
-
                         DetailRelatedHubsSection(
                             items: model.similarItems,
                             isLoading: model.isLoadingRelatedHubs,

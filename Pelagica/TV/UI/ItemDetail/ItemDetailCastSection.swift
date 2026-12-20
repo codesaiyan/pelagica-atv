@@ -2,7 +2,7 @@
 //  ItemDetailCastSection.swift
 //  Pelagica
 //
-//  Cast, extras and related rails for the tvOS detail page.
+//  Cast and related rails for the tvOS detail page.
 //
 
 import JellyfinAPI
@@ -114,6 +114,14 @@ struct DetailCastCard: View {
             }
             .frame(width: avatarSize, height: avatarSize)
             .clipShape(Circle())
+            .overlay {
+                Circle()
+                    .strokeBorder(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
+                    .opacity(isFocused ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .animation(.easeInOut(duration: 0.15), value: isFocused)
+            }
     }
 
     private var placeholder: some View {
@@ -167,32 +175,6 @@ struct CastSkeleton: View {
         .scrollDisabled(true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DetailStrings.loading))
-    }
-}
-
-// MARK: - Extras
-
-struct DetailExtrasSection: View {
-    let extras: [BaseItemDto]
-    let client: JellyfinClient?
-    let onPlay: (BaseItemDto) -> Void
-
-    var body: some View {
-        if !extras.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Divider()
-
-                MediaHubSection(title: DetailStrings.extrasTitle) {
-                    DetailMediaCarousel(
-                        layout: .landscape,
-                        items: extras,
-                        client: client,
-                        onSelect: onPlay
-                    )
-                }
-            }
-            .padding(.horizontal, LayoutMetrics.detailSectionMargin)
-        }
     }
 }
 
@@ -346,6 +328,14 @@ struct DetailMediaCard: View {
                     .padding(.horizontal, 10)
                     .padding(.bottom, 10)
             }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: MediaArtworkMetrics.cornerRadius, style: .continuous)
+                .strokeBorder(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
+                .opacity(isFocused ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .animation(.easeInOut(duration: 0.15), value: isFocused)
         }
     }
 

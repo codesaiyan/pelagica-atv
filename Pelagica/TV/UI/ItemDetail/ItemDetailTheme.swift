@@ -386,7 +386,6 @@ nonisolated enum DetailStrings {
     static let favoriteErrorTitle = "Favorite action failed"
     static let watchErrorTitle = "Couldn’t Update Watch Status"
     static let castTitle = "Cast"
-    static let extrasTitle = "Trailers and extras"
     static let similarTitle = "Similar"
     static let episodesTitle = "Episodes"
     static let seasonTitle = "Season"
