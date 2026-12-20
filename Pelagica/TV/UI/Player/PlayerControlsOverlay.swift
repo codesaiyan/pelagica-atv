@@ -102,7 +102,7 @@ struct PlayerControlsOverlay: View {
 
             if !controller.isBuffering && !controller.isPlaying {
                 Image(systemName: "pause.fill")
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .padding(16)
                     .background(.black.opacity(0.6), in: .circle)
                     .scaleEffect(2)

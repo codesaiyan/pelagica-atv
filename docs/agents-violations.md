@@ -66,9 +66,9 @@ This document lists places where the current code does not follow the repository
 
 ## SwiftUI
 
-### 11. `foregroundColor()` instead of `foregroundStyle()`
+### 11. `foregroundColor()` instead of `foregroundStyle()` (resolved)
 
-- `Pelagica/TV/UI/Player/PlayerControlsOverlay.swift:105`
+- `PlayerControlsOverlay` now uses `.foregroundStyle(.white)`.
 
 ### 12. `onTapGesture` used for plain actions
 
