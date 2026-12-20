@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 @MainActor
@@ -103,7 +104,7 @@ final class HomeModel: ObservableObject {
             for await result in group {
                 switch result {
                 case .rows(let index, let rows):
-                    slots[index] = HomeSlot(rows: rows, isLoading: false)
+                    slots[index] = HomeSlot(rows: IdentifiedArray(deduplicating: rows), isLoading: false)
                 case .mediaBar(let items):
                     mediaBarItems = items
                     // Empty result doesn't leave media bar loading forever
@@ -189,11 +190,7 @@ final class HomeModel: ObservableObject {
         guard index < slots.count else { return }
         var rows = slots[index].rows
         for newRow in newRows {
-            if let existing = rows.firstIndex(where: { $0.id == newRow.id }) {
-                rows[existing] = newRow
-            } else {
-                rows.append(newRow)
-            }
+            rows.updateOrAppend(newRow)
         }
         let ids = Set(newRows.map(\.id))
         rows.removeAll { !ids.contains($0.id) }
@@ -225,7 +222,7 @@ final class HomeModel: ObservableObject {
             ))
         }
         for (index, rows) in grouped where index < slots.count && slots[index].rows.isEmpty {
-            slots[index] = HomeSlot(rows: rows, isLoading: false)
+            slots[index] = HomeSlot(rows: IdentifiedArray(deduplicating: rows), isLoading: false)
         }
     }
 
@@ -332,7 +329,7 @@ struct HomeSlot: Identifiable {
     }
 
     let id = UUID()
-    var rows: [HomeRow] = []
+    var rows: IdentifiedArrayOf<HomeRow> = []
     var isLoading = true
     var skeletonKind: SkeletonKind = .poster
     var title: String?

@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
 

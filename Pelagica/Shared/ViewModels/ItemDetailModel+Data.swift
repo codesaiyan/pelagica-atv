@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 extension ItemDetailModel {
@@ -164,12 +165,12 @@ extension ItemDetailModel {
                 enableUserData: true
             ))).value
             guard selectedSeasonID == seasonID || item.type == .season else { return }
-            episodes = result.items ?? []
+            episodes = IdentifiedArray(validItems: result.items ?? [])
         } catch {
             if selectedSeasonID == seasonID,
                let local = await appState?.mirror.episodes(seriesID: seriesID, seasonID: seasonID),
                !local.isEmpty {
-                episodes = local
+                episodes = IdentifiedArray(validItems: local)
             } else if selectedSeasonID == seasonID || item.type == .season {
                 episodes = []
                 episodesErrorMessage = error.localizedDescription
@@ -191,7 +192,7 @@ extension ItemDetailModel {
                 itemID: itemID,
                 parameters: .init(userID: userID, limit: 20)
             )).value
-            similarItems = result.items ?? []
+            similarItems = IdentifiedArray(validItems: result.items ?? [])
         } catch {
             similarItems = []
             relatedHubsErrorMessage = error.localizedDescription
@@ -201,7 +202,8 @@ extension ItemDetailModel {
     // MARK: - Box sets
 
     var nextBoxSetItem: BaseItemDto? {
-        let playable = CollectionSorting.sort(boxSetItems, by: .premiereDateAsc).filter { $0.isFolder != true }
+        let sorted = CollectionSorting.sort(Array(boxSetItems), by: .premiereDateAsc)
+        let playable = sorted.filter { $0.isFolder != true }
         let inProgress = playable.first {
             ($0.userData?.playbackPositionTicks ?? 0) > 0 && $0.userData?.isPlayed != true
         }
@@ -228,7 +230,7 @@ extension ItemDetailModel {
             offset: boxSetItems.count,
             limit: Self.boxSetPageSize
         ) {
-            boxSetItems.append(contentsOf: page.items)
+            boxSetItems.append(validItems: page.items)
             lastBoxSetPageWasFull = page.hasMore
             return
         }
@@ -246,7 +248,7 @@ extension ItemDetailModel {
             parameters.enableImageTypes = [.primary]
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             let page = result.items ?? []
-            boxSetItems.append(contentsOf: page)
+            boxSetItems.append(validItems: page)
             lastBoxSetPageWasFull = page.count >= Self.boxSetPageSize
         } catch {
             // The box set row just won't show if its items fail to load.

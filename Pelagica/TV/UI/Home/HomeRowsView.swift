@@ -6,6 +6,7 @@
 //  Card sizes, focus ring and row data stay Pelagica's.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import Nuke
 import NukeUI
@@ -52,7 +53,7 @@ struct HomeRowsView: View {
     @State private var lastFocusedCard: HomeCardFocus?
     @State private var cardCenters = HomeCardCenters()
 
-    let rows: [HomeRow]
+    let rows: IdentifiedArrayOf<HomeRow>
     let leadingInset: CGFloat
     let trailingInset: CGFloat
     let rowSnapping: RowSnapping

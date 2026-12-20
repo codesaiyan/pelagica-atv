@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import IdentifiedCollections
 import JellyfinAPI
 import Nuke
 import SwiftUI
@@ -132,8 +133,8 @@ struct HomeTabView: View {
 
     // MARK: - Data
 
-    private var rows: [HomeRow] {
-        model.slots.flatMap(\.rows).filter { !$0.isEmpty }
+    private var rows: IdentifiedArrayOf<HomeRow> {
+        IdentifiedArray(deduplicating: model.slots.flatMap(\.rows).filter { !$0.isEmpty })
     }
 
     private var slides: [BaseItemDto] {

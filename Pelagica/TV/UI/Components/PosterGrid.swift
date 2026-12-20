@@ -5,11 +5,12 @@
 //  SwiftUI poster grid using the same PosterCard as Home.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
 
 struct PosterGrid: View {
-    let items: [BaseItemDto]
+    let items: IdentifiedArrayOf<BaseItemDto>
     var isLoadingMore: Bool = false
     var prefetchThreshold: Int = 0
     let client: JellyfinClient?
@@ -32,7 +33,8 @@ struct PosterGrid: View {
             alignment: .leading,
             spacing: 60
         ) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+            ForEach(items) { item in
+                let index = items.index(id: item.id) ?? 0
                 PosterCard(
                     item: item,
                     client: client,
@@ -45,7 +47,7 @@ struct PosterGrid: View {
                 }
             }
             if isLoadingMore {
-                // String IDs keep skeletons distinct from the Int item indexes.
+                // Keep skeleton IDs distinct from item IDs.
                 ForEach((0..<max(prefetchThreshold, 1)).map { "skeleton-\($0)" }, id: \.self) { _ in
                     PosterSkeletonCard()
                 }

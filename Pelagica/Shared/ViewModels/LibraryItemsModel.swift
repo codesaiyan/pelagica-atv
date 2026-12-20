@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 import Nuke
 import UIKit
@@ -36,7 +37,7 @@ final class LibraryItemsModel: ObservableObject {
 
     let query: Query
 
-    @Published private(set) var items: [BaseItemDto] = []
+    @Published private(set) var items: IdentifiedArrayOf<BaseItemDto> = []
     @Published private(set) var totalCount: Int?
     @Published private(set) var isLoadingMore = false
     @Published private(set) var errorMessage: String?
@@ -91,7 +92,7 @@ final class LibraryItemsModel: ObservableObject {
         }
         // The page from the last visit draws at once; the server answer replaces it below.
         if !force, let cached = await cachedPage() {
-            items = cached.items
+            items = IdentifiedArray(validItems: cached.items)
             totalCount = cached.totalCount
         }
         await loadMore()
@@ -103,14 +104,15 @@ final class LibraryItemsModel: ObservableObject {
         client: JellyfinClient?
     ) async {
         guard requestedQueryKey == queryKey else { return }
-        items.append(contentsOf: page.items)
+        let wasEmpty = items.isEmpty
+        items.append(validItems: page.items)
         lastPageWasFull = page.hasMore
         loadedQueryKey = requestedQueryKey
         totalCount = page.totalCount ?? (page.hasMore ? nil : items.count)
         if let last = page.items.last, let id = last.id {
             localCursor = (last.sortName ?? last.name ?? "", id)
         }
-        if items.count == page.items.count {
+        if wasEmpty, !items.isEmpty {
             warmFirstScreen(client: client)
         }
     }
@@ -140,7 +142,7 @@ final class LibraryItemsModel: ObservableObject {
     private func savePage() {
         guard let identity = shelfIdentity, !items.isEmpty else { return }
         ShelfCache.saveJSON(
-            CachedPage(items: items, totalCount: totalCount),
+            CachedPage(items: Array(items), totalCount: totalCount),
             key: pageKey,
             server: identity.server,
             user: identity.user
@@ -261,7 +263,7 @@ final class LibraryItemsModel: ObservableObject {
         client: JellyfinClient
     ) {
         let page = result.items ?? []
-        items.append(contentsOf: page)
+        items.append(validItems: page)
         lastPageWasFull = page.count >= batchSize
         loadedQueryKey = requestedQueryKey
         totalCount = result.totalRecordCount ?? items.count

@@ -7,6 +7,7 @@
 //  is something to choose.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
 

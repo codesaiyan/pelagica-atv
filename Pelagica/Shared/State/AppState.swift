@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 struct DiscoveredServer: Hashable {
@@ -54,7 +55,7 @@ final class AppState: ObservableObject {
     }
     @Published var serverName: String?
     @Published var isRestoringSession = true
-    @Published var profiles: [Profile] = []
+    @Published var profiles: IdentifiedArrayOf<Profile> = []
     @Published var activeProfile: Profile?
     @Published var isAddingProfile = false
     @Published var reauthServer: DiscoveredServer?
@@ -95,7 +96,7 @@ final class AppState: ObservableObject {
     init() {
         if let data = defaults.data(forKey: DefaultsKey.profiles),
            let saved = try? JSONDecoder().decode([Profile].self, from: data) {
-            profiles = saved
+            profiles = IdentifiedArray(deduplicating: saved)
         }
         mirror.isPlaying = { [weak self] in self?.remoteControl.isPlaying == true }
     }

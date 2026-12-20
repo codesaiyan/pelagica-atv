@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 @MainActor
@@ -18,7 +19,7 @@ final class PersonDetailModel: ObservableObject {
     let route: PersonDetailRoute
 
     @Published private(set) var person: BaseItemDto?
-    @Published private(set) var filmography: [BaseItemDto] = []
+    @Published private(set) var filmography: IdentifiedArrayOf<BaseItemDto> = []
     @Published private(set) var isLoadingFilmography = true
 
     private var appState: AppState?
@@ -117,7 +118,7 @@ final class PersonDetailModel: ObservableObject {
                 enableImageTypes: [.primary],
                 personIDs: [route.id]
             ))).value
-            filmography = result.items ?? []
+            filmography = IdentifiedArray(validItems: result.items ?? [])
         } catch {
             filmography = []
         }

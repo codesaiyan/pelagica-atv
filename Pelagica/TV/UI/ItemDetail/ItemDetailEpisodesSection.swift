@@ -5,6 +5,7 @@
 //  Season pills and the episode rail for the tvOS detail page.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import NukeUI
 import SwiftUI
@@ -113,7 +114,7 @@ struct ItemDetailEpisodesSection: View {
             ScrollViewReader { scrollProxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: episodeSpacing) {
-                        ForEach(Array(model.episodes.enumerated()), id: \.offset) { _, episode in
+                        ForEach(model.episodes) { episode in
                             EpisodeArtworkCard(
                                 episode: episode,
                                 artworkURL: DetailArtwork.episodeURL(for: episode, client: client),
@@ -172,13 +173,13 @@ struct ItemDetailEpisodesSection: View {
         hasHandledInitialEpisodePosition = true
 
         guard let primaryEpisodeID = model.rowFocusEpisodeID,
-              model.episodes.contains(where: { $0.id == primaryEpisodeID }) else { return }
+              model.episodes[id: primaryEpisodeID] != nil else { return }
 
         await Task.yield()
 
         guard !Task.isCancelled, !hasUserSelectedSeason, !hasBrowsedEpisodes,
               model.rowFocusEpisodeID == primaryEpisodeID,
-              model.episodes.contains(where: { $0.id == primaryEpisodeID }) else { return }
+              model.episodes[id: primaryEpisodeID] != nil else { return }
 
         scrollProxy.scrollTo(primaryEpisodeID, anchor: .leading)
     }

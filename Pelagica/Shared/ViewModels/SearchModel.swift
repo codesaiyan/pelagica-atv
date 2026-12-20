@@ -6,12 +6,13 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 @MainActor
 final class SearchModel: ObservableObject {
     @Published var query = ""
-    @Published private(set) var results: [BaseItemDto] = []
+    @Published private(set) var results: IdentifiedArrayOf<BaseItemDto> = []
     @Published private(set) var errorMessage: String?
     @Published private(set) var isLoading = false
 
@@ -66,7 +67,7 @@ final class SearchModel: ObservableObject {
                 isIncludeArtists: false
             ))).value
             guard !Task.isCancelled else { return }
-            results = (result.searchHints ?? []).map(Self.cardItem(for:))
+            results = IdentifiedArray(validItems: (result.searchHints ?? []).map(Self.cardItem(for:)))
         } catch {
             guard !Task.isCancelled else { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }

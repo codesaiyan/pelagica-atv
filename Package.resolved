@@ -1,5 +1,5 @@
 {
-  "originHash" : "bb31e7ce514bf0a19338e12f1f7642d90c69447d8407c64957220c4a43ace275",
+  "originHash" : "bd6701d55f0bae3148612f09e4e0521d49d001322e72a70fb12a4f42987c0414",
   "pins" : [
     {
       "identity" : "aetherengine",
@@ -89,6 +89,15 @@
       "state" : {
         "revision" : "a0cb0954ecb21e4e31b0070e6ed5674e8556685a",
         "version" : "1.6.0"
+      }
+    },
+    {
+      "identity" : "swift-identified-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swift-identified-collections",
+      "state" : {
+        "revision" : "322d9ffeeba85c9f7c4984b39422ec7cc3c56597",
+        "version" : "1.1.1"
       }
     },
     {

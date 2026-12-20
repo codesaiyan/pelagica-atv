@@ -28,6 +28,9 @@ packages:
   Collections:
     url: https://github.com/apple/swift-collections
     from: 1.6.0
+  IdentifiedCollections:
+    url: https://github.com/pointfreeco/swift-identified-collections
+    from: 1.1.1
 
 settings:
   base:
@@ -60,6 +63,8 @@ targets:
         product: DequeModule
       - package: Collections
         product: OrderedCollections
+      - package: IdentifiedCollections
+        product: IdentifiedCollections
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.Pelagica

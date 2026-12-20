@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 extension ItemDetailModel {
@@ -33,14 +34,14 @@ extension ItemDetailModel {
     }
 
     var selectedAudioTrackTitle: String? {
-        if let selected = audioTracks.first(where: { $0.id == selectedAudioStreamIndex }) {
+        if let index = selectedAudioStreamIndex, let selected = audioTracks[id: index] {
             return selected.displayTitle
         }
         return audioTracks.first?.displayTitle
     }
 
     var selectedSubtitleTrackTitle: String {
-        subtitleTracks.first(where: { $0.id == selectedSubtitleStreamIndex })?.displayTitle ?? DetailStrings.off
+        selectedSubtitleStreamIndex.flatMap { subtitleTracks[id: $0] }?.displayTitle ?? DetailStrings.off
     }
 
     func heroBadges(for media: BaseItemDto) -> [String] {
@@ -119,8 +120,8 @@ extension ItemDetailModel {
         let streams = source.mediaStreams ?? []
         let audioStreams = streams.filter { $0.type == .audio }
         let subtitleStreams = streams.filter { $0.type == .subtitle }
-        audioTracks = audioStreams.compactMap(DetailTrack.init(stream:))
-        subtitleTracks = subtitleStreams.compactMap(DetailTrack.init(stream:))
+        audioTracks = IdentifiedArray(deduplicating: audioStreams.compactMap(DetailTrack.init(stream:)))
+        subtitleTracks = IdentifiedArray(deduplicating: subtitleStreams.compactMap(DetailTrack.init(stream:)))
 
         let validAudio = Set(audioTracks.map(\.id))
         let validSubtitles = Set(subtitleTracks.map(\.id))

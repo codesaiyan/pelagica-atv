@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 @MainActor
@@ -17,14 +18,14 @@ final class ItemDetailModel: ObservableObject {
     @Published var isUpdatingFavorite = false
     @Published var favoriteActionErrorMessage: String?
     @Published var watchActionErrorMessage: String?
-    @Published var similarItems: [BaseItemDto] = []
+    @Published var similarItems: IdentifiedArrayOf<BaseItemDto> = []
     @Published var isLoadingRelatedHubs = false
     @Published var relatedHubsErrorMessage: String?
     @Published var cast: [DetailCastMember] = []
 
     @Published var seasons: [BaseItemDto] = []
     @Published var selectedSeasonID: String?
-    @Published var episodes: [BaseItemDto] = []
+    @Published var episodes: IdentifiedArrayOf<BaseItemDto> = []
     @Published var isLoadingSeasons = false
     @Published var isLoadingEpisodes = false
     @Published var seasonsErrorMessage: String?
@@ -36,7 +37,7 @@ final class ItemDetailModel: ObservableObject {
     @Published var rowFocusEpisodeID: String?
 
     // Box sets.
-    @Published var boxSetItems: [BaseItemDto] = []
+    @Published var boxSetItems: IdentifiedArrayOf<BaseItemDto> = []
     @Published var isLoadingMoreBoxSetItems = false
     var lastBoxSetPageWasFull = false
     static let boxSetPageSize = 48
@@ -46,8 +47,8 @@ final class ItemDetailModel: ObservableObject {
     @Published var selectedVersionID: String?
     @Published var automaticVersionID: String?
     @Published var hasVersionPreference = false
-    @Published var audioTracks: [DetailTrack] = []
-    @Published var subtitleTracks: [DetailTrack] = []
+    @Published var audioTracks: IdentifiedArrayOf<DetailTrack> = []
+    @Published var subtitleTracks: IdentifiedArrayOf<DetailTrack> = []
     @Published var selectedAudioStreamIndex: Int?
     @Published var selectedSubtitleStreamIndex: Int?
     @Published var isLoadingTracks = false
@@ -326,9 +327,7 @@ extension ItemDetailModel {
                     await reloadEpisodesAfterWatchChange()
                 }
             } else {
-                if let index = episodes.firstIndex(where: { $0.id == id }) {
-                    episodes[index].userData = userData
-                }
+                episodes[id: id]?.userData = userData
                 if nextEpisode?.id == id {
                     nextEpisode = nil
                 }
@@ -378,8 +377,8 @@ extension ItemDetailModel {
             if id == item.id {
                 isFavorite = newValue
                 item.userData?.isFavorite = newValue
-            } else if let index = episodes.firstIndex(where: { $0.id == id }) {
-                episodes[index].userData?.isFavorite = newValue
+            } else {
+                episodes[id: id]?.userData?.isFavorite = newValue
             }
             await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
             appState?.notifyWatchStateChanged()

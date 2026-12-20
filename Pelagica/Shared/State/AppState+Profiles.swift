@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import Get
+import IdentifiedCollections
 import JellyfinAPI
 
 @MainActor
@@ -61,7 +62,7 @@ extension AppState {
             var updated = profile
             updated.userName = user.name ?? profile.userName
             updated.imageTag = user.primaryImageTag
-            profiles.removeAll { $0.id == updated.id }
+            profiles.remove(id: updated.id)
             profiles.insert(updated, at: 0)
             activeProfile = updated
             persistProfiles()
@@ -127,7 +128,7 @@ extension AppState {
 
     func forget(_ profile: Profile) {
         keychain.deleteToken(forAccount: profile.id.uuidString)
-        profiles.removeAll { $0.id == profile.id }
+        profiles.remove(id: profile.id)
         persistProfiles()
     }
 
@@ -180,7 +181,7 @@ extension AppState {
         profile.imageTag = user.primaryImageTag
         if let newServerName { profile.serverName = newServerName }
 
-        profiles.removeAll { $0.id == profile.id }
+        profiles.remove(id: profile.id)
         profiles.insert(profile, at: 0)
         persistProfiles()
 
@@ -207,7 +208,7 @@ extension AppState {
     }
 
     func persistProfiles() {
-        defaults.set(try? JSONEncoder().encode(profiles), forKey: DefaultsKey.profiles)
+        defaults.set(try? JSONEncoder().encode(Array(profiles)), forKey: DefaultsKey.profiles)
     }
 
     /// Turns the pre-profiles single session (server URL in defaults, token keyed by URL) into a profile.

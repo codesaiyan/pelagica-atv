@@ -5,6 +5,7 @@
 //  Cast and related rails for the tvOS detail page.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import NukeUI
 import SwiftUI
@@ -183,7 +184,7 @@ struct CastSkeleton: View {
 struct DetailRelatedHubsSection: View {
     @Environment(\.displayScale) private var displayScale
 
-    let items: [BaseItemDto]
+    let items: IdentifiedArrayOf<BaseItemDto>
     let isLoading: Bool
     let errorMessage: String?
     let client: JellyfinClient?
@@ -222,7 +223,7 @@ struct DetailRelatedHubsSection: View {
                 MediaHubSection(title: DetailStrings.similarTitle) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
-                            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            ForEach(items) { item in
                                 PosterCard(
                                     item: item,
                                     client: client,

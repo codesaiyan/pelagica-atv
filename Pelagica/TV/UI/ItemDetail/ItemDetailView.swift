@@ -5,6 +5,7 @@
 //  The tvOS item detail page.
 //
 
+import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
 
@@ -51,7 +52,7 @@ struct ItemDetailView: View {
         }
         .onChange(of: model.episodes) { _, episodes in
             guard let contextualEpisodeID else { return }
-            if let refreshed = episodes.first(where: { $0.id == contextualEpisodeID }) {
+            if let refreshed = episodes[id: contextualEpisodeID] {
                 focusedMedia = refreshed
             } else {
                 self.contextualEpisodeID = nil
@@ -225,7 +226,7 @@ struct ItemDetailView: View {
 
     private var contextualEpisode: BaseItemDto? {
         guard let contextualEpisodeID else { return nil }
-        return model.episodes.first(where: { $0.id == contextualEpisodeID })
+        return model.episodes[id: contextualEpisodeID]
     }
 
     private var showsEpisodes: Bool {
