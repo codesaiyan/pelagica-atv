@@ -58,7 +58,7 @@ struct ItemDetailEpisodesSection: View {
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: LayoutMetrics.chipSpacing) {
-                    ForEach(Array(model.seasons.enumerated()), id: \.offset) { _, season in
+                    ForEach(model.seasons.enumerated(), id: \.element.id) { _, season in
                         SeasonPillButton(
                             title: seasonTitle(season),
                             progress: season.detailStartedSeasonProgress,

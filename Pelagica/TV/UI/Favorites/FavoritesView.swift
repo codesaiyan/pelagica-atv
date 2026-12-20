@@ -80,7 +80,7 @@ struct FavoritesView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    ForEach(items.enumerated(), id: \.element.id) { _, item in
                         PosterCard(
                             item: item,
                             client: appState.client,

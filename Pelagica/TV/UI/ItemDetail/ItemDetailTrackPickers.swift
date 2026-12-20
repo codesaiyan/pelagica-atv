@@ -108,7 +108,7 @@ struct DetailVersionMenuItems: View {
         Divider()
 
         let labels = model.versionLabels
-        ForEach(Array(model.versions.enumerated()), id: \.offset) { index, version in
+        ForEach(model.versions.enumerated(), id: \.element.id) { index, version in
             Button {
                 guard let id = version.id else { return }
                 Task { await model.selectVersion(id: id) }

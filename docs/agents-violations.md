@@ -91,13 +91,9 @@ This document lists places where the current code does not follow the repository
 - `Pelagica/TV/UI/ItemDetail/DetailProgressViews.swift:44` and `:65`
 - `Pelagica/TV/UI/ItemDetail/ItemDetailBackdrop.swift:33`
 
-### 15. `ForEach` converts `enumerated()` to an array
+### 15. `ForEach` converts `enumerated()` to an array (resolved)
 
-- Rule: prefer `ForEach(x.enumerated(), id: \.element.id)`.
-- `Pelagica/TV/UI/ItemDetail/ItemDetailTrackPickers.swift:111`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailEpisodesSection.swift:61`
-- `Pelagica/TV/UI/Home/HomeRowsView.swift:109` and `:136`
-- `Pelagica/TV/UI/Favorites/FavoritesView.swift:82`
+- Enumerated loops now pass the sequence directly to `ForEach` with `id: \.element.id`.
 
 ### 16. `showsIndicators: false` instead of `.scrollIndicators(.hidden)`
 

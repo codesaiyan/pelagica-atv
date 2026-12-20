@@ -106,7 +106,7 @@ struct HomeRowsView: View {
         let route = seeAllRoute(for: row)
         let shownCount = min(row.items.count, rowDisplayLimit)
         return rail {
-            ForEach(Array(row.items.prefix(rowDisplayLimit).enumerated()), id: \.offset) { index, item in
+            ForEach(row.items.prefix(rowDisplayLimit).enumerated(), id: \.element.id) { index, item in
                 let focusID = HomeCardFocus(rowID: row.id, index: index)
                 PosterCard(
                     item: item,
@@ -133,7 +133,7 @@ struct HomeRowsView: View {
 
     private func continueRow(_ row: HomeRow) -> some View {
         rail {
-            ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
+            ForEach(row.items.enumerated(), id: \.element.id) { index, item in
                 let focusID = HomeCardFocus(rowID: row.id, index: index)
                 HomeLandscapeCard(
                     item: item,
