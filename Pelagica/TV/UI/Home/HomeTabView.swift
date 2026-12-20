@@ -32,6 +32,7 @@ struct HomeTabView: View {
     @State private var autoAdvanceStartedAt: Date?
     @State private var isOnScreen = false
     @State private var safeLeading: CGFloat = 0
+    @State private var heroLayoutSize: CGSize = .zero
     @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache)
 
     private static let autoAdvanceInterval: Duration = .seconds(8)
@@ -173,12 +174,11 @@ struct HomeTabView: View {
     // MARK: - Hero layout
 
     private var heroLayout: some View {
-        GeometryReader { proxy in
-            let isShowcase = heroMode == .showcase && currentSlide != nil
-            let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
-            let top = rowsTop(in: proxy, isShowcase: isShowcase)
+        let isShowcase = heroMode == .showcase && currentSlide != nil
+        let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
+        let top = rowsTop(height: heroLayoutSize.height, isShowcase: isShowcase)
 
-            ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
                 if let shownItem {
                     HomeBackdropView(item: shownItem)
                     HomeHeroScrim()
@@ -186,7 +186,7 @@ struct HomeTabView: View {
 
                 if let shownItem {
                     HomeHeroDetailsView(item: shownItem, showsProgress: isShowcase)
-                        .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
+                        .frame(maxWidth: heroLayoutSize.width * 0.60, alignment: .topLeading)
                         .frame(
                             maxHeight: top - (isShowcase ? Self.actionsHeight + 80 : 24),
                             alignment: .bottomLeading
@@ -206,11 +206,12 @@ struct HomeTabView: View {
                     trailingInset: safeLeading,
                     rowSnapping: rowSnapping
                 )
-                .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
+                .frame(height: heroLayoutSize.height - rowsTop(height: heroLayoutSize.height, isShowcase: false))
                 .focusSection()
                 .padding(.top, top)
-            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { heroLayoutSize = $0 }
         .defaultFocus($focusedHeroButton, .details)
         .task(id: autoAdvanceKey) {
             await autoAdvance()
@@ -241,12 +242,12 @@ struct HomeTabView: View {
         .accessibilityHidden(!isShowcase)
     }
 
-    private func rowsTop(in proxy: GeometryProxy, isShowcase: Bool) -> CGFloat {
+    private func rowsTop(height: CGFloat, isShowcase: Bool) -> CGFloat {
         if isShowcase {
-            return proxy.size.height * Self.showcaseRowsTop
+            return height * Self.showcaseRowsTop
         }
         // Rows of cards rise below the hero. Keep the top high enough for the hero copy.
-        return max(proxy.size.height * 0.40, 240)
+        return max(height * 0.40, 240)
     }
 
     // MARK: - Slides and modes

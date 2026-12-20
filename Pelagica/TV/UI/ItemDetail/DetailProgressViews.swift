@@ -41,10 +41,14 @@ struct CardProgressBar: View {
             .fill(.progressTrack)
             .frame(height: 4)
             .overlay(alignment: .leading) {
-                GeometryReader { proxy in
-                    Capsule(style: .continuous)
-                        .fill(.progressFill)
-                        .frame(width: proxy.size.width * min(max(progress, 0), 1))
+                Canvas { context, size in
+                    let width = size.width * min(max(progress, 0), 1)
+                    context.fill(
+                        Capsule(style: .continuous).path(
+                            in: CGRect(x: 0, y: 0, width: width, height: size.height)
+                        ),
+                        with: .color(.progressFill)
+                    )
                 }
             }
             .accessibilityElement()
@@ -62,12 +66,9 @@ struct SkeletonLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .hidden()
             .overlay(alignment: .leading) {
-                GeometryReader { proxy in
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(.surfaceSubtle)
-                        .frame(width: proxy.size.width * fraction, height: proxy.size.height * 0.55)
-                        .frame(maxHeight: .infinity)
-                }
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(.surfaceSubtle)
+                    .scaleEffect(x: fraction, y: 0.55, anchor: .leading)
             }
     }
 }

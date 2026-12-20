@@ -80,16 +80,9 @@ This document lists places where the current code does not follow the repository
 - Detail action buttons now show text beside their icons.
 - App icon buttons now include their label text inside the button.
 
-### 14. `GeometryReader`
+### 14. `GeometryReader` (resolved)
 
-- Rule: avoid when newer alternatives work.
-- `Pelagica/TV/UI/Player/PlayerControlsOverlay.swift:254`
-- `Pelagica/TV/UI/Home/HomeHeroView.swift:156` and `:333`
-- `Pelagica/TV/UI/Home/HomeTabView.swift:175`
-- `Pelagica/Shared/Player/SubtitleOverlay.swift:15`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailView.swift:148`
-- `Pelagica/TV/UI/ItemDetail/DetailProgressViews.swift:44` and `:65`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailBackdrop.swift:33`
+- Replaced container-size reads with `onGeometryChange`, `Canvas`, `containerRelativeFrame`, and known render sizes.
 
 ### 15. `ForEach` converts `enumerated()` to an array (resolved)
 

@@ -11,25 +11,27 @@ struct SubtitleOverlay: View {
     let controller: PlayerEngineController
     let style: SubtitleStyle
 
+    @State private var size: CGSize = .zero
+
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                ForEach(controller.subtitleCues) { cue in
-                    switch cue.body {
-                    case let .text(text):
-                        textCue(text)
-                            .frame(width: proxy.size.width * 0.9)
-                            .position(x: proxy.size.width / 2, y: proxy.size.height * 0.9)
-                    case let .richText(runs):
-                        textCue(runs.map(\.text).joined())
-                            .frame(width: proxy.size.width * 0.9)
-                            .position(x: proxy.size.width / 2, y: proxy.size.height * 0.9)
-                    case let .image(image):
-                        imageCue(image, in: proxy.size)
-                    }
+        ZStack {
+            ForEach(controller.subtitleCues) { cue in
+                switch cue.body {
+                case let .text(text):
+                    textCue(text)
+                        .frame(width: size.width * 0.9)
+                        .position(x: size.width / 2, y: size.height * 0.9)
+                case let .richText(runs):
+                    textCue(runs.map(\.text).joined())
+                        .frame(width: size.width * 0.9)
+                        .position(x: size.width / 2, y: size.height * 0.9)
+                case let .image(image):
+                    imageCue(image, in: size)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .allowsHitTesting(false)
     }
 

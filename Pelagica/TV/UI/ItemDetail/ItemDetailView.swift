@@ -146,8 +146,7 @@ struct ItemDetailView: View {
     }
 
     private var detailBody: some View {
-        GeometryReader { proxy in
-            ZStack {
+        ZStack {
                 MediaHeroBackgroundView(item: heroMedia, client: appState.client)
 
                 ScrollView {
@@ -166,7 +165,7 @@ struct ItemDetailView: View {
                             // A series previews its seasons and episodes, which fill different lines.
                             reservedLines: showsEpisodes ? [.secondaryLabel, .facts, .summary] : []
                         )
-                        .frame(maxWidth: proxy.size.width * 0.60, alignment: .leading)
+                        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width * 0.60 }
 
                         buttonsRow
 
@@ -221,7 +220,6 @@ struct ItemDetailView: View {
                     }
                 }
                 .defaultFocus($isPlayButtonFocused, true)
-            }
         }
     }
 

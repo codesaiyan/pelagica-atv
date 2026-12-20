@@ -24,17 +24,13 @@ struct DetailHeroBackdropView<Key: Equatable>: View {
     @State private var layers: [Layer] = []
     @State private var nextLayerID = 0
     @State private var fullAspectRatio: CGFloat = 16 / 9
+    @State private var screenSize: CGSize = .zero
 
     private let settleDelay: Duration = .milliseconds(100)
     private let fadeDuration: TimeInterval = 0.5
 
     var body: some View {
-        GeometryReader { proxy in
-            let screenSize = CGSize(
-                width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
-                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-            )
-            ZStack {
+        ZStack {
                 Color.black
                     .ignoresSafeArea()
                     .onGeometryChange(for: CGFloat.self) {
@@ -48,8 +44,10 @@ struct DetailHeroBackdropView<Key: Equatable>: View {
                         .compositingGroup()
                         .transition(.opacity)
                 }
-            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { screenSize = $0 }
         .task(id: key) {
             await update()
         }
@@ -147,7 +145,8 @@ enum HeroBackdropRenderer {
             background: background,
             artworkShare: artworkShare,
             artworkDimming: artworkDimming,
-            isRightToLeft: isRightToLeft
+            isRightToLeft: isRightToLeft,
+            size: size
         )
         .frame(width: size.width, height: size.height))
         renderer.scale = 1
@@ -162,29 +161,28 @@ private struct HeroBackdropCoverView: View {
     let artworkShare: CGFloat
     let artworkDimming: CGFloat
     let isRightToLeft: Bool
+    let size: CGSize
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                background
-                if let glowColors {
-                    ForEach(Array(glowColors.enumerated()), id: \.offset) { index, color in
-                        RadialGradient(
-                            colors: [color, color.opacity(0)],
-                            center: Self.corner(at: index),
-                            startRadius: 0,
-                            endRadius: max(proxy.size.width, proxy.size.height) * 0.75
-                        )
-                    }
+        ZStack {
+            background
+            if let glowColors {
+                ForEach(Array(glowColors.enumerated()), id: \.offset) { index, color in
+                    RadialGradient(
+                        colors: [color, color.opacity(0)],
+                        center: Self.corner(at: index),
+                        startRadius: 0,
+                        endRadius: max(size.width, size.height) * 0.75
+                    )
                 }
-                HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
-                    .blendMode(.destinationOut)
-                HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
-                    .opacity(artworkDimming)
-                    .blendMode(.plusLighter)
             }
-            .compositingGroup()
+            HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
+                .blendMode(.destinationOut)
+            HeroBackdropVisibilityView(share: artworkShare, isRightToLeft: isRightToLeft)
+                .opacity(artworkDimming)
+                .blendMode(.plusLighter)
         }
+        .compositingGroup()
     }
 
     private static func corner(at index: Int) -> UnitPoint {

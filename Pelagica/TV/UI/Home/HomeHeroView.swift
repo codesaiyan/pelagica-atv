@@ -147,12 +147,14 @@ private struct HeroResumeProgress: View {
     let progress: Double
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25))
-                Capsule()
-                    .fill(.white)
-                    .frame(width: proxy.size.width * min(max(progress, 0), 1))
+        ZStack(alignment: .leading) {
+            Capsule().fill(.white.opacity(0.25))
+            Canvas { context, size in
+                let width = size.width * min(max(progress, 0), 1)
+                context.fill(
+                    Capsule().path(in: CGRect(x: 0, y: 0, width: width, height: size.height)),
+                    with: .color(.white)
+                )
             }
         }
     }
@@ -315,10 +317,12 @@ private struct AutoAdvanceProgressCapsule: View {
             Capsule()
                 .fill(.white.opacity(0.3))
                 .overlay(alignment: .leading) {
-                    GeometryReader { proxy in
-                        Capsule()
-                            .fill(.white)
-                            .frame(width: max(proxy.size.height, proxy.size.width * progress(at: context.date)))
+                    Canvas { graphics, size in
+                        let width = max(size.height, size.width * progress(at: context.date))
+                        graphics.fill(
+                            Capsule().path(in: CGRect(x: 0, y: 0, width: width, height: size.height)),
+                            with: .color(.white)
+                        )
                     }
                 }
                 .clipShape(Capsule())

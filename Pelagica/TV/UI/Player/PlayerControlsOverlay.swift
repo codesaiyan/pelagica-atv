@@ -239,6 +239,7 @@ struct ScrubberBar: View {
     let trickplay: TrickplayProvider?
 
     @State private var previewWidth: CGFloat = 0
+    @State private var trackWidth: CGFloat = 0
 
     private static let trackHeight: CGFloat = 10
     private static let headWidth: CGFloat = 6
@@ -251,33 +252,31 @@ struct ScrubberBar: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.25))
-                    Capsule().fill(.white.opacity(clock.scrubSeconds == nil ? 1 : 0.5))
-                        .frame(width: width * fraction(of: clock.currentSeconds))
-                }
-                .frame(height: Self.trackHeight)
-                .overlay(alignment: .leading) {
-                    if let scrubSeconds = clock.scrubSeconds {
-                        Capsule().fill(.white)
-                            .frame(width: Self.headWidth, height: Self.headHeight)
-                            .offset(x: width * fraction(of: scrubSeconds) - Self.headWidth / 2)
-                    }
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if let scrubSeconds = clock.scrubSeconds {
-                        let center = width * fraction(of: scrubSeconds)
-                        let leading = min(max(0, center - previewWidth / 2), max(0, width - previewWidth))
-                        ScrubPreview(seconds: scrubSeconds, trickplay: trickplay)
-                            .fixedSize()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { previewWidth = $0 }
-                            .offset(x: leading, y: -(Self.trackHeight + Self.previewGap))
-                    }
-                }
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.25))
+                Capsule().fill(.white.opacity(clock.scrubSeconds == nil ? 1 : 0.5))
+                    .frame(width: trackWidth * fraction(of: clock.currentSeconds))
             }
             .frame(height: Self.trackHeight)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trackWidth = $0 }
+            .overlay(alignment: .leading) {
+                if let scrubSeconds = clock.scrubSeconds {
+                    Capsule().fill(.white)
+                        .frame(width: Self.headWidth, height: Self.headHeight)
+                        .offset(x: trackWidth * fraction(of: scrubSeconds) - Self.headWidth / 2)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let scrubSeconds = clock.scrubSeconds {
+                    let center = trackWidth * fraction(of: scrubSeconds)
+                    let leading = min(max(0, center - previewWidth / 2), max(0, trackWidth - previewWidth))
+                    ScrubPreview(seconds: scrubSeconds, trickplay: trickplay)
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { previewWidth = $0 }
+                        .offset(x: leading, y: -(Self.trackHeight + Self.previewGap))
+                }
+            }
 
             HStack {
                 Text(Self.format(displayedSeconds))
