@@ -161,12 +161,11 @@ This document lists places where the current code does not follow the repository
   - `Pelagica/TV/UI/Favorites/FavoritesView.swift` — 3 types
   - `Pelagica/Shared/Player/PlayerEngineController.swift` — 3 types
 
-### 25. Core logic has little unit test coverage
+### 25. Core logic has little unit test coverage (partially resolved)
 
 - Rule: write unit tests for core application logic.
-- `PelagicaTests` has only `HomeFocusLogicTests.swift`.
-- The 15 tests cover pure focus logic only.
-- There are no tests for `MirrorSyncEngine`, `MirrorDatabase`, `LibraryItemsModel`, `HomeModel`, `ItemDetailModel`, `TrackPreferences`, `SubtitleStyleStore`, `AppState`, `DeepLink`, `PlaybackSession`, or `ItemActions`.
+- `PelagicaTests` now has `DeepLinkTests`, `SubtitleStyleTests`, `PlaybackProgressTests`, `CollectionSortingTests`, `ContinueWatchingMergeTests`, and `TrackPreferencesTests`, plus `HomeFocusLogicTests`.
+- Still untested: `MirrorSyncEngine`, `MirrorDatabase`, `LibraryItemsModel`, `HomeModel`, `ItemDetailModel`, `SubtitleStyleStore`, `AppState`, `PlaybackSession`, and `ItemActions`.
 - There are no UI tests. Unit tests are possible for some untested logic.
 
 ## Policy items that need confirmation
