@@ -244,8 +244,8 @@ struct ItemDetailView: View {
 
 }
 
-/// Icon of a round button beside Play. A fixed box keeps every circle the same size, a little shorter than Play,
-/// whatever the glyph's own height.
+/// Icon of a compact action button beside Play. A fixed box keeps every icon the same size,
+/// a little shorter than Play, whatever the glyph's own height.
 private struct DetailRoundIcon: View {
     let systemImage: String
     var isLoading = false
@@ -265,10 +265,10 @@ private struct DetailRoundIcon: View {
 }
 
 private extension View {
-    /// Round icon button beside Play; the system bordered style keeps the native tvOS focus lift.
-    func detailRoundButtonStyle() -> some View {
+    /// Compact action button beside Play; the system bordered style keeps the native tvOS focus lift.
+    func detailActionButtonStyle() -> some View {
         buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
+            .buttonBorderShape(.capsule)
             .controlSize(.regular)
     }
 }
@@ -340,10 +340,12 @@ extension ItemDetailView {
         Button {
             model.playFromStart()
         } label: {
-            DetailRoundIcon(systemImage: "arrow.counterclockwise")
+            HStack(spacing: 8) {
+                DetailRoundIcon(systemImage: "arrow.counterclockwise")
+                Text(DetailStrings.playFromStart)
+            }
         }
-        .detailRoundButtonStyle()
-        .accessibilityLabel(Text(DetailStrings.playFromStart))
+        .detailActionButtonStyle()
     }
 
     private var watchStatusButton: some View {
@@ -354,25 +356,29 @@ extension ItemDetailView {
                 model.toggleWatchStatus()
             }
         } label: {
-            DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
+            HStack(spacing: 8) {
+                DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
+                Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle)
+            }
         }
-        .detailRoundButtonStyle()
+        .detailActionButtonStyle()
         .disabled(model.isLoading || model.isUpdatingWatchStatus)
-        .accessibilityLabel(Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle))
     }
 
     private var favoriteButton: some View {
         Button {
             model.toggleFavorite()
         } label: {
-            DetailRoundIcon(
-                systemImage: model.favoriteActionIcon,
-                isLoading: model.isUpdatingFavorite(itemID: model.item.id)
-            )
+            HStack(spacing: 8) {
+                DetailRoundIcon(
+                    systemImage: model.favoriteActionIcon,
+                    isLoading: model.isUpdatingFavorite(itemID: model.item.id)
+                )
+                Text(model.favoriteActionTitle)
+            }
         }
-        .detailRoundButtonStyle()
+        .detailActionButtonStyle()
         .disabled(model.isLoading || model.isUpdatingFavorite(itemID: model.item.id))
-        .accessibilityLabel(Text(model.favoriteActionTitle))
     }
 
 }

@@ -215,29 +215,23 @@ struct HomeHeroActionsView: View {
     private func buttonView(_ button: HomeHeroButton) -> some View {
         switch button {
         case .details:
-            heroPill(.details, isIconOnly: true, action: onOpenDetails) {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 28, weight: .semibold))
-                    .frame(width: 34, height: 34)
+            heroPill(.details, action: onOpenDetails) {
+                Label(Strings.Home.details, systemImage: "info.circle")
             }
-            .accessibilityLabel(Text(Strings.Home.details))
 
         case .watchlist:
-            heroPill(.watchlist, isIconOnly: true, action: model.toggleFavorite) {
-                Image(systemName: model.isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 28, weight: .semibold))
-                    .frame(width: 34, height: 34)
+            heroPill(.watchlist, action: model.toggleFavorite) {
+                Label(
+                    model.isFavorite ? Strings.Home.inWatchlist : Strings.Home.watchlist,
+                    systemImage: model.isFavorite ? "heart.fill" : "heart"
+                )
             }
-            .accessibilityLabel(Text(model.isFavorite ? "Remove from Watchlist" : "Add to Watchlist"))
             .disabled(model.isTogglingFavorite)
 
         case .next:
-            heroPill(.next, isIconOnly: true, action: onAdvance) {
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 28, weight: .semibold))
-                    .frame(width: 34, height: 34)
+            heroPill(.next, action: onAdvance) {
+                Label(Strings.Home.nextSlide, systemImage: "chevron.forward")
             }
-            .accessibilityLabel(Text(Strings.Home.nextSlide))
 
         case .leftGuard, .rightGuard:
             EmptyView()
@@ -246,7 +240,6 @@ struct HomeHeroActionsView: View {
 
     private func heroPill<Content: View>(
         _ button: HomeHeroButton,
-        isIconOnly: Bool = false,
         action: @escaping () -> Void,
         @ViewBuilder label: () -> Content
     ) -> some View {
@@ -257,7 +250,7 @@ struct HomeHeroActionsView: View {
                 .font(.body)
                 .foregroundStyle(selected ? Color.black : Color.white)
                 .lineLimit(1)
-                .padding(.horizontal, isIconOnly ? 0 : PelagicaTheme.heroPillHorizontalPadding)
+                .padding(.horizontal, PelagicaTheme.heroPillHorizontalPadding)
                 .frame(minWidth: PelagicaTheme.heroPillHeight)
                 .frame(height: PelagicaTheme.heroPillHeight)
                 .background {

@@ -237,8 +237,8 @@ private struct AppIconButton: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Button(action: action) {
+        Button(action: action) {
+            VStack(spacing: 12) {
                 Image(icon.assetName)
                     .resizable()
                     .scaledToFill()
@@ -248,13 +248,13 @@ private struct AppIconButton: View {
                         RoundedRectangle(cornerRadius: 20)
                             .stroke(isSelected ? Color.white : Color.white.opacity(0.1), lineWidth: isSelected ? 3 : 1)
                     )
-            }
-            .buttonStyle(.card)
 
-            Text(icon.label)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isSelected ? .white : .secondary)
+                Text(icon.label)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(isSelected ? .white : .secondary)
+            }
         }
+        .buttonStyle(.card)
     }
 }
 

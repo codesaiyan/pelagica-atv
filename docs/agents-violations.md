@@ -74,13 +74,11 @@ This document lists places where the current code does not follow the repository
 
 - Replaced plain-action `onTapGesture` handlers with `Button` controls.
 
-### 13. Icon-only button labels
+### 13. Icon-only button labels (resolved)
 
-- Rule: give image buttons text alongside the image, such as `Button("Tap me", systemImage: "plus", action: ...)`.
-- `Pelagica/TV/UI/Home/HomeHeroView.swift:224-246` (details, watchlist, next buttons)
-- `Pelagica/TV/UI/ItemDetail/ItemDetailView.swift:338-375` (play from start, watch status, favorite buttons)
-- `Pelagica/TV/UI/Settings/SettingsView.swift:240-252` (app icon buttons)
-- These buttons use `accessibilityLabel`, but the visible button label is image-only.
+- Hero pill buttons now show Labels with text and system images.
+- Detail action buttons now show text beside their icons.
+- App icon buttons now include their label text inside the button.
 
 ### 14. `GeometryReader`
 
