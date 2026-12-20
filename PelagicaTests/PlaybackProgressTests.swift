@@ -1,40 +1,40 @@
 import JellyfinAPI
-import XCTest
+import Testing
 @testable import Pelagica
 
 @MainActor
-final class PlaybackProgressTests: XCTestCase {
-    func testProgressFraction() {
+struct PlaybackProgressTests {
+    @Test func testProgressFraction() {
         let item = BaseItemDto(
             runTimeTicks: 1000,
             userData: UserItemDataDto(key: "item", playbackPositionTicks: 250)
         )
-        XCTAssertEqual(item.playbackProgress, 0.25)
+        #expect(item.playbackProgress == 0.25)
     }
 
-    func testProgressClampsToRange() {
+    @Test func testProgressClampsToRange() {
         let over = BaseItemDto(
             runTimeTicks: 1000,
             userData: UserItemDataDto(key: "item", playbackPositionTicks: 2000)
         )
-        XCTAssertEqual(over.playbackProgress, 1)
+        #expect(over.playbackProgress == 1)
     }
 
-    func testProgressIsNilWithoutPositionOrRuntime() {
+    @Test func testProgressIsNilWithoutPositionOrRuntime() {
         let noPosition = BaseItemDto(
             runTimeTicks: 1000,
             userData: UserItemDataDto(key: "item")
         )
-        XCTAssertNil(noPosition.playbackProgress)
+        #expect(noPosition.playbackProgress == nil)
         let noRuntime = BaseItemDto(
             runTimeTicks: 0,
             userData: UserItemDataDto(key: "item", playbackPositionTicks: 1)
         )
-        XCTAssertNil(noRuntime.playbackProgress)
+        #expect(noRuntime.playbackProgress == nil)
         let zeroPosition = BaseItemDto(
             runTimeTicks: 1000,
             userData: UserItemDataDto(key: "item", playbackPositionTicks: 0)
         )
-        XCTAssertNil(zeroPosition.playbackProgress)
+        #expect(zeroPosition.playbackProgress == nil)
     }
 }

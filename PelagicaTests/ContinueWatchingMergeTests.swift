@@ -1,10 +1,11 @@
+import Foundation
 import JellyfinAPI
-import XCTest
+import Testing
 @testable import Pelagica
 
 @MainActor
-final class ContinueWatchingMergeTests: XCTestCase {
-    func testKeepsOneCardPerSeriesAndUsesNewestEpisode() {
+struct ContinueWatchingMergeTests {
+    @Test func testKeepsOneCardPerSeriesAndUsesNewestEpisode() {
         let old = episode(id: "old", seriesID: "series-a", playedAt: Date(timeIntervalSince1970: 10))
         let new = episode(id: "new", seriesID: "series-a", playedAt: Date(timeIntervalSince1970: 30))
         let movie = BaseItemDto(
@@ -15,20 +16,20 @@ final class ContinueWatchingMergeTests: XCTestCase {
 
         let merged = ContinueWatchingMerge.merge(resume: [old, new, movie], nextUp: [], limit: 10)
 
-        XCTAssertEqual(merged.compactMap(\.id), ["new", "movie"])
+        #expect(merged.compactMap(\.id) == ["new", "movie"])
     }
 
-    func testNextUpAddsOnlyMissingSeries() {
+    @Test func testNextUpAddsOnlyMissingSeries() {
         let resume = episode(id: "resume", seriesID: "series-a", playedAt: Date(timeIntervalSince1970: 30))
         let duplicate = episode(id: "duplicate", seriesID: "series-a", playedAt: Date(timeIntervalSince1970: 50))
         let next = episode(id: "next", seriesID: "series-b", playedAt: Date(timeIntervalSince1970: 40))
 
         let merged = ContinueWatchingMerge.merge(resume: [resume], nextUp: [duplicate, next], limit: 10)
 
-        XCTAssertEqual(merged.compactMap(\.id), ["next", "resume"])
+        #expect(merged.compactMap(\.id) == ["next", "resume"])
     }
 
-    func testSortsByRecencyAndAppliesLimit() {
+    @Test func testSortsByRecencyAndAppliesLimit() {
         let items = [
             BaseItemDto(
                 id: "old",
@@ -46,12 +47,12 @@ final class ContinueWatchingMergeTests: XCTestCase {
 
         let merged = ContinueWatchingMerge.merge(resume: items, nextUp: [], limit: 2)
 
-        XCTAssertEqual(merged.compactMap(\.id), ["newest", "middle"])
+        #expect(merged.compactMap(\.id) == ["newest", "middle"])
     }
 
-    func testZeroLimitReturnsNothing() {
+    @Test func testZeroLimitReturnsNothing() {
         let item = BaseItemDto(id: "movie", type: .movie)
-        XCTAssertTrue(ContinueWatchingMerge.merge(resume: [item], nextUp: [item], limit: 0).isEmpty)
+        #expect(ContinueWatchingMerge.merge(resume: [item], nextUp: [item], limit: 0).isEmpty)
     }
 
     private func episode(id: String, seriesID: String, playedAt: Date) -> BaseItemDto {

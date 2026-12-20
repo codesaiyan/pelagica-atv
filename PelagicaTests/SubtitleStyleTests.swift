@@ -1,30 +1,32 @@
-import XCTest
+import CoreGraphics
+import Foundation
+import Testing
 @testable import Pelagica
 
 @MainActor
-final class SubtitleStyleTests: XCTestCase {
-    func testDefaults() {
+struct SubtitleStyleTests {
+    @Test func testDefaults() {
         let style = SubtitleStyle.default
-        XCTAssertEqual(style.textSize, .normal)
-        XCTAssertEqual(style.font, .standard)
-        XCTAssertTrue(style.isBold)
-        XCTAssertEqual(style.textColor, .white)
-        XCTAssertEqual(style.edge, .outlineAndShadow)
-        XCTAssertEqual(style.background, .none)
+        #expect(style.textSize == .normal)
+        #expect(style.font == .standard)
+        #expect(style.isBold)
+        #expect(style.textColor == .white)
+        #expect(style.edge == .outlineAndShadow)
+        #expect(style.background == .none)
     }
 
-    func testDecodeInvalidValuesFallsBackToDefaults() throws {
+    @Test func testDecodeInvalidValuesFallsBackToDefaults() throws {
         let json = Data(#"{"textSize":"huge","font":"comic","isBold":false,"background":"solid"}"#.utf8)
         let style = try JSONDecoder().decode(SubtitleStyle.self, from: json)
-        XCTAssertEqual(style.textSize, .normal)
-        XCTAssertEqual(style.font, .standard)
-        XCTAssertFalse(style.isBold)
-        XCTAssertEqual(style.textColor, .white)
-        XCTAssertEqual(style.edge, .outlineAndShadow)
-        XCTAssertEqual(style.background, .none)
+        #expect(style.textSize == .normal)
+        #expect(style.font == .standard)
+        #expect(!style.isBold)
+        #expect(style.textColor == .white)
+        #expect(style.edge == .outlineAndShadow)
+        #expect(style.background == .none)
     }
 
-    func testEncodeDecodeRoundTrip() throws {
+    @Test func testEncodeDecodeRoundTrip() throws {
         var style = SubtitleStyle()
         style.textSize = .large
         style.font = .serif
@@ -34,10 +36,10 @@ final class SubtitleStyleTests: XCTestCase {
         style.background = .translucent
         let data = try JSONEncoder().encode(style)
         let decoded = try JSONDecoder().decode(SubtitleStyle.self, from: data)
-        XCTAssertEqual(decoded, style)
+        #expect(decoded == style)
     }
 
-    func testPointSizes() {
+    @Test func testPointSizes() {
         let expected: [SubtitleStyle.TextSize: CGFloat] = [
             .smaller: 34,
             .small: 40,
@@ -49,11 +51,11 @@ final class SubtitleStyleTests: XCTestCase {
         for (size, pointSize) in expected {
             var style = SubtitleStyle()
             style.textSize = size
-            XCTAssertEqual(style.pointSize, pointSize)
+            #expect(style.pointSize == pointSize)
         }
     }
 
-    func testShadowRadius() {
+    @Test func testShadowRadius() {
         let expected: [SubtitleStyle.Edge: CGFloat] = [
             .none: 0,
             .outline: 2,
@@ -63,7 +65,7 @@ final class SubtitleStyleTests: XCTestCase {
         for (edge, radius) in expected {
             var style = SubtitleStyle()
             style.edge = edge
-            XCTAssertEqual(style.shadowRadius, radius)
+            #expect(style.shadowRadius == radius)
         }
     }
 }

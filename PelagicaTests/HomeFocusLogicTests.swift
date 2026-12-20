@@ -1,184 +1,184 @@
-import XCTest
+import Testing
 @testable import Pelagica
 
 @MainActor
-final class HomeFocusLogicTests: XCTestCase {
-    func testDownFromHeroEntersRows() {
+struct HomeFocusLogicTests {
+    @Test func testDownFromHeroEntersRows() {
         let state = HomeFocusBoundaryState(
             rowsActive: false,
             canEnterRows: true,
             canExitRows: false,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             state.decision(
                 fromHero: true,
                 fromRows: false,
                 heading: .down,
                 nextInHero: false,
                 nextInRows: false
-            ),
-            .handoff(rowsActive: true)
+            )
+            == .handoff(rowsActive: true)
         )
     }
 
-    func testDownFromHeroDoesNothingWithoutRows() {
+    @Test func testDownFromHeroDoesNothingWithoutRows() {
         let state = HomeFocusBoundaryState(
             rowsActive: false,
             canEnterRows: false,
             canExitRows: false,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             state.decision(
                 fromHero: true,
                 fromRows: false,
                 heading: .down,
                 nextInHero: false,
                 nextInRows: false
-            ),
-            .allow
+            )
+            == .allow
         )
     }
 
-    func testUpFromFirstRowReturnsToHero() {
+    @Test func testUpFromFirstRowReturnsToHero() {
         let state = HomeFocusBoundaryState(
             rowsActive: true,
             canEnterRows: true,
             canExitRows: true,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             state.decision(
                 fromHero: false,
                 fromRows: true,
                 heading: .upward,
                 nextInHero: false,
                 nextInRows: false
-            ),
-            .handoff(rowsActive: false)
+            )
+            == .handoff(rowsActive: false)
         )
     }
 
-    func testUpFromLowerRowStaysInRows() {
+    @Test func testUpFromLowerRowStaysInRows() {
         let state = HomeFocusBoundaryState(
             rowsActive: true,
             canEnterRows: true,
             canExitRows: false,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             state.decision(
                 fromHero: false,
                 fromRows: true,
                 heading: .upward,
                 nextInHero: false,
                 nextInRows: false
-            ),
-            .allow
+            )
+            == .allow
         )
     }
 
-    func testBlockedHeadingRejectsRepeatedSwipeMove() {
+    @Test func testBlockedHeadingRejectsRepeatedSwipeMove() {
         let state = HomeFocusBoundaryState(
             rowsActive: true,
             canEnterRows: true,
             canExitRows: true,
             blockedDirection: .upward
         )
-        XCTAssertEqual(
+        #expect(
             state.decision(
                 fromHero: false,
                 fromRows: true,
                 heading: .upward,
                 nextInHero: false,
                 nextInRows: false
-            ),
-            .block
+            )
+            == .block
         )
     }
 
-    func testBoundaryPressFromFirstRowReturnsToHero() {
+    @Test func testBoundaryPressFromFirstRowReturnsToHero() {
         let state = HomeFocusBoundaryState(
             rowsActive: true,
             canEnterRows: true,
             canExitRows: true,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             HomeFocusBoundaryLogic.boundaryHandoff(
                 state: state,
                 focusedInHero: false,
                 focusedInRows: true,
                 heading: .upward
-            ),
-            false
+            )
+            == false
         )
     }
 
-    func testBoundaryPressFromHeroEntersRows() {
+    @Test func testBoundaryPressFromHeroEntersRows() {
         let state = HomeFocusBoundaryState(
             rowsActive: false,
             canEnterRows: true,
             canExitRows: false,
             blockedDirection: nil
         )
-        XCTAssertEqual(
+        #expect(
             HomeFocusBoundaryLogic.boundaryHandoff(
                 state: state,
                 focusedInHero: true,
                 focusedInRows: false,
                 heading: .down
-            ),
-            true
+            )
+            == true
         )
     }
 
-    func testStageVisibilityShowsHeroWhenHeroActive() {
+    @Test func testStageVisibilityShowsHeroWhenHeroActive() {
         let visibility = HomeStageVisibility.forRowsActive(false)
-        XCTAssertEqual(visibility.heroAlpha, 1)
-        XCTAssertEqual(visibility.showcaseAlpha, 0)
-        XCTAssertTrue(visibility.heroInteractive)
-        XCTAssertFalse(visibility.rowsInteractive)
+        #expect(visibility.heroAlpha == 1)
+        #expect(visibility.showcaseAlpha == 0)
+        #expect(visibility.heroInteractive)
+        #expect(!visibility.rowsInteractive)
     }
 
-    func testStageVisibilityShowsShowcaseWhenRowsActive() {
+    @Test func testStageVisibilityShowsShowcaseWhenRowsActive() {
         let visibility = HomeStageVisibility.forRowsActive(true)
-        XCTAssertEqual(visibility.heroAlpha, 0)
-        XCTAssertEqual(visibility.showcaseAlpha, 1)
-        XCTAssertFalse(visibility.heroInteractive)
-        XCTAssertTrue(visibility.rowsInteractive)
+        #expect(visibility.heroAlpha == 0)
+        #expect(visibility.showcaseAlpha == 1)
+        #expect(!visibility.heroInteractive)
+        #expect(visibility.rowsInteractive)
     }
 
-    func testRowMoveUpFromFirstRowHandsOffToStage() {
-        XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 0, direction: .upward, rowCount: 3),
-            .handoffToStage
+    @Test func testRowMoveUpFromFirstRowHandsOffToStage() {
+        #expect(
+            HomeRowMoveLogic.decision(from: 0, direction: .upward, rowCount: 3)
+                == .handoffToStage
         )
     }
 
-    func testRowMoveUpFromLowerRowTargetsPreviousRow() {
-        XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 2, direction: .upward, rowCount: 3),
-            .move(toRow: 1)
+    @Test func testRowMoveUpFromLowerRowTargetsPreviousRow() {
+        #expect(
+            HomeRowMoveLogic.decision(from: 2, direction: .upward, rowCount: 3)
+                == .move(toRow: 1)
         )
     }
 
-    func testRowMoveDownTargetsNextRow() {
-        XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 0, direction: .down, rowCount: 3),
-            .move(toRow: 1)
+    @Test func testRowMoveDownTargetsNextRow() {
+        #expect(
+            HomeRowMoveLogic.decision(from: 0, direction: .down, rowCount: 3)
+                == .move(toRow: 1)
         )
     }
 
-    func testRowMoveDownFromLastRowBlocks() {
-        XCTAssertEqual(
-            HomeRowMoveLogic.decision(from: 2, direction: .down, rowCount: 3),
-            .block
+    @Test func testRowMoveDownFromLastRowBlocks() {
+        #expect(
+            HomeRowMoveLogic.decision(from: 2, direction: .down, rowCount: 3)
+                == .block
         )
     }
 
-    func testNearestItemIndexKeepsColumn() {
+    @Test func testNearestItemIndexKeepsColumn() {
         let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
             windowMidX: 450,
             targetFrameMinX: 0,
@@ -188,10 +188,10 @@ final class HomeFocusLogicTests: XCTestCase {
             spacing: 24,
             itemCount: 5
         ))
-        XCTAssertEqual(index, 1)
+        #expect(index == 1)
     }
 
-    func testNearestItemIndexClampsToLastItem() {
+    @Test func testNearestItemIndexClampsToLastItem() {
         let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
             windowMidX: 4000,
             targetFrameMinX: 0,
@@ -201,6 +201,6 @@ final class HomeFocusLogicTests: XCTestCase {
             spacing: 24,
             itemCount: 3
         ))
-        XCTAssertEqual(index, 2)
+        #expect(index == 2)
     }
 }
