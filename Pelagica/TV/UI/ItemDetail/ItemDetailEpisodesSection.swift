@@ -25,6 +25,7 @@ struct ItemDetailEpisodesSection: View {
     @State private var hasUserSelectedSeason = false
     @State private var lastFocusedEpisodeID: String?
     @State private var hasBrowsedEpisodes = false
+    @State private var episodeScrollPosition = ScrollPosition()
 
     private let episodeWidth = PelagicaTheme.continueWatchingWidth
     private let episodeSpacing: CGFloat = 36
@@ -112,53 +113,52 @@ struct ItemDetailEpisodesSection: View {
             Text(DetailStrings.noEpisodes)
                 .foregroundStyle(.secondary)
         } else {
-            ScrollViewReader { scrollProxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: episodeSpacing) {
-                        ForEach(model.episodes) { episode in
-                            EpisodeArtworkCard(
-                                episode: episode,
-                                artworkURL: DetailArtwork.episodeURL(for: episode, client: client),
-                                width: episodeWidth,
-                                progress: episode.detailProgress,
-                                isOnDeck: model.nextEpisode?.id == episode.id,
-                                isUpdatingWatchStatus: model.isUpdatingPlayed(itemID: episode.id),
-                                isUpdatingFavoriteStatus: model.isUpdatingFavorite(itemID: episode.id),
-                                isFavorite: model.isFavorite(for: episode),
-                                onPlay: { onEpisodePlay(episode) },
-                                onPlayFromStart: { onEpisodePlayFromStart(episode) },
-                                onMarkWatched: { Task { await model.setPlayed(episode, played: true) } },
-                                onMarkUnwatched: { Task { await model.setPlayed(episode, played: false) } },
-                                onToggleWatchStatus: {
-                                    Task { await model.setPlayed(episode, played: !episode.detailIsPlayed) }
-                                },
-                                onToggleFavorite: { Task { await model.toggleFavorite(for: episode) } },
-                                onShowDetails: { onShowDetails(episode) },
-                                onFocus: {
-                                    if let lastFocusedEpisodeID, lastFocusedEpisodeID != episode.id {
-                                        hasBrowsedEpisodes = true
-                                    }
-                                    lastFocusedEpisodeID = episode.id
-                                    onEpisodeFocus(episode)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: episodeSpacing) {
+                    ForEach(model.episodes) { episode in
+                        EpisodeArtworkCard(
+                            episode: episode,
+                            artworkURL: DetailArtwork.episodeURL(for: episode, client: client),
+                            width: episodeWidth,
+                            progress: episode.detailProgress,
+                            isOnDeck: model.nextEpisode?.id == episode.id,
+                            isUpdatingWatchStatus: model.isUpdatingPlayed(itemID: episode.id),
+                            isUpdatingFavoriteStatus: model.isUpdatingFavorite(itemID: episode.id),
+                            isFavorite: model.isFavorite(for: episode),
+                            onPlay: { onEpisodePlay(episode) },
+                            onPlayFromStart: { onEpisodePlayFromStart(episode) },
+                            onMarkWatched: { Task { await model.setPlayed(episode, played: true) } },
+                            onMarkUnwatched: { Task { await model.setPlayed(episode, played: false) } },
+                            onToggleWatchStatus: {
+                                Task { await model.setPlayed(episode, played: !episode.detailIsPlayed) }
+                            },
+                            onToggleFavorite: { Task { await model.toggleFavorite(for: episode) } },
+                            onShowDetails: { onShowDetails(episode) },
+                            onFocus: {
+                                if let lastFocusedEpisodeID, lastFocusedEpisodeID != episode.id {
+                                    hasBrowsedEpisodes = true
                                 }
-                            )
-                            .id(episode.id)
-                        }
+                                lastFocusedEpisodeID = episode.id
+                                onEpisodeFocus(episode)
+                            }
+                        )
+                        .id(episode.id)
                     }
-                    .padding(.vertical, 12)
-                    .padding(.vertical, 4)
                 }
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
-                .task(id: EpisodePositionTrigger(
-                    episodeIDs: model.episodes.compactMap(\.id),
-                    primaryEpisodeID: model.rowFocusEpisodeID,
-                    isLoading: model.isLoading
-                )) {
-                    await positionOnDeckEpisodeIfNeeded(using: scrollProxy)
-                }
-                .focusSection()
+                .padding(.vertical, 12)
+                .padding(.vertical, 4)
             }
+            .scrollPosition($episodeScrollPosition)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .task(id: EpisodePositionTrigger(
+                episodeIDs: model.episodes.compactMap(\.id),
+                primaryEpisodeID: model.rowFocusEpisodeID,
+                isLoading: model.isLoading
+            )) {
+                await positionOnDeckEpisodeIfNeeded()
+            }
+            .focusSection()
         }
     }
 
@@ -169,7 +169,7 @@ struct ItemDetailEpisodesSection: View {
     }
 
     @MainActor
-    private func positionOnDeckEpisodeIfNeeded(using scrollProxy: ScrollViewProxy) async {
+    private func positionOnDeckEpisodeIfNeeded() async {
         guard !hasHandledInitialEpisodePosition, !hasUserSelectedSeason, !hasBrowsedEpisodes, !model.isLoading
         else { return }
         hasHandledInitialEpisodePosition = true
@@ -183,7 +183,7 @@ struct ItemDetailEpisodesSection: View {
               model.rowFocusEpisodeID == primaryEpisodeID,
               model.episodes[id: primaryEpisodeID] != nil else { return }
 
-        scrollProxy.scrollTo(primaryEpisodeID, anchor: .leading)
+        episodeScrollPosition.scrollTo(id: primaryEpisodeID, anchor: .leading)
     }
 }
 

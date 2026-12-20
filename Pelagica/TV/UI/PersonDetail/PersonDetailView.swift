@@ -18,31 +18,28 @@ struct PersonDetailView: View {
 
     @Namespace private var heroNamespace
     @FocusState private var isHeroFocused: Bool
-
-    private static let topScrollAnchor = "personTop"
+    @State private var scrollPosition = ScrollPosition(edge: .top)
 
     init(route: PersonDetailRoute) {
         _model = State(wrappedValue: PersonDetailModel(route: route))
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 80) {
-                    heroSection
-                        .id(Self.topScrollAnchor)
-                        .focusScope(heroNamespace)
-                        .focusSection()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 80) {
+                heroSection
+                    .focusScope(heroNamespace)
+                    .focusSection()
 
-                    filmographySection
-                }
-                .padding(.horizontal, 90)
-                .padding(.vertical, 60)
+                filmographySection
             }
-            .onChange(of: isHeroFocused) { _, isFocused in
-                guard isFocused else { return }
-                withAnimation { proxy.scrollTo(Self.topScrollAnchor, anchor: .top) }
-            }
+            .padding(.horizontal, 90)
+            .padding(.vertical, 60)
+        }
+        .scrollPosition($scrollPosition)
+        .onChange(of: isHeroFocused) { _, isFocused in
+            guard isFocused else { return }
+            withAnimation { scrollPosition.scrollTo(edge: .top) }
         }
         .background(PelagicaBackground())
         .task {

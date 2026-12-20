@@ -99,11 +99,9 @@ This document lists places where the current code does not follow the repository
 
 - Replaced all `showsIndicators: false` arguments with `.scrollIndicators(.hidden)`.
 
-### 17. `ScrollViewReader`
+### 17. `ScrollViewReader` (resolved)
 
-- Rule: prefer newer ScrollView APIs such as `ScrollPosition` and `defaultScrollAnchor`.
-- `Pelagica/TV/UI/PersonDetail/PersonDetailView.swift:29`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailEpisodesSection.swift:114`
+- Replaced `ScrollViewReader` with `ScrollPosition` scrolling in person details and episodes.
 
 ### 18. Computed properties build views
 
