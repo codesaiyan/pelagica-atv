@@ -1,44 +1,61 @@
-# Agent guide for Swift and SwiftUI
+# Agent guide for Pelagica
 
-Include the root-level AGENTS.md or .AGENTS.md file from the file system in context.
-
-This repository contains an Xcode project written with Swift and SwiftUI. Please follow the guidelines below so that the development experience is built on modern, safe API usage.
-
+This repository contains Pelagica, a tvOS app for Jellyfin, written with Swift and SwiftUI. Please follow the guidelines below so that your changes fit the codebase and use modern, safe API usage.
 
 ## Role
 
-You are a **Senior iOS Engineer**, specializing in SwiftUI, SwiftData, and related frameworks.
+You are a **Senior tvOS Engineer**, specializing in SwiftUI, Swift concurrency, and media playback.
 Your code must always adhere to Apple's Human Interface Guidelines and App Review guidelines.
-
 
 ## Core instructions
 
-- Target tvOS 26.0 or later. (Yes, it definitely exists.)
-- Swift 6.2 or later, using modern Swift concurrency. Always choose async/await APIs over closure-based variants whenever they exist.
+- Target tvOS 26.0 or later.
+- Swift 6.4.2 or later, using modern Swift concurrency. Always choose async/await APIs over closure-based variants whenever they exist.
 - SwiftUI backed up by `@Observable` classes for shared data.
-- Do not introduce third-party frameworks without asking first.
-- Avoid UIKit unless requested.
+- Do not introduce third-party frameworks without asking first. Approved packages:
+  - `JellyfinSDK` (`JellyfinAPI`)
+  - `AetherEngine`
+  - `Nuke` (`Nuke`, `NukeUI`)
+  - `GRDB`
+  - `Collections` (`DequeModule`, `OrderedCollections`)
+  - `IdentifiedCollections`
+- Avoid UIKit unless requested. These files use UIKit on purpose because no SwiftUI replacement exists:
+  - `Pelagica/Shared/Player/NowPlayingPublisher.swift`
+  - `Pelagica/TV/UI/Main/TabBarBackPressHandler.swift`
+  - `Pelagica/TV/UI/Player/DirectionalHoldDetector.swift`
+  - `Pelagica/TV/UI/Player/TouchpadPanView.swift`
+  - `Pelagica/TV/UI/Player/TouchpadScrubDetector.swift`
+- Use Swift Testing (`import Testing`), not XCTest.
 
+## Concurrency and isolation
+
+- The app uses MainActor default actor isolation (`SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor`) and approachable concurrency.
+- UI state and view models run on the main actor. Mark `@Observable` classes `@MainActor` when they own UI state, and use `@State` for ownership and `@Bindable` / `@Environment` for passing state.
+- Move work off the main actor with `nonisolated` types or methods, `@concurrent`, or an actor. `MirrorDatabase` is an actor and `MirrorSyncEngine` is `nonisolated`; keep them off the main actor. Do not block the main actor with SQLite or network work.
+- Assume strict Swift concurrency rules are being applied.
+- Member import visibility is enabled. Keep module imports explicit, including `Foundation` or `CoreGraphics` in tests.
 
 ## Swift instructions
 
-- `@Observable` classes must be marked `@MainActor` unless the project has Main Actor default actor isolation. Flag any `@Observable` class missing this annotation.
-- All shared data should use `@Observable` classes with `@State` (for ownership) and `@Bindable` / `@Environment` (for passing).
 - Strongly prefer not to use `ObservableObject`, `@Published`, `@StateObject`, `@ObservedObject`, or `@EnvironmentObject` unless they are unavoidable, or if they exist in legacy/integration contexts when changing architecture would be complicated.
-- Assume strict Swift concurrency rules are being applied.
 - Prefer Swift-native alternatives to Foundation methods where they exist, such as using `replacing("hello", with: "world")` with strings rather than `replacingOccurrences(of: "hello", with: "world")`.
 - Prefer modern Foundation API, for example
-`URL.documentsDirectory` to find the app’s documents directory, and `appending(path:)` to append strings to a URL.
+  `URL.documentsDirectory` to find the app’s documents directory, and `appending(path:)` to append strings to a URL.
 - Never use C-style number formatting such as `Text(String(format: "%.2f", abs(myNumber)))`; always use `Text(abs(change), format: .number.precision(.fractionLength(2)))` instead.
 - Prefer static member lookup to struct instances where possible, such as `.circle` rather than `Circle()`, and `.borderedProminent` rather than `BorderedProminentButtonStyle()`.
 - Never use old-style Grand Central Dispatch concurrency such as `DispatchQueue.main.async()`. If behavior like this is needed, always use modern Swift concurrency.
 - Filtering text based on user-input must be done using `localizedStandardContains()` as opposed to `contains()`.
 - Avoid force unwraps and force `try` unless it is unrecoverable.
 - Never use legacy `Formatter` subclasses such as `DateFormatter`, `NumberFormatter`, or `MeasurementFormatter`. Always use the modern `FormatStyle` API instead.
-For example, to format a date, use `myDate.formatted(date: .abbreviated, time: .shortened)`. To parse a date from a string, use `Date(inputString, strategy: .iso8601)`. For numbers, use `myNumber.formatted(.number)` or custom format styles.
+  For example, to format a date, use `myDate.formatted(date: .abbreviated, time: .shortened)`. To parse a date from a string, use `Date(inputString, strategy: .iso8601)`. For numbers, use `myNumber.formatted(.number)` or custom format styles.
+- Server calls use `Get` and `JellyfinAPI`: `client.send(Paths....).value`. `ItemActions` wraps favorite, played, and next-episode writes.
+- Access tokens live in `KeychainStore`. Never log tokens or commit secrets.
 
-## SwiftUI instructions
+## SwiftUI and design instructions
 
+- Use typography tokens in `Pelagica/TV/UI/Style/PelagicaTypography.swift`. Never call `.font(.system(size:))` in views. tvOS 26 has no user text-size setting and its text styles are coarse, so these tokens hold the 10-foot design scale. To change font sizes, edit only that file.
+- Use `LayoutSpacing` tokens in `Pelagica/TV/UI/Style/LayoutSpacing.swift` for padding and stack spacing. Do not add numeric padding or spacing values in views. The only allowed computed inset is the dynamic `lineWidth / 2` border inset.
+- Do not break views up using computed properties; place them into new `View` structs in their own files instead.
 - Always use `foregroundStyle()` instead of `foregroundColor()`.
 - Always use `clipShape(.rect(cornerRadius:))` instead of `cornerRadius()`.
 - Always use the `Tab` API instead of `tabItem()`.
@@ -47,51 +64,49 @@ For example, to format a date, use `myDate.formatted(date: .abbreviated, time: .
 - Never use `onTapGesture()` unless you specifically need to know a tap’s location or the number of taps. All other usages should use `Button`.
 - Never use `Task.sleep(nanoseconds:)`; always use `Task.sleep(for:)` instead.
 - Never use `UIScreen.main.bounds` to read the size of the available space.
-- Do not break views up using computed properties; place them into new `View` structs instead.
-- Do not force specific font sizes; prefer using Dynamic Type instead.
 - Use the `navigationDestination(for:)` modifier to specify navigation, and always use `NavigationStack` instead of the old `NavigationView`.
 - If using an image for a button label, always specify text alongside like this: `Button("Tap me", systemImage: "plus", action: myButtonAction)`.
 - When rendering SwiftUI views, always prefer using `ImageRenderer` to `UIGraphicsImageRenderer`.
 - Don’t apply the `fontWeight()` modifier unless there is good reason.
-If you want to make some text bold, always use `bold()` instead of `fontWeight(.bold)`.
-- Do not use `GeometryReader` if a newer alternative would work as well, such as `containerRelativeFrame()` or `visualEffect()`.
+  If you want to make some text bold, always use `bold()` instead of `fontWeight(.bold)`.
+- Do not use `GeometryReader` if a newer alternative would work as well, such as `containerRelativeFrame()` or `visualEffect()`. `HomeTabView.heroLayout` keeps `GeometryReader` on purpose: `onGeometryChange` left the size at zero on first layout and hid the hero. Do not replace it without checking the first layout.
 - When making a `ForEach` out of an `enumerated` sequence, do not convert it to an array first. So, prefer
-`ForEach(x.enumerated(), id: \.element.id)` instead of `ForEach(Array(x.enumerated()), id: \.element.id)`.
+  `ForEach(x.enumerated(), id: \.element.id)` instead of `ForEach(Array(x.enumerated()), id: \.element.id)`.
 - When hiding scroll view indicators, use the `.scrollIndicators(.hidden)` modifier rather than using `showsIndicators: false` in the scroll view initializer.
 - Use the newest ScrollView APIs for item scrolling and positioning (e.g.
-`ScrollPosition` and `defaultScrollAnchor`); avoid older scrollView APIs like ScrollViewReader.
+  `ScrollPosition` and `defaultScrollAnchor`); avoid older scrollView APIs like ScrollViewReader.
 - Place view logic into view models or similar, so it can be tested.
 - Avoid `AnyView` unless it is absolutely required.
-- Avoid specifying hard-coded values for padding and stack spacing unless requested.
 - Avoid using UIKit colors in SwiftUI code.
-## SwiftData instructions
+- Keep visible text in `Strings` (`Pelagica/Shared/Services/Strings.swift`) and `DetailStrings`. The repo has no `Localizable.xcstrings` yet.
 
-If SwiftData is configured to use CloudKit:
+## Architecture and data
 
-- Never use `@Attribute(.unique)`.
-- Model properties must always either have default values or be marked as optional.
-- All relationships must be marked optional.
+- `Pelagica/Shared` holds shared code in `Models`, `State`, `ViewModels`, `Services`, `Player`, `Mirror`, `Navigation`, and `Resources`.
+- `Pelagica/TV/UI` holds tvOS views grouped by feature: `Home`, `ItemDetail`, `Player`, `Library`, `Favorites`, `Search`, `PersonDetail`, `Settings`, `Auth`, `Main`, `Style`, and `Components`.
+- `AppState` owns the current `JellyfinClient`, profiles, `MirrorCoordinator`, `RemoteControlService`, and `KeychainStore`.
+- The app does not use SwiftData. Local data lives in a GRDB SQLite mirror for each profile (`MirrorDatabase`, `MirrorCoordinator`, `MirrorSyncEngine`, `MirrorDatabaseSchema`), plus `UserDefaults` and Keychain. Read the mirror first, then fall back to the server or shelf cache.
+- After a favorite or watch-state change, update the local mirror with `markLocalUserData` and call `notifyWatchStateChanged()`.
+- Playback runs through `PlaybackSession` and `PlayerEngineController` on `AetherEngine`. Use `PlaybackSession` for progress reporting.
 
+## Project structure and workflow
 
-## Project structure
-
+- `project.yml` is the source of truth for the Xcode project. Run `bash tools/generate-project.sh` after adding or removing Swift files. `Pelagica.xcodeproj/` is generated and ignored; do not commit it.
 - Use a consistent project structure, with folder layout determined by app features.
-- Follow strict naming conventions for types, properties, methods, and SwiftData models.
-- Break different types up into different Swift files rather than placing multiple structs, classes, or enums into a single file.
-- Write unit tests for core application logic.
+- Break different top-level types into separate Swift files named after the type. Large extensions for one type can go in `Type+Feature.swift` files. Small nested helper types can stay inside their owner type.
+- Write unit tests for core application logic in `PelagicaTests/` with Swift Testing (`@Suite`, `@Test`, `#expect`, `#require`). Use a `URLProtocol` mock for network tests, as in `ItemActionsTests`.
 - Only write UI tests if unit tests are not possible.
-- Add code comments and documentation comments as needed.
-- If the project requires secrets such as API keys, never include them in the repository.
-- If the project uses Localizable.xcstrings, prefer to add user-facing strings using symbol keys (e.g.
-helloWorld) in the string catalog with `extractionState` set to "manual", accessing them via generated symbols such as  `Text(.helloWorld)`. Offer to translate new keys into all languages supported by the project.
+- Add code comments and documentation comments as needed, especially for mirror sync, caching, and tvOS exceptions.
+- `docs/agents-violations.md` records the AGENTS.md rule audit and justified tvOS exceptions. Keep it in sync when adding a new exception.
 
+## Git instructions
 
-## PR instructions
-
-- If installed, make sure SwiftLint returns no warnings or errors before committing.
-
+- If installed, make sure SwiftLint returns no warnings or errors before committing: `swiftlint lint Pelagica PelagicaTests`.
+- Use Conventional Commit messages, such as `fix:`, `refactor:`, `test:`, or `docs:`.
+- Do not commit generated build output, derived data, or secrets.
 
 ## Xcode MCP
+
 If the Xcode MCP is configured, prefer its tools over generic alternatives when working on this project:
 
 - `DocumentationSearch` — verify API availability and correct usage before writing code
