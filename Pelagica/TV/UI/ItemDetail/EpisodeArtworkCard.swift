@@ -33,11 +33,61 @@ struct EpisodeArtworkCard: View {
     let aspectRatio: CGFloat = 16 / 9
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            artwork
-            caption
+        Button(action: onPlay) {
+            VStack(alignment: .leading, spacing: 16) {
+                artwork
+                caption
+            }
+            .frame(width: width, alignment: .leading)
         }
-        .frame(width: width, alignment: .leading)
+        .buttonStyle(.plain)
+        .focused($isFocused)
+        .contextMenu {
+            Button(action: onShowDetails) {
+                Label(DetailStrings.showDetails, systemImage: "info.circle")
+            }
+
+            if progress != nil {
+                Button(action: onPlayFromStart) {
+                    Label(DetailStrings.playFromStart, systemImage: "arrow.counterclockwise")
+                }
+            }
+
+            if progress != nil {
+                Button(action: onMarkWatched) {
+                    Label(DetailStrings.markWatched, systemImage: "checkmark.circle")
+                }
+                .disabled(isUpdatingWatchStatus)
+
+                Button(action: onMarkUnwatched) {
+                    Label(DetailStrings.markUnwatched, systemImage: "checkmark.circle.fill")
+                }
+                .disabled(isUpdatingWatchStatus)
+            } else {
+                Button(action: onToggleWatchStatus) {
+                    Label(
+                        episode.detailIsPlayed ? DetailStrings.markUnwatched : DetailStrings.markWatched,
+                        systemImage: episode.detailIsPlayed ? "checkmark.circle.fill" : "checkmark.circle"
+                    )
+                }
+                .disabled(isUpdatingWatchStatus)
+            }
+
+            Button(action: onToggleFavorite) {
+                Label(
+                    isFavorite ? DetailStrings.removeFavorite : DetailStrings.addFavorite,
+                    systemImage: isFavorite ? "heart.fill" : "heart"
+                )
+            }
+            .disabled(isUpdatingFavoriteStatus)
+        }
+        .onPlayPauseCommand(perform: onPlay)
+        .animation(Motion.focus, value: isFocused)
+        .onChange(of: isFocused) { _, focused in
+            if focused {
+                onFocus()
+            }
+        }
     }
 
     var caption: some View {
@@ -118,8 +168,6 @@ struct EpisodeArtworkCard: View {
                     .padding(8)
             }
         }
-        .focusable()
-        .focused($isFocused)
         .overlay(alignment: .trailing) {
             if isFocused {
                 Group {
@@ -140,53 +188,6 @@ struct EpisodeArtworkCard: View {
             }
         }
         .cardFocusStyle(isFocused: isFocused)
-        .contextMenu {
-            Button(action: onShowDetails) {
-                Label(DetailStrings.showDetails, systemImage: "info.circle")
-            }
-
-            if progress != nil {
-                Button(action: onPlayFromStart) {
-                    Label(DetailStrings.playFromStart, systemImage: "arrow.counterclockwise")
-                }
-            }
-
-            if progress != nil {
-                Button(action: onMarkWatched) {
-                    Label(DetailStrings.markWatched, systemImage: "checkmark.circle")
-                }
-                .disabled(isUpdatingWatchStatus)
-
-                Button(action: onMarkUnwatched) {
-                    Label(DetailStrings.markUnwatched, systemImage: "checkmark.circle.fill")
-                }
-                .disabled(isUpdatingWatchStatus)
-            } else {
-                Button(action: onToggleWatchStatus) {
-                    Label(
-                        episode.detailIsPlayed ? DetailStrings.markUnwatched : DetailStrings.markWatched,
-                        systemImage: episode.detailIsPlayed ? "checkmark.circle.fill" : "checkmark.circle"
-                    )
-                }
-                .disabled(isUpdatingWatchStatus)
-            }
-
-            Button(action: onToggleFavorite) {
-                Label(
-                    isFavorite ? DetailStrings.removeFavorite : DetailStrings.addFavorite,
-                    systemImage: isFavorite ? "heart.fill" : "heart"
-                )
-            }
-            .disabled(isUpdatingFavoriteStatus)
-        }
-        .onPlayPauseCommand(perform: onPlay)
-        .onTapGesture(perform: onPlay)
-        .animation(Motion.focus, value: isFocused)
-        .onChange(of: isFocused) { _, focused in
-            if focused {
-                onFocus()
-            }
-        }
     }
 }
 

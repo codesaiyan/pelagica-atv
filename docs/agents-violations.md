@@ -70,14 +70,9 @@ This document lists places where the current code does not follow the repository
 
 - `PlayerControlsOverlay` now uses `.foregroundStyle(.white)`.
 
-### 12. `onTapGesture` used for plain actions
+### 12. `onTapGesture` used for plain actions (resolved)
 
-- Rule: use `onTapGesture` only when tap location or tap count is needed. Otherwise use `Button`.
-- `Pelagica/TV/UI/Home/HomeHeroView.swift:291`
-- `Pelagica/TV/UI/Home/HomeRowCards.swift:62`, `:203`, `:350`
-- `Pelagica/TV/UI/ItemDetail/EpisodeArtworkCard.swift:183`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailEpisodesSection.swift:218`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailCastSection.swift:83`
+- Replaced plain-action `onTapGesture` handlers with `Button` controls.
 
 ### 13. Icon-only button labels
 

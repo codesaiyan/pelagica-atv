@@ -198,14 +198,16 @@ struct SeasonPillButton: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            if let progress {
-                SeasonProgressIndicator(progress: progress)
+        Button(action: onSelect) {
+            HStack(spacing: 10) {
+                if let progress {
+                    SeasonProgressIndicator(progress: progress)
+                }
+                Text(title)
             }
-            Text(title)
+            .chipAppearance(isSelected: isSelected, isFocused: isFocused)
         }
-        .chipAppearance(isSelected: isSelected, isFocused: isFocused)
-        .focusable()
+        .buttonStyle(.plain)
         .focused($isFocused)
         .onChange(of: isFocused) { _, focused in
             if focused {
@@ -215,7 +217,6 @@ struct SeasonPillButton: View {
             }
         }
         .onPlayPauseCommand(perform: onSelect)
-        .onTapGesture(perform: onSelect)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .seasonProgressAccessibility(progress)
     }

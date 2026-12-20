@@ -76,11 +76,12 @@ struct DetailCastCard: View {
 
     var body: some View {
         if let onSelect {
-            content
-                .contentShape(Rectangle())
-                .focusable()
-                .focused($isFocused)
-                .onTapGesture(perform: onSelect)
+            Button(action: onSelect) {
+                content
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focused($isFocused)
         } else {
             content
         }

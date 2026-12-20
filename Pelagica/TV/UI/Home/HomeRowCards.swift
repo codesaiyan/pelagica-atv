@@ -50,18 +50,19 @@ struct PosterCard: View {
     private var height: CGFloat { width / PelagicaTheme.posterAspectRatio }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
-            artwork
-            labels
+        Button {
+            onSelect(item)
+        } label: {
+            VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
+                artwork
+                labels
+            }
+            .frame(width: width, alignment: .leading)
         }
-        .frame(width: width, alignment: .leading)
-        .focusable()
+        .buttonStyle(.plain)
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
-        .onTapGesture {
-            onSelect(item)
-        }
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus(item) }
         }
@@ -191,18 +192,19 @@ struct HomeLandscapeCard: View {
     private var height: CGFloat { width / PelagicaTheme.landscapeAspectRatio }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
-            artwork
-            labels
+        Button {
+            onSelect(item)
+        } label: {
+            VStack(alignment: .leading, spacing: LayoutMetrics.cardLabelSpacing) {
+                artwork
+                labels
+            }
+            .frame(width: width, alignment: .leading)
         }
-        .frame(width: width, alignment: .leading)
-        .focusable()
+        .buttonStyle(.plain)
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
-        .onTapGesture {
-            onSelect(item)
-        }
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus(item) }
         }
@@ -328,26 +330,27 @@ struct SeeAllCard: View {
     private var height: CGFloat { width / PelagicaTheme.posterAspectRatio }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-            Image(systemName: "chevron.right.2")
-                .font(.system(size: 56, weight: .semibold))
-                .foregroundStyle(.white)
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
+                    .fill(Color.white.opacity(0.06))
+                Image(systemName: "chevron.right.2")
+                    .font(.system(size: 56, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: width, height: height)
+            .overlay {
+                RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
+                    .strokeBorder(homeCardFocusRing, lineWidth: 5)
+                    .opacity(isFocused ? 1 : 0)
+            }
+            .scaleEffect(isFocused ? 1.05 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
         }
-        .frame(width: width, height: height)
-        .overlay {
-            RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                .strokeBorder(homeCardFocusRing, lineWidth: 5)
-                .opacity(isFocused ? 1 : 0)
-        }
-        .scaleEffect(isFocused ? 1.05 : 1)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-        .focusable()
+        .buttonStyle(.plain)
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
-        .onTapGesture(perform: action)
         .accessibilityLabel(Text("See All"))
     }
 }
