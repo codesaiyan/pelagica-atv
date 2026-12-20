@@ -161,11 +161,11 @@ This document lists places where the current code does not follow the repository
 
 ## Policy items that need confirmation
 
-### 26. Third-party packages
+### 26. Third-party packages (resolved)
 
 - Rule: ask before adding third-party frameworks.
 - `project.yml` includes `JellyfinSDK`, `AetherEngine`, `Nuke`, `GRDB`, `Collections`, and `IdentifiedCollections`.
-- Repository history does not show whether all of these had approval.
+- User confirmed that all six packages are approved.
 
 ## Not triggered
 
