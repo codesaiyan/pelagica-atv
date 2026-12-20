@@ -77,11 +77,6 @@ struct SearchTabView: View {
             .searchable(text: $model.query, prompt: Strings.Common.search)
         }
         .onDisappear { navigationCoordinator.searchPath = NavigationPath() }
-        .onChange(of: navigationCoordinator.pendingSearchQuery, initial: true) { _, query in
-            guard let query else { return }
-            model.query = query
-            navigationCoordinator.pendingSearchQuery = nil
-        }
         .task(id: model.query) {
             model.bind(appState: appState)
             await model.search()

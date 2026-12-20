@@ -39,11 +39,6 @@ struct MainView: View {
             VideoPlayerView(target: target)
                 .ignoresSafeArea()
         }
-        .onChange(of: appState.pendingDeepLink, initial: true) { _, link in
-            guard let link else { return }
-            appState.pendingDeepLink = nil
-            Task { await navigationCoordinator.open(link, appState: appState) }
-        }
         .background(PelagicaBackground())
         .background {
             TabBarBackPressHandler(

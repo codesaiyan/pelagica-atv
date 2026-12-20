@@ -45,7 +45,7 @@ This document lists places where the current code does not follow the repository
 ### 6. Force unwraps (resolved)
 
 - Replaced the listed force unwraps with optional binding and fallback values.
-- `DeepLink` unwraps path IDs with `guard let`; `MirrorJSON` uses `TimeZone(secondsFromGMT: 0) ?? .gmt`.
+- `MirrorJSON` uses `TimeZone(secondsFromGMT: 0) ?? .gmt`.
 
 ### 7. Legacy string replacement (resolved)
 
@@ -164,7 +164,7 @@ This document lists places where the current code does not follow the repository
 ### 25. Core logic has little unit test coverage (partially resolved)
 
 - Rule: write unit tests for core application logic.
-- `PelagicaTests` now has `DeepLinkTests`, `SubtitleStyleTests`, `PlaybackProgressTests`, `CollectionSortingTests`, `ContinueWatchingMergeTests`, and `TrackPreferencesTests`, plus `HomeFocusLogicTests`.
+- `PelagicaTests` now has `SubtitleStyleTests`, `PlaybackProgressTests`, `CollectionSortingTests`, `ContinueWatchingMergeTests`, and `TrackPreferencesTests`, plus `HomeFocusLogicTests`.
 - Still untested: `MirrorSyncEngine`, `MirrorDatabase`, `LibraryItemsModel`, `HomeModel`, `ItemDetailModel`, `SubtitleStyleStore`, `AppState`, `PlaybackSession`, and `ItemActions`.
 - There are no UI tests. Unit tests are possible for some untested logic.
 

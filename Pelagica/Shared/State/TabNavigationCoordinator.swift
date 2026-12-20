@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import Get
 import JellyfinAPI
 import Observation
 import SwiftUI
@@ -25,49 +24,7 @@ final class TabNavigationCoordinator {
     var favoritesPath = NavigationPath()
     var searchPath = NavigationPath()
 
-    var pendingSearchQuery: String?
     var playbackTarget: PlaybackTarget?
-
-    // MARK: - Deep links
-
-    func open(_ link: DeepLink, appState: AppState) async {
-        switch link {
-        case .tab(let tab):
-            select(tab)
-
-        case .search(let query):
-            selectedTab = .search
-            searchPath = NavigationPath()
-            pendingSearchQuery = query
-
-        case .item(let id):
-            // The type decides which page opens, so look the item up first
-            let item = await fetchItem(id, appState: appState) ?? BaseItemDto(id: id)
-            push(ItemDetailRoute(item: item))
-
-        case .person(let id):
-            push(PersonDetailRoute(id: id, name: nil))
-
-        case .library(let id):
-            let library = await fetchItem(id, appState: appState) ?? BaseItemDto(id: id)
-            push(ItemDetailRoute(item: library))
-
-        case .play(let id):
-            guard let item = await fetchItem(id, appState: appState) else {
-                push(ItemDetailRoute(item: BaseItemDto(id: id)))
-                return
-            }
-            if item.isFolder == true {
-                push(ItemDetailRoute(item: item))
-            } else {
-                playbackTarget = PlaybackTarget(item: item, startTicks: item.userData?.playbackPositionTicks ?? 0)
-            }
-        }
-    }
-
-    private func select(_ tab: MainTab) {
-        selectedTab = tab
-    }
 
     /// Choosing the tab that is already open goes back to that tab's root, as a tab bar does.
     /// Without it a pushed page stays under the tab bar, Menu finds nothing to pop there and the
@@ -104,17 +61,5 @@ final class TabNavigationCoordinator {
         default:
             homePath.append(route)
         }
-    }
-
-    private func push<Route: Hashable>(_ route: Route) {
-        var path = NavigationPath()
-        path.append(route)
-        selectedTab = .home
-        homePath = path
-    }
-
-    private func fetchItem(_ id: String, appState: AppState) async -> BaseItemDto? {
-        guard let client = appState.client else { return nil }
-        return try? await client.send(Paths.getItem(itemID: id, userID: appState.currentUser?.id)).value
     }
 }

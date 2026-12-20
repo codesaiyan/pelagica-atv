@@ -61,7 +61,6 @@ final class AppState {
     var isAddingProfile = false
     var reauthServer: DiscoveredServer?
     var watchStateVersion = 0
-    var pendingDeepLink: DeepLink?
 
     var cachedUserViews: [BaseItemDto]?
 
