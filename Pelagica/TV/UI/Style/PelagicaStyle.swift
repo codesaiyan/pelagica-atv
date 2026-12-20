@@ -247,17 +247,16 @@ struct PelagicaField: View {
         ZStack(alignment: .leading) {
             Color.white.opacity(0.08)
 
-            visibleText
-                .font(.system(size: 28))
-                .lineLimit(1)
-                .padding(.horizontal, 24)
+            PelagicaFieldVisibleText(placeholder: placeholder, text: text, isSecure: isSecure)
 
-            realField
-                .foregroundStyle(.clear)
-                .tint(.clear)
-                .compositingGroup()
-                .opacity(0.02) // It needs to be at least 0.02 to be focusable
-                .padding(.horizontal, 24)
+            PelagicaFieldInput(
+                text: $text,
+                label: label,
+                isSecure: isSecure,
+                contentType: contentType,
+                onCommit: onCommit,
+                isFocused: $isFocused
+            )
         }
         .frame(height: 76)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
@@ -266,30 +265,5 @@ struct PelagicaField: View {
                 .strokeBorder(Color.white.opacity(0.15), lineWidth: 1.5)
         )
         .pelagicaFocusRing(isFocused: isFocused, cornerRadius: cornerRadius)
-    }
-
-    @ViewBuilder
-    private var visibleText: some View {
-        if text.isEmpty {
-            Text(placeholder)
-                .foregroundStyle(Color.white.opacity(0.35))
-        } else {
-            Text(isSecure ? String(repeating: "•", count: text.count) : text)
-                .foregroundStyle(Color.white)
-        }
-    }
-
-    @ViewBuilder
-    private var realField: some View {
-        if isSecure {
-            SecureField(label, text: $text, onCommit: onCommit)
-                .focused($isFocused)
-                .textContentType(contentType)
-        } else {
-            TextField(label, text: $text, onCommit: onCommit)
-                .focused($isFocused)
-                .autocorrectionDisabled()
-                .textContentType(contentType)
-        }
     }
 }

@@ -1,0 +1,30 @@
+//
+//  ItemDetailActionButtonsRow.swift
+//  Pelagica
+//
+
+import SwiftUI
+
+struct ItemDetailActionButtonsRow: View {
+    let model: ItemDetailModel
+    var isPlayButtonFocused: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ItemDetailPlayButton(model: model, isPlayButtonFocused: isPlayButtonFocused)
+
+            if model.showsPlayFromStartButton {
+                ItemDetailPlayFromStartButton(model: model)
+            }
+
+            ItemDetailWatchStatusButton(model: model)
+
+            if model.shouldShowFavoriteButton {
+                ItemDetailFavoriteButton(model: model)
+            }
+        }
+        // Full width so moving up from the right side of a rail below still lands on an action.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+    }
+}

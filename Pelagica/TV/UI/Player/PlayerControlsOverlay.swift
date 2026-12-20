@@ -118,7 +118,7 @@ struct PlayerControlsOverlay: View {
             }
 
             VStack(alignment: .leading, spacing: 0) {
-                header
+                PlayerControlsHeaderView(title: title, subtitle: subtitle)
                     .opacity(controlsVisible ? 1 : 0)
                 Spacer()
                 HStack(alignment: .bottom) {
@@ -139,8 +139,26 @@ struct PlayerControlsOverlay: View {
                         .padding(.bottom, 32)
                     }
                 }
-                transportBar
-                    .disabled(openPanel != nil)
+                PlayerControlsTransportBarView(
+                    controller: controller,
+                    trickplay: trickplay,
+                    controlsVisible: controlsVisible,
+                    focusedField: $focusedField,
+                    scrubGeneration: $scrubGeneration,
+                    isSwipeMoveCommand: { isSwipeMoveCommand },
+                    showControls: { showControls() },
+                    trackMenus: {
+                        PlayerControlsTrackMenusView(
+                            audioStreams: audioStreams,
+                            subtitleStreams: subtitleStreams,
+                            playbackInfo: playbackInfo,
+                            focusedField: $focusedField,
+                            showsPlaybackInfo: $showsPlaybackInfo,
+                            onTogglePanel: { togglePanel($0) }
+                        )
+                    }
+                )
+                .disabled(openPanel != nil)
             }
             .padding(.horizontal, 80)
             .padding(.vertical, 60)

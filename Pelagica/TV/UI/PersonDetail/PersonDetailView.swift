@@ -10,8 +10,6 @@ import SwiftUI
 
 struct PersonDetailView: View {
     @Environment(AppState.self) private var appState
-    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
-    @Environment(\.displayScale) private var displayScale
 
     @State private var model: PersonDetailModel
     @State private var isShowingBiography = false
@@ -27,11 +25,15 @@ struct PersonDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 80) {
-                heroSection
-                    .focusScope(heroNamespace)
-                    .focusSection()
+                PersonDetailHeroSection(
+                    model: model,
+                    isHeroFocused: $isHeroFocused,
+                    heroNamespace: heroNamespace
+                )
+                .focusScope(heroNamespace)
+                .focusSection()
 
-                filmographySection
+                PersonDetailFilmographySection(model: model)
             }
             .padding(.horizontal, 90)
             .padding(.vertical, 60)
@@ -47,119 +49,8 @@ struct PersonDetailView: View {
             await model.load()
         }
         .sheet(isPresented: $isShowingBiography) {
-            biographySheet
+            PersonDetailBiographySheet(model: model)
                 .onExitCommand { isShowingBiography = false }
-        }
-    }
-
-    // MARK: - Hero
-
-    private var heroSection: some View {
-        HStack(alignment: .top, spacing: 60) {
-            portraitImage
-                .focusable()
-                .focused($isHeroFocused)
-                .prefersDefaultFocus(true, in: heroNamespace)
-
-            VStack(alignment: .leading, spacing: 24) {
-                Text(model.name)
-                    .font(.system(size: 56, weight: .bold))
-                    .foregroundStyle(.white)
-
-                if !model.facts.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(model.facts, id: \.label) { fact in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text(fact.label)
-                                    .foregroundStyle(.white.opacity(0.6))
-                                Text(fact.value)
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                    }
-                    .font(.system(size: 24, weight: .medium))
-                }
-
-                if model.hasBiography, let overview = model.person?.overview {
-                    Text(overview)
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white)
-                        .lineLimit(6)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: 1100, alignment: .leading)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var portraitImage: some View {
-        ZStack {
-            Color.white.opacity(0.06)
-
-            LazyImage(request: ArtworkImage.request(for: model.portraitURL(width: 640, height: 960))) { state in
-                ZStack {
-                    SkeletonView()
-                        .opacity(state.image == nil && state.error == nil && !model.hasNoPortrait ? 1 : 0)
-                    Image(systemName: "person")
-                        .font(.system(size: 64))
-                        .foregroundStyle(.white.opacity(0.3))
-                        .opacity(state.error != nil || model.hasNoPortrait ? 1 : 0)
-                    if let image = state.image {
-                        image.resizable().scaledToFill()
-                    }
-                }
-            }
-        }
-        .frame(width: 320, height: 480)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-        )
-        .shadow(
-            color: .black.opacity(0.85),
-            radius: DeviceCapabilities.usesSolidEffects ? 12 : 40,
-            y: DeviceCapabilities.usesSolidEffects ? 8 : 25
-        )
-    }
-
-    private var biographySheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                Text(model.person?.name ?? model.route.name ?? "")
-                    .font(.system(size: 48, weight: .bold))
-                Text(model.person?.overview ?? "")
-                    .font(.system(size: 26))
-            }
-            .frame(maxWidth: 1200, alignment: .leading)
-            .padding(60)
-            .focusable()
-        }
-    }
-
-    // MARK: - Filmography
-
-    @ViewBuilder
-    private var filmographySection: some View {
-        if model.isLoadingFilmography || !model.filmography.isEmpty {
-            VStack(alignment: .leading, spacing: 24) {
-                Text(Strings.Item.filmography)
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(.white)
-
-                PosterGrid(
-                    items: model.isLoadingFilmography ? [] : model.filmography,
-                    isLoadingMore: model.isLoadingFilmography,
-                    prefetchThreshold: 7,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onSelect: { navigationCoordinator.openItem($0) },
-                    onDisplay: { _, _ in }
-                )
-            }
-            .focusSection()
         }
     }
 

@@ -35,8 +35,6 @@ struct HomeTabView: View {
     @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache)
 
     private static let autoAdvanceInterval: Duration = .seconds(8)
-    private static let actionsHeight: CGFloat = 150
-    private static let showcaseRowsTop: CGFloat = 0.85
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
@@ -58,7 +56,25 @@ struct HomeTabView: View {
                     .padding(.top, 100)
                     .padding(.bottom, 40)
                 } else if currentSlide != nil || browsingItem != nil {
-                    heroLayout
+                    HomeHeroLayout(
+                        heroMode: heroMode,
+                        currentSlide: currentSlide,
+                        browsingItem: browsingItem,
+                        rows: rows,
+                        contentLeading: contentLeading,
+                        safeLeading: safeLeading,
+                        rowSnapping: rowSnapping,
+                        mediaBarModel: mediaBarModel,
+                        showFavoriteButton: model.mediaBarShowFavoriteButton,
+                        itemCount: model.mediaBarItems.count,
+                        currentIndex: currentIndex,
+                        focusedHeroButton: $focusedHeroButton,
+                        autoAdvanceStartedAt: autoAdvanceStartedAt,
+                        autoAdvanceKey: autoAdvanceKey,
+                        onOpenDetails: { slide in navigationCoordinator.openItem(slide) },
+                        onAdvance: { showSlide(at: currentIndex + 1) },
+                        onAutoAdvance: { await autoAdvance() }
+                    )
                 } else {
                     Text("Nothing to show")
                         .font(.system(size: 28, weight: .semibold))
@@ -170,85 +186,6 @@ struct HomeTabView: View {
         return rows.first?.items.first
     }
 
-    // MARK: - Hero layout
-
-    private var heroLayout: some View {
-        GeometryReader { proxy in
-            let isShowcase = heroMode == .showcase && currentSlide != nil
-            let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
-            let top = rowsTop(in: proxy, isShowcase: isShowcase)
-
-            ZStack(alignment: .topLeading) {
-                if let shownItem {
-                    HomeBackdropView(item: shownItem)
-                    HomeHeroScrim()
-                }
-
-                if let shownItem {
-                    HomeHeroDetailsView(item: shownItem, showsProgress: isShowcase)
-                        .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
-                        .frame(
-                            maxHeight: top - (isShowcase ? Self.actionsHeight + 80 : 24),
-                            alignment: .bottomLeading
-                        )
-                        .padding(.leading, contentLeading)
-                }
-
-                if let slide = currentSlide {
-                    heroActions(slide: slide, isShowcase: isShowcase)
-                        .padding(.leading, contentLeading)
-                        .padding(.top, top - Self.actionsHeight)
-                }
-
-                HomeRowsView(
-                    rows: rows,
-                    leadingInset: contentLeading,
-                    trailingInset: safeLeading,
-                    rowSnapping: rowSnapping
-                )
-                .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
-                .focusSection()
-                .padding(.top, top)
-            }
-        }
-        .defaultFocus($focusedHeroButton, .details)
-        .task(id: autoAdvanceKey) {
-            await autoAdvance()
-        }
-    }
-
-    private func heroActions(slide: BaseItemDto, isShowcase: Bool) -> some View {
-        HomeHeroActionsView(
-            model: mediaBarModel,
-            showFavoriteButton: model.mediaBarShowFavoriteButton,
-            itemCount: model.mediaBarItems.count,
-            currentIndex: currentIndex,
-            focusedButton: $focusedHeroButton,
-            autoAdvanceStartedAt: autoAdvanceStartedAt,
-            onOpenDetails: {
-                navigationCoordinator.openItem(slide)
-            },
-            onAdvance: {
-                showSlide(at: currentIndex + 1)
-            }
-        )
-        // A mask, not opacity: the pills still take focus while hidden in browsing.
-        .mask {
-            Rectangle()
-                .padding(-80)
-                .opacity(isShowcase ? 1 : 0)
-        }
-        .accessibilityHidden(!isShowcase)
-    }
-
-    private func rowsTop(in proxy: GeometryProxy, isShowcase: Bool) -> CGFloat {
-        if isShowcase {
-            return proxy.size.height * Self.showcaseRowsTop
-        }
-        // Rows of cards rise below the hero. Keep the top high enough for the hero copy.
-        return max(proxy.size.height * 0.40, 240)
-    }
-
     // MARK: - Slides and modes
 
     private func setHeroMode(_ mode: HomeHeroMode) {
@@ -265,16 +202,8 @@ struct HomeTabView: View {
         autoAdvanceRestart += 1
     }
 
-    private struct AutoAdvanceKey: Equatable {
-        let slideID: String?
-        let index: Int
-        let mode: HomeHeroMode
-        let restart: Int
-        let isActive: Bool
-    }
-
-    private var autoAdvanceKey: AutoAdvanceKey {
-        AutoAdvanceKey(
+    private var autoAdvanceKey: HomeAutoAdvanceKey {
+        HomeAutoAdvanceKey(
             slideID: currentSlide?.id,
             index: currentIndex,
             mode: heroMode,
@@ -292,19 +221,6 @@ struct HomeTabView: View {
         try? await Task.sleep(for: Self.autoAdvanceInterval)
         guard !Task.isCancelled else { return }
         showSlide(at: currentIndex + 1)
-    }
-}
-
-/// Reads `cardFocusCount` apart from the home body, so focus moves along a row do not redraw the home.
-private struct CardFocusObserver: View {
-    @Environment(HomeFocusModel.self) private var focusModel
-    let onCardFocus: () -> Void
-
-    var body: some View {
-        Color.clear
-            .onChange(of: focusModel.cardFocusCount) {
-                onCardFocus()
-            }
     }
 }
 

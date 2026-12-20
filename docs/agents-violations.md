@@ -98,23 +98,24 @@ This document lists places where the current code does not follow the repository
 
 - Replaced `ScrollViewReader` with `ScrollPosition` scrolling in person details and episodes.
 
-### 18. Computed properties build views
+### 18. Computed properties build views (resolved)
 
 - Rule: move view parts into new `View` structs instead.
-- `Pelagica/TV/UI/ItemDetail/ItemDetailView.swift`: `boxSetBody`, `detailBody`, `playButton`, `buttonsRow`, `playFromStartButton`, `watchStatusButton`, `favoriteButton`
-- `Pelagica/TV/UI/Settings/SettingsView.swift`: `content`, `cacheSection`, `configurationNotice`, `aboutSection`, `profileSection`
-- `Pelagica/TV/UI/PersonDetail/PersonDetailView.swift`: `heroSection`, `portraitImage`, `biographySheet`, `filmographySection`
-- `Pelagica/TV/UI/Search/SearchTabView.swift`: `searchPrompt`, `noResultsState`
-- `Pelagica/TV/UI/Library/LibraryItemsView.swift`: `filterMenu`, `emptyState`
-- `Pelagica/TV/UI/Home/HomeTabView.swift`: `heroLayout`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailCastSection.swift`: `content`, `avatar`, `placeholder`, `labels`, `relatedContent`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailSummaryView.swift`: `header`, `summaryText`, `scrollingSummary`
-- `Pelagica/TV/UI/Home/HomeHeroView.swift`: `ratingsLine`, `summary`
-- `Pelagica/TV/UI/Home/HomeRowCards.swift`: `labels`, `artwork`
-- `Pelagica/TV/UI/ItemDetail/EpisodeArtworkCard.swift`: `caption`, `artwork`
-- `Pelagica/TV/UI/ItemDetail/ItemDetailHero.swift`: `summary`, `ratingsLine`, `icon`
-- `Pelagica/TV/UI/Player/PlayerControlsOverlay+Actions.swift`: `header`, `transportBar`, `trackMenus`
-- `Pelagica/TV/UI/Style/PelagicaStyle.swift`: `visibleText`, `realField`
+- Moved all listed computed view properties into `View` structs in their own files:
+  - `ItemDetailView`: `boxSetBody`, `detailBody`, `playButton`, `buttonsRow`, `playFromStartButton`, `watchStatusButton`, `favoriteButton`
+  - `SettingsView`: `content`, `cacheSection`, `configurationNotice`, `aboutSection`, `profileSection`
+  - `PersonDetailView`: `heroSection`, `portraitImage`, `biographySheet`, `filmographySection`
+  - `SearchTabView`: `searchPrompt`, `noResultsState` (shared `SearchEmptyState`)
+  - `LibraryItemsView`: `filterMenu`, `emptyState`
+  - `HomeTabView`: `heroLayout`
+  - `ItemDetailCastSection`: `content`, `avatar`, `placeholder`, `labels`, `relatedContent`
+  - `ItemDetailSummaryView`: `header`, `summaryText`, `scrollingSummary`
+  - `HomeHeroView`: `ratingsLine`, `summary`
+  - `HomeRowCards`: `labels`, `artwork`
+  - `EpisodeArtworkCard`: `caption`, `artwork`
+  - `ItemDetailHero`: `summary`, `ratingsLine`, `icon`
+  - `PlayerControlsOverlay+Actions`: `header`, `transportBar`, `trackMenus`
+  - `PelagicaStyle`: `visibleText`, `realField`
 
 ### 19. Fixed font sizes instead of Dynamic Type
 

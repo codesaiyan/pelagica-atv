@@ -24,63 +24,6 @@ extension PlayerControlsOverlay {
         }
     }
 
-    // MARK: Header
-
-    var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let subtitle {
-                Text(title)
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
-                Text(subtitle)
-                    .font(.system(size: 40, weight: .bold))
-            } else {
-                Text(title)
-                    .font(.system(size: 40, weight: .bold))
-            }
-        }
-        .foregroundStyle(.white)
-        .lineLimit(1)
-    }
-
-    // MARK: Transport bar
-
-    var transportBar: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Button {
-                if controller.isScrubbing {
-                    controller.commitScrub()
-                } else if controlsVisible {
-                    controller.togglePlayPause()
-                }
-                showControls()
-            } label: {
-                ScrubberBar(clock: controller.clock, trickplay: trickplay)
-                    .opacity(controlsVisible ? 1 : 0)
-            }
-            .buttonStyle(ScrubberButtonStyle())
-            .focused($focusedField, equals: .scrubber)
-            .onMoveCommand { direction in
-                guard !isSwipeMoveCommand else { return }
-                switch direction {
-                case .left:
-                    controller.scrub(by: -Self.jumpSeconds)
-                    scrubGeneration += 1
-                case .right:
-                    controller.scrub(by: Self.jumpSeconds)
-                    scrubGeneration += 1
-                default: break
-                }
-                showControls()
-            }
-
-            if controlsVisible {
-                trackMenus
-                    .transition(.opacity)
-            }
-        }
-    }
-
     var isSwipeMoveCommand: Bool {
         if isTouchScrubbing { return true }
         guard let touchScrubActivity else { return false }
@@ -99,41 +42,6 @@ extension PlayerControlsOverlay {
         case .ended:
             isTouchScrubbing = false
         }
-    }
-
-    var trackMenus: some View {
-        HStack(spacing: 24) {
-            if audioStreams.count > 1 {
-                Button {
-                    togglePanel(.audio)
-                } label: {
-                    Label(Strings.Player.audiotracks, systemImage: "waveform")
-                }
-                .focused($focusedField, equals: .audio)
-            }
-
-            if !subtitleStreams.isEmpty {
-                Button {
-                    togglePanel(.subtitles)
-                } label: {
-                    Label(Strings.Common.subtitles, systemImage: "captions.bubble")
-                }
-                .focused($focusedField, equals: .subtitles)
-            }
-
-            Spacer()
-
-            if playbackInfo != nil {
-                Button {
-                    showsPlaybackInfo.toggle()
-                } label: {
-                    Image(systemName: showsPlaybackInfo ? "info.circle.fill" : "info.circle")
-                }
-                .focused($focusedField, equals: .playbackInfo)
-            }
-        }
-        .font(.system(size: 24, weight: .semibold))
-        .focusSection()
     }
 
     // MARK: Track panel

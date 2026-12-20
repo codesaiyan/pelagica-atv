@@ -29,9 +29,29 @@ struct ItemDetailView: View {
         @Bindable var model = model
         Group {
             if model.item.type == .boxSet {
-                boxSetBody
+                ItemDetailBoxSetBody(model: model)
             } else {
-                detailBody
+                ItemDetailBody(
+                    model: model,
+                    heroMedia: heroMedia,
+                    showsEpisodes: showsEpisodes,
+                    rootLogoURL: rootLogoURL,
+                    expandedSummaryMedia: $expandedSummaryMedia,
+                    isPlayButtonFocused: $isPlayButtonFocused,
+                    onEpisodeFocus: { episode in
+                        settle {
+                            contextualEpisodeID = episode.id
+                            focusedMedia = episode
+                            Task { await model.loadTracks(for: episode) }
+                        }
+                    },
+                    onSeasonFocus: {
+                        settle {
+                            contextualEpisodeID = nil
+                            focusedMedia = nil
+                        }
+                    }
+                )
             }
         }
         .task {
@@ -116,113 +136,6 @@ struct ItemDetailView: View {
         }
     }
 
-    /// A box set is a list of titles: no play button, no sort, 6 cards per row.
-    private var boxSetBody: some View {
-        ZStack {
-            PelagicaBackground()
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(model.item.name ?? Strings.Common.noTitle)
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.top, 60)
-                    .padding(.bottom, 32)
-
-                ScrollView {
-                    PosterGrid(
-                        items: model.boxSetItems,
-                        isLoadingMore: model.isLoadingMoreBoxSetItems,
-                        prefetchThreshold: 6,
-                        client: appState.client,
-                        displayScale: displayScale,
-                        onSelect: { navigationCoordinator.openItem($0) },
-                        onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
-                    )
-                    .scrollClipDisabled()
-                    .padding(.bottom, 60)
-                }
-            }
-        }
-    }
-
-    private var detailBody: some View {
-        ZStack {
-                MediaHeroBackgroundView(item: heroMedia, client: appState.client)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        MediaHeroContentView(
-                            media: heroMedia,
-                            title: heroMedia.detailPrimaryLabel,
-                            logoURL: DetailArtwork.logoURL(
-                                for: heroMedia,
-                                client: appState.client,
-                                fallback: rootLogoURL
-                            ),
-                            facts: DetailFactsFormatter.facts(for: heroMedia),
-                            badges: model.heroBadges(for: heroMedia),
-                            onExpandSummary: { expandedSummaryMedia = $0 },
-                            // A series previews its seasons and episodes, which fill different lines.
-                            reservedLines: showsEpisodes ? [.secondaryLabel, .facts, .summary] : []
-                        )
-                        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width * 0.60 }
-
-                        buttonsRow
-
-                        DetailTrackPickers(model: model)
-
-                        if showsEpisodes {
-                            ItemDetailEpisodesSection(
-                                model: model,
-                                client: appState.client,
-                                onEpisodePlay: { episode in
-                                    model.startPlayback(for: episode)
-                                },
-                                onEpisodePlayFromStart: { episode in
-                                    model.startPlayback(for: episode, fromStart: true)
-                                },
-                                onEpisodeFocus: { episode in
-                                    settle {
-                                        contextualEpisodeID = episode.id
-                                        focusedMedia = episode
-                                        Task { await model.loadTracks(for: episode) }
-                                    }
-                                },
-                                onSeasonFocus: { _ in
-                                    settle {
-                                        contextualEpisodeID = nil
-                                        focusedMedia = nil
-                                    }
-                                },
-                                onSeasonBlur: { _ in },
-                                onShowDetails: { episode in
-                                    navigationCoordinator.openItem(episode)
-                                }
-                            )
-                        }
-
-                        DetailCastSection(
-                            cast: model.cast,
-                            isLoading: model.isLoading
-                        ) { member in
-                            guard let personID = member.personID else { return }
-                            navigationCoordinator.openPerson(id: personID, name: member.name)
-                        }
-
-                        DetailRelatedHubsSection(
-                            items: model.similarItems,
-                            isLoading: model.isLoadingRelatedHubs,
-                            errorMessage: model.relatedHubsErrorMessage,
-                            client: appState.client
-                        ) { item in
-                            navigationCoordinator.openItem(item)
-                        }
-                    }
-                }
-                .defaultFocus($isPlayButtonFocused, true)
-        }
-    }
-
     private var contextualEpisode: BaseItemDto? {
         guard let contextualEpisodeID else { return nil }
         return model.episodes[id: contextualEpisodeID]
@@ -242,35 +155,6 @@ struct ItemDetailView: View {
 
 }
 
-/// Icon of a compact action button beside Play. A fixed box keeps every icon the same size,
-/// a little shorter than Play, whatever the glyph's own height.
-private struct DetailRoundIcon: View {
-    let systemImage: String
-    var isLoading = false
-
-    var body: some View {
-        ZStack {
-            Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .opacity(isLoading ? 0 : 1)
-            if isLoading {
-                ProgressView()
-                    .scaleEffect(0.5)
-            }
-        }
-        .frame(width: 28, height: 28)
-    }
-}
-
-private extension View {
-    /// Compact action button beside Play; the system bordered style keeps the native tvOS focus lift.
-    func detailActionButtonStyle() -> some View {
-        buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.regular)
-    }
-}
-
 #Preview {
     ItemDetailView(item: BaseItemDto(name: "Preview Item", overview: "A short preview overview."))
         .environment(AppState())
@@ -287,96 +171,6 @@ extension ItemDetailView {
             guard !Task.isCancelled else { return }
             update()
         }
-    }
-
-    // MARK: - Actions
-
-    private var playButton: some View {
-        Button {
-            model.play()
-        } label: {
-            HStack(spacing: 12) {
-                PlayProgressIcon(progress: model.playProgress)
-                Text(model.playLabel)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                if let remainingTime = model.playSubtitle {
-                    Text(verbatim: "· \(remainingTime)")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .font(.facts.weight(.semibold))
-            .padding(.horizontal, 12)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        // Kept enabled while a series resolves its next episode, so the initial focus can land on it.
-        .focused($isPlayButtonFocused)
-    }
-
-    private var buttonsRow: some View {
-        HStack(spacing: 16) {
-            playButton
-
-            if model.showsPlayFromStartButton {
-                playFromStartButton
-            }
-
-            watchStatusButton
-
-            if model.shouldShowFavoriteButton {
-                favoriteButton
-            }
-        }
-        // Full width so moving up from the right side of a rail below still lands on an action.
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .focusSection()
-    }
-
-    private var playFromStartButton: some View {
-        Button {
-            model.playFromStart()
-        } label: {
-            HStack(spacing: 8) {
-                DetailRoundIcon(systemImage: "arrow.counterclockwise")
-                Text(DetailStrings.playFromStart)
-            }
-        }
-        .detailActionButtonStyle()
-    }
-
-    private var watchStatusButton: some View {
-        Button {
-            if model.shouldShowBothWatchActions {
-                Task { await model.setPlayed(model.item, played: true) }
-            } else {
-                model.toggleWatchStatus()
-            }
-        } label: {
-            HStack(spacing: 8) {
-                DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
-                Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle)
-            }
-        }
-        .detailActionButtonStyle()
-        .disabled(model.isLoading || model.isUpdatingWatchStatus)
-    }
-
-    private var favoriteButton: some View {
-        Button {
-            model.toggleFavorite()
-        } label: {
-            HStack(spacing: 8) {
-                DetailRoundIcon(
-                    systemImage: model.favoriteActionIcon,
-                    isLoading: model.isUpdatingFavorite(itemID: model.item.id)
-                )
-                Text(model.favoriteActionTitle)
-            }
-        }
-        .detailActionButtonStyle()
-        .disabled(model.isLoading || model.isUpdatingFavorite(itemID: model.item.id))
     }
 
 }

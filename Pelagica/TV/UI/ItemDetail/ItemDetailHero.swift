@@ -145,11 +145,16 @@ private struct MediaHeroDetailsView: View {
                 }
                 HStack(spacing: 24) {
                     MediaFactsLine(facts: facts, badges: badges)
-                    ratingsLine
+                    MediaHeroRatingsLine(media: media)
                 }
             }
 
-            summary
+            MediaHeroSummaryView(
+                media: media,
+                onExpandSummary: onExpandSummary,
+                reservedLines: reservedLines,
+                summaryLineLimit: summaryLineLimit
+            )
         }
     }
 
@@ -158,52 +163,11 @@ private struct MediaHeroDetailsView: View {
             .font(font)
             .hidden()
     }
-
-    private var summary: some View {
-        HeightFittingLines(lineLimit: summaryLineLimit, isEnabled: false) { summary(lineLimit: $0) }
-    }
-
-    @ViewBuilder
-    private func summary(lineLimit summaryLineLimit: Int) -> some View {
-        if let summary = media.overview, !summary.isEmpty {
-            if let onExpandSummary {
-                ExpandableHeroSummary(summary: summary, lineLimit: summaryLineLimit) {
-                    onExpandSummary(media)
-                }
-            } else {
-                Text(summary)
-                    .font(.bodyText)
-                    .foregroundStyle(.textSecondary)
-                    .lineLimit(summaryLineLimit, reservesSpace: true)
-            }
-        } else if reservedLines.contains(.summary) {
-            Text(verbatim: " ")
-                .font(.bodyText)
-                .lineLimit(summaryLineLimit, reservesSpace: true)
-                .hidden()
-        }
-    }
-
-    @ViewBuilder
-    private var ratingsLine: some View {
-        if media.communityRating != nil || media.criticRating != nil {
-            HStack(spacing: 16) {
-                if let community = media.communityRating {
-                    DetailRatingLabel(kind: .community(Double(community)))
-                }
-                if let critics = media.criticRating {
-                    DetailRatingLabel(kind: .critics(Double(critics)))
-                }
-            }
-            .font(.facts)
-            .foregroundStyle(.textSecondary)
-        }
-    }
 }
 
 /// A summary that becomes focusable once it no longer fits its lines, with a
 /// "More" hint opening it in full.
-private struct ExpandableHeroSummary: View {
+struct ExpandableHeroSummary: View {
     let summary: String
     let lineLimit: Int
     let onExpand: () -> Void
@@ -336,28 +300,12 @@ struct DetailRatingLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            icon
+            DetailRatingIconView(kind: kind, iconHeight: iconHeight)
             Text(verbatim: formattedValue)
                 .font(.facts.weight(.medium))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityLabel))
-    }
-
-    @ViewBuilder
-    private var icon: some View {
-        switch kind {
-        case .community:
-            Image(systemName: "star.fill")
-                .foregroundStyle(.yellow)
-                .font(.system(size: iconHeight))
-        case let .critics(value):
-            let fresh = value >= 60
-            Image(fresh ? "RatingTomatoFresh" : "RatingTomatoRotten")
-                .resizable()
-                .scaledToFit()
-                .frame(height: iconHeight)
-        }
     }
 
     private var formattedValue: String {

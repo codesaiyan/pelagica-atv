@@ -1,0 +1,106 @@
+//
+//  HomeHeroLayout.swift
+//  Pelagica
+//
+
+import IdentifiedCollections
+import JellyfinAPI
+import SwiftUI
+
+struct HomeHeroLayout: View {
+    let heroMode: HomeHeroMode
+    let currentSlide: BaseItemDto?
+    let browsingItem: BaseItemDto?
+    let rows: IdentifiedArrayOf<HomeRow>
+    let contentLeading: CGFloat
+    let safeLeading: CGFloat
+    let rowSnapping: RowSnapping
+    let mediaBarModel: MediaBarModel
+    let showFavoriteButton: Bool
+    let itemCount: Int
+    let currentIndex: Int
+    var focusedHeroButton: FocusState<HomeHeroButton?>.Binding
+    let autoAdvanceStartedAt: Date?
+    let autoAdvanceKey: HomeAutoAdvanceKey
+    let onOpenDetails: (BaseItemDto) -> Void
+    let onAdvance: () -> Void
+    let onAutoAdvance: @MainActor () async -> Void
+
+    private static let actionsHeight: CGFloat = 150
+    private static let showcaseRowsTop: CGFloat = 0.85
+
+    var body: some View {
+        GeometryReader { proxy in
+            let isShowcase = heroMode == .showcase && currentSlide != nil
+            let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
+            let top = rowsTop(in: proxy, isShowcase: isShowcase)
+
+            ZStack(alignment: .topLeading) {
+                if let shownItem {
+                    HomeBackdropView(item: shownItem)
+                    HomeHeroScrim()
+                }
+
+                if let shownItem {
+                    HomeHeroDetailsView(item: shownItem, showsProgress: isShowcase)
+                        .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
+                        .frame(
+                            maxHeight: top - (isShowcase ? Self.actionsHeight + 80 : 24),
+                            alignment: .bottomLeading
+                        )
+                        .padding(.leading, contentLeading)
+                }
+
+                if let slide = currentSlide {
+                    heroActions(slide: slide, isShowcase: isShowcase)
+                        .padding(.leading, contentLeading)
+                        .padding(.top, top - Self.actionsHeight)
+                }
+
+                HomeRowsView(
+                    rows: rows,
+                    leadingInset: contentLeading,
+                    trailingInset: safeLeading,
+                    rowSnapping: rowSnapping
+                )
+                .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
+                .focusSection()
+                .padding(.top, top)
+            }
+        }
+        .defaultFocus(focusedHeroButton, .details)
+        .task(id: autoAdvanceKey) {
+            await onAutoAdvance()
+        }
+    }
+
+    private func heroActions(slide: BaseItemDto, isShowcase: Bool) -> some View {
+        HomeHeroActionsView(
+            model: mediaBarModel,
+            showFavoriteButton: showFavoriteButton,
+            itemCount: itemCount,
+            currentIndex: currentIndex,
+            focusedButton: focusedHeroButton,
+            autoAdvanceStartedAt: autoAdvanceStartedAt,
+            onOpenDetails: {
+                onOpenDetails(slide)
+            },
+            onAdvance: onAdvance
+        )
+        // A mask, not opacity: the pills still take focus while hidden in browsing.
+        .mask {
+            Rectangle()
+                .padding(-80)
+                .opacity(isShowcase ? 1 : 0)
+        }
+        .accessibilityHidden(!isShowcase)
+    }
+
+    private func rowsTop(in proxy: GeometryProxy, isShowcase: Bool) -> CGFloat {
+        if isShowcase {
+            return proxy.size.height * Self.showcaseRowsTop
+        }
+        // Rows of cards rise below the hero. Keep the top high enough for the hero copy.
+        return max(proxy.size.height * 0.40, 240)
+    }
+}

@@ -45,10 +45,10 @@ struct HomeHeroDetailsView: View {
 
             HStack(spacing: 24) {
                 MediaFactsLine(facts: facts)
-                ratingsLine
+                HomeHeroRatingsLine(detailsItem: detailsItem)
             }
 
-            summary
+            HomeHeroSummary(item: item)
 
             if showsProgress, let progress {
                 HeroResumeProgress(progress: progress)
@@ -67,32 +67,6 @@ struct HomeHeroDetailsView: View {
             result.tokens.insert(episode, at: 0)
         }
         return result
-    }
-
-    @ViewBuilder
-    private var ratingsLine: some View {
-        if detailsItem.communityRating != nil || detailsItem.criticRating != nil {
-            HStack(spacing: 16) {
-                if let community = detailsItem.communityRating {
-                    DetailRatingLabel(kind: .community(Double(community)))
-                }
-                if let critics = detailsItem.criticRating {
-                    DetailRatingLabel(kind: .critics(Double(critics)))
-                }
-            }
-            .font(.facts)
-            .foregroundStyle(.textSecondary)
-        }
-    }
-
-    @ViewBuilder
-    private var summary: some View {
-        if let overview = item.overview, !overview.isEmpty {
-            Text(overview)
-                .font(.bodyText)
-                .foregroundStyle(.textSecondary)
-                .lineLimit(3, reservesSpace: true)
-        }
     }
 
     private var progress: Double? {

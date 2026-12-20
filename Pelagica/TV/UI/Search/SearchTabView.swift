@@ -30,9 +30,13 @@ struct SearchTabView: View {
                 } else if model.hasNoResults {
                     if isQueryEmpty {
                         ScrollView {
-                            searchPrompt
-                                .focusSection()
-                                .padding(60)
+                            SearchEmptyState(
+                                icon: "magnifyingglass",
+                                title: Strings.Search.prompt,
+                                message: Strings.Search.promptHint
+                            )
+                            .focusSection()
+                            .padding(60)
                         }
                     } else if model.isLoading {
                         ScrollView {
@@ -50,9 +54,13 @@ struct SearchTabView: View {
                         }
                     } else {
                         ScrollView {
-                            noResultsState
-                                .focusSection()
-                                .padding(60)
+                            SearchEmptyState(
+                                icon: "magnifyingglass",
+                                title: Strings.Search.noResults,
+                                message: Strings.Search.noResultsDescription
+                            )
+                            .focusSection()
+                            .padding(60)
                         }
                     }
                 } else if !model.results.isEmpty {
@@ -85,44 +93,6 @@ struct SearchTabView: View {
 
     private var isQueryEmpty: Bool {
         model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    /// Shown while the search box is empty.
-    private var searchPrompt: some View {
-        VStack(spacing: 24) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 64))
-                .foregroundStyle(.white.opacity(0.3))
-
-            Text(Strings.Search.prompt)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.white)
-
-            Text(Strings.Search.promptHint)
-                .font(.system(size: 20))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 100)
-    }
-
-    /// Shown when a typed search finds nothing.
-    private var noResultsState: some View {
-        VStack(spacing: 24) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 64))
-                .foregroundStyle(.white.opacity(0.3))
-
-            Text(Strings.Search.noResults)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.white)
-
-            Text(Strings.Search.noResultsDescription)
-                .font(.system(size: 20))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 100)
     }
 }
 
