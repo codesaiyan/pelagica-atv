@@ -23,7 +23,7 @@ struct DetailRelatedHubsContent: View {
                 .foregroundStyle(.red)
                 .font(.facts)
         } else if isLoading, items.isEmpty {
-            HStack(spacing: 8) {
+            HStack(spacing: LayoutSpacing.snug) {
                 ProgressView()
                     .controlSize(.small)
                 Text(DetailStrings.loadingRelated)
@@ -35,7 +35,7 @@ struct DetailRelatedHubsContent: View {
                 .font(.facts)
                 .foregroundStyle(.secondary)
         } else {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.roomy) {
                 MediaHubSection(title: DetailStrings.similarTitle) {
                     ScrollView(.horizontal) {
                         LazyHStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
@@ -49,7 +49,7 @@ struct DetailRelatedHubsContent: View {
                                 )
                             }
                         }
-                        .padding(.vertical, 12)
+                        .padding(.vertical, LayoutSpacing.medium)
                     }
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled()

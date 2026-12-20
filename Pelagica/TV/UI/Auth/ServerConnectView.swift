@@ -17,7 +17,7 @@ struct ServerConnectView: View {
         PelagicaScreen {
             PelagicaHeader()
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.regular) {
                 Text(Strings.Login.enterManually)
                     .foregroundStyle(.secondary)
 
@@ -55,11 +55,11 @@ struct ServerConnectView: View {
             .frame(maxWidth: 700)
 
             if !model.discoveredServers.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.regular) {
                     Text(Strings.Login.discoveredServers)
                         .foregroundStyle(.secondary)
 
-                    VStack(spacing: 12) {
+                    VStack(spacing: LayoutSpacing.medium) {
                         ForEach(model.discoveredServers) { server in
                             Button {
                                 path.append(AuthRoute.loginMethod(DiscoveredServer(name: server.name, url: server.url)))

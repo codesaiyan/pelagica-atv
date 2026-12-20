@@ -26,7 +26,7 @@ struct DetailCastSection: View {
 
     var body: some View {
         if isLoading || !cast.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
                 Divider()
 
                 MediaHubSection(title: DetailStrings.castTitle) {
@@ -38,7 +38,7 @@ struct DetailCastSection: View {
                 }
             }
             .padding(.horizontal, LayoutMetrics.detailSectionMargin)
-            .padding(.bottom, 32)
+            .padding(.bottom, LayoutSpacing.large)
         }
     }
 }
@@ -95,7 +95,7 @@ struct CastSkeleton: View {
                         AnyShape(.circle)
                             .fill(.surfaceSubtle)
                             .frame(width: LayoutMetrics.castAvatarSize, height: LayoutMetrics.castAvatarSize)
-                        VStack(spacing: 2) {
+                        VStack(spacing: LayoutSpacing.hairline) {
                             SkeletonLine(font: .cardTitle, fraction: 1)
                                 .frame(width: LayoutMetrics.castCardWidth * 0.7)
                             SkeletonLine(font: .cardMetadata, fraction: 1)
@@ -124,7 +124,7 @@ struct DetailRelatedHubsSection: View {
     let onSelectItem: (BaseItemDto) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             Divider()
 
             DetailRelatedHubsContent(
@@ -136,7 +136,7 @@ struct DetailRelatedHubsSection: View {
             )
         }
         .padding(.horizontal, LayoutMetrics.detailSectionMargin)
-        .padding(.bottom, 32)
+        .padding(.bottom, LayoutSpacing.large)
     }
 }
 
@@ -147,7 +147,7 @@ struct MediaHubSection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             Text(title)
                 .font(.sectionTitle)
                 .foregroundStyle(.textPrimary)

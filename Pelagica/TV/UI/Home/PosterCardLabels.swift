@@ -21,7 +21,7 @@ struct PosterCardLabels: View {
             : (item.type == .episode ? .tertiary : .secondary)
         let secondary = secondaryLabel(remainingTime: remainingLine == .secondary ? remainingTime : nil)
         let tertiary = tertiaryLabel(remainingTime: remainingLine == .tertiary ? remainingTime : nil)
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
             Text(item.detailPrimaryLabel)
                 .font(.cardTitle)
                 .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))

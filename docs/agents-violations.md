@@ -123,11 +123,11 @@ This document lists places where the current code does not follow the repository
 - All view font sizes now use named tokens in `Pelagica/TV/UI/Style/PelagicaTypography.swift`; no `.font(.system(size: ...))` call remains in views.
 - tvOS 26 has no user text-size setting and its built-in text styles are coarse (measured on the simulator: 76, 57, 48, 38, 31, 29, 25, 23 pt). The tokens keep the 10-foot design scale. When tvOS text styles fit, only the typography file changes.
 
-### 20. Hard-coded padding and stack spacing
+### 20. Hard-coded padding and stack spacing (resolved with tvOS exception)
 
 - Rule: avoid fixed values for padding and spacing unless requested.
-- This is widespread across nearly all views.
-- Examples: `SettingsView.swift` uses `.padding(60)` and spacing 40/34. `ItemDetailView.swift` uses `.padding(.top, 60)` and spacing 32. `HomeSeeAllView.swift` uses padding 60/40/32 and spacing 0.
+- All padding and stack spacing values now use the `LayoutSpacing` scale in `Pelagica/TV/UI/Style/LayoutSpacing.swift`; no numeric padding or spacing literals remain in views.
+- tvOS is a fixed 10-foot layout, so the scale is in points. Some values moved to the nearest scale step. The only computed inset left is the dynamic `lineWidth / 2` border padding.
 
 ### 21. `UIScreen.main.scale` (resolved)
 

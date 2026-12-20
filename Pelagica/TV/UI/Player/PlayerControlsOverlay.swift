@@ -103,7 +103,7 @@ struct PlayerControlsOverlay: View {
             if !controller.isBuffering && !controller.isPlaying {
                 Image(systemName: "pause.fill")
                     .foregroundStyle(.white)
-                    .padding(16)
+                    .padding(LayoutSpacing.regular)
                     .background(.black.opacity(0.6), in: .circle)
                     .scaleEffect(2)
             }
@@ -111,20 +111,20 @@ struct PlayerControlsOverlay: View {
             if showsPlaybackInfo, let playbackInfo {
                 PlaybackInfoPanel(controller: controller, details: playbackInfo)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.horizontal, 80)
-                    .padding(.vertical, 60)
+                    .padding(.horizontal, LayoutSpacing.screenEdge)
+                    .padding(.vertical, LayoutSpacing.page)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 PlayerControlsHeaderView(title: title, subtitle: subtitle)
                     .opacity(controlsVisible ? 1 : 0)
                 Spacer()
                 HStack(alignment: .bottom) {
                     if let openPanel, controlsVisible {
                         trackPanel(openPanel)
-                            .padding(.bottom, 32)
+                            .padding(.bottom, LayoutSpacing.large)
                             .transition(.opacity)
                     }
                     Spacer()
@@ -136,7 +136,7 @@ struct PlayerControlsOverlay: View {
                         }
                         .focused($focusedField, equals: .skip)
                         .disabled(openPanel != nil)
-                        .padding(.bottom, 32)
+                        .padding(.bottom, LayoutSpacing.large)
                     }
                 }
                 PlayerControlsTransportBarView(
@@ -160,8 +160,8 @@ struct PlayerControlsOverlay: View {
                 )
                 .disabled(openPanel != nil)
             }
-            .padding(.horizontal, 80)
-            .padding(.vertical, 60)
+            .padding(.horizontal, LayoutSpacing.screenEdge)
+            .padding(.vertical, LayoutSpacing.page)
         }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: openPanel)
@@ -269,7 +269,7 @@ struct ScrubberBar: View {
     private var durationSeconds: TimeInterval { clock.durationSeconds }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: LayoutSpacing.regular) {
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.25))
                 Capsule().fill(.white.opacity(clock.scrubSeconds == nil ? 1 : 0.5))
@@ -330,7 +330,7 @@ private struct ScrubPreview: View {
     private static let thumbnailWidth: CGFloat = 400
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: LayoutSpacing.medium) {
             if let trickplay {
                 ZStack {
                     Color.black
@@ -351,8 +351,8 @@ private struct ScrubPreview: View {
             Text(ScrubberBar.format(seconds))
                 .font(.timecodeLarge)
                 .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+                .padding(.horizontal, LayoutSpacing.regular)
+                .padding(.vertical, LayoutSpacing.compact)
                 .background(.black.opacity(0.6), in: Capsule())
         }
         .task(id: trickplay?.thumbnailIndex(at: seconds)) {
@@ -376,8 +376,8 @@ struct TrackOptionButtonStyle: ButtonStyle {
             configuration.label
                 .font(.cardTitle)
                 .foregroundStyle(isFocused ? .black : .white)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .padding(.horizontal, LayoutSpacing.roomy)
+                .padding(.vertical, LayoutSpacing.regular)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 14)

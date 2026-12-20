@@ -10,7 +10,7 @@ struct LibraryEmptyState: View {
     let onBack: () -> Void
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: LayoutSpacing.section) {
             Image(systemName: "film.stack")
                 .font(.iconLarge)
                 .foregroundStyle(.white.opacity(0.3))
@@ -28,13 +28,13 @@ struct LibraryEmptyState: View {
             } label: {
                 Text(Strings.Common.back)
                     .font(.labelSmall)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, LayoutSpacing.section)
+                    .padding(.vertical, LayoutSpacing.medium)
             }
             .buttonStyle(.card)
-            .padding(.top, 12)
+            .padding(.top, LayoutSpacing.medium)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 100)
+        .padding(.top, LayoutSpacing.topInset)
     }
 }

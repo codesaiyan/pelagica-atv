@@ -24,7 +24,7 @@ struct PersonDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 80) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.screenEdge) {
                 PersonDetailHeroSection(
                     model: model,
                     isHeroFocused: $isHeroFocused,
@@ -35,8 +35,8 @@ struct PersonDetailView: View {
 
                 PersonDetailFilmographySection(model: model)
             }
-            .padding(.horizontal, 90)
-            .padding(.vertical, 60)
+            .padding(.horizontal, LayoutSpacing.screenEdge)
+            .padding(.vertical, LayoutSpacing.page)
         }
         .scrollPosition($scrollPosition)
         .onChange(of: isHeroFocused) { _, isFocused in

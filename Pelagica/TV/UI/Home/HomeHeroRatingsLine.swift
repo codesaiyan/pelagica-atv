@@ -12,7 +12,7 @@ struct HomeHeroRatingsLine: View {
     @ViewBuilder
     var body: some View {
         if detailsItem.communityRating != nil || detailsItem.criticRating != nil {
-            HStack(spacing: 16) {
+            HStack(spacing: LayoutSpacing.regular) {
                 if let community = detailsItem.communityRating {
                     DetailRatingLabel(kind: .community(Double(community)))
                 }

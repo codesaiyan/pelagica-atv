@@ -10,7 +10,7 @@ struct ItemDetailActionButtonsRow: View {
     var isPlayButtonFocused: FocusState<Bool>.Binding
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: LayoutSpacing.regular) {
             ItemDetailPlayButton(model: model, isPlayButtonFocused: isPlayButtonFocused)
 
             if model.showsPlayFromStartButton {

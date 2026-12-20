@@ -29,7 +29,7 @@ struct FavoritesView: View {
                 PelagicaBackground()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 30) {
+                    VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                         if !model.movies.isEmpty {
                             row(
                                 title: Strings.Favorites.movies,
@@ -48,8 +48,8 @@ struct FavoritesView: View {
                             )
                         }
                     }
-                    .padding(.top, 30)
-                    .padding(.bottom, 60)
+                    .padding(.top, LayoutSpacing.large)
+                    .padding(.bottom, LayoutSpacing.page)
                 }
             }
             .navigationDestination(for: FavoritesSeeAllRoute.self) { route in
@@ -71,7 +71,7 @@ struct FavoritesView: View {
         let route = hasMore
             ? FavoritesSeeAllRoute(title: title, type: type.rawValue)
             : nil
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
             Text(title)
                 .font(.rowHeading)
                 .foregroundStyle(.white)
@@ -96,7 +96,7 @@ struct FavoritesView: View {
                     }
                 }
                 .padding(.horizontal, PelagicaTheme.screenInset)
-                .padding(.vertical, 12)
+                .padding(.vertical, LayoutSpacing.medium)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
@@ -126,12 +126,12 @@ struct FavoritesSeeAllView: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 Text(title)
                     .font(.screenTitle)
                     .foregroundStyle(.white)
-                    .padding(.top, 60)
-                    .padding(.bottom, 32)
+                    .padding(.top, LayoutSpacing.page)
+                    .padding(.bottom, LayoutSpacing.large)
 
                 ScrollView {
                     PosterGrid(
@@ -144,7 +144,7 @@ struct FavoritesSeeAllView: View {
                         onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
                     )
                     .scrollClipDisabled()
-                    .padding(.bottom, 60)
+                    .padding(.bottom, LayoutSpacing.page)
                 }
             }
         }

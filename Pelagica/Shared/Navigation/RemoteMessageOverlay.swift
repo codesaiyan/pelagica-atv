@@ -12,7 +12,7 @@ private struct RemoteMessageOverlay: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if let message = remoteControl.message {
-                    VStack(spacing: 4) {
+                    VStack(spacing: LayoutSpacing.tight) {
                         if let header = message.header {
                             Text(header).font(.headline)
                         }
@@ -22,8 +22,8 @@ private struct RemoteMessageOverlay: ViewModifier {
                     }
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 14)
+                    .padding(.horizontal, LayoutSpacing.section)
+                    .padding(.vertical, LayoutSpacing.regular)
                     .background {
                         if DeviceCapabilities.usesSolidEffects {
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -33,7 +33,7 @@ private struct RemoteMessageOverlay: ViewModifier {
                                 .fill(.regularMaterial)
                         }
                     }
-                    .padding(.top, 20)
+                    .padding(.top, LayoutSpacing.roomy)
                     .padding(.horizontal)
                     .allowsHitTesting(false)
                     .transition(.move(edge: .top).combined(with: .opacity))

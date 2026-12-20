@@ -13,8 +13,8 @@ struct LicensesView: View {
             PelagicaBackground()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 40) {
-                    VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.xLarge) {
+                    VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
                         Text(Strings.Settings.openSourceLicensesTitle)
                             .font(.screenTitle)
                             .foregroundStyle(.white)
@@ -24,7 +24,7 @@ struct LicensesView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    VStack(spacing: 16) {
+                    VStack(spacing: LayoutSpacing.regular) {
                         ForEach(licenses) { license in
                             NavigationLink {
                                 LicenseDetailView(license: license)
@@ -35,7 +35,7 @@ struct LicensesView: View {
                         }
                     }
                 }
-                .padding(60)
+                .padding(LayoutSpacing.page)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
@@ -72,8 +72,8 @@ private struct LicenseDetailView: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.large) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
                     Text(license.name)
                         .font(.screenTitle)
                         .foregroundStyle(.white)
@@ -85,7 +85,7 @@ private struct LicenseDetailView: View {
 
                 LicenseTextView(text: license.text)
             }
-            .padding(60)
+            .padding(LayoutSpacing.page)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }

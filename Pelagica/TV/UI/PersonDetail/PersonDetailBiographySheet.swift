@@ -11,14 +11,14 @@ struct PersonDetailBiographySheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                 Text(model.person?.name ?? model.route.name ?? "")
                     .font(.sheetTitle)
                 Text(model.person?.overview ?? "")
                     .font(.bodyText)
             }
             .frame(maxWidth: 1200, alignment: .leading)
-            .padding(60)
+            .padding(LayoutSpacing.page)
             .focusable()
         }
     }

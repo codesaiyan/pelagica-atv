@@ -25,7 +25,7 @@ struct PelagicaPicker<Value: Hashable>: View {
         Button {
             isPresented = true
         } label: {
-            HStack(spacing: 16) {
+            HStack(spacing: LayoutSpacing.regular) {
                 if let leading = selectedOption?.leading {
                     Text(leading)
                 }
@@ -59,14 +59,14 @@ private struct PelagicaPickerList<Value: Hashable>: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                 Text(title)
                     .font(.screenTitle)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, LayoutSpacing.roomy)
 
                 ScrollView {
-                    VStack(spacing: 8) {
+                    VStack(spacing: LayoutSpacing.snug) {
                         ForEach(options) { option in
                             Button {
                                 selection = option.value
@@ -78,11 +78,11 @@ private struct PelagicaPickerList<Value: Hashable>: View {
                             .focused($focusedValue, equals: option.value)
                         }
                     }
-                    .padding(20)
+                    .padding(LayoutSpacing.roomy)
                 }
             }
             .frame(width: 860)
-            .padding(.vertical, 80)
+            .padding(.vertical, LayoutSpacing.screenEdge)
             .focusSection()
         }
         .defaultFocus($focusedValue, selection)
@@ -90,7 +90,7 @@ private struct PelagicaPickerList<Value: Hashable>: View {
     }
 
     private func row(for option: PelagicaPickerOption<Value>) -> some View {
-        HStack(spacing: 20) {
+        HStack(spacing: LayoutSpacing.roomy) {
             if let leading = option.leading {
                 Text(leading)
             }
@@ -118,7 +118,7 @@ private struct PelagicaPickerRowStyle: ButtonStyle {
             configuration.label
                 .font(.heading)
                 .foregroundStyle(.white)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, LayoutSpacing.section)
                 .frame(height: 76)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(

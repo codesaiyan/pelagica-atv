@@ -10,7 +10,7 @@ struct PlayerControlsHeaderView: View {
     let subtitle: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.close) {
             if let subtitle {
                 Text(title)
                     .font(.subheading)

@@ -27,11 +27,11 @@ struct PlaybackInfoPanel: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 40) {
+        HStack(alignment: .top, spacing: LayoutSpacing.xLarge) {
             column(serverSections)
             column(playerSections)
         }
-        .padding(28)
+        .padding(LayoutSpacing.section)
         .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 24))
         .fixedSize()
         .task {
@@ -43,14 +43,14 @@ struct PlaybackInfoPanel: View {
     }
 
     private func column(_ sections: [Section]) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.roomy) {
             ForEach(sections) { section in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
                     Text(section.title.uppercased())
                         .font(.microBadge)
                         .foregroundStyle(.white.opacity(0.55))
                     ForEach(section.rows) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.regular) {
                             Text(row.label)
                                 .foregroundStyle(.white.opacity(0.65))
                                 .frame(width: 150, alignment: .leading)

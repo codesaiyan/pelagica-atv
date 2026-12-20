@@ -10,11 +10,11 @@ struct SettingsProfileSection: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        HStack(spacing: 15) {
+        HStack(spacing: LayoutSpacing.regular) {
             ProfileImageView(url: userProfileImageUrl)
                 .frame(width: 80, height: 80)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
                 Text(appState.currentUser?.name ?? Strings.Sidebar.unknownUser)
                     .foregroundStyle(.white)
                     .font(.screenHeading)

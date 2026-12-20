@@ -16,7 +16,7 @@ struct DetailTrackPickers: View {
 
     var body: some View {
         if showsVersion || showsAudio || showsSubtitles {
-            HStack(spacing: 16) {
+            HStack(spacing: LayoutSpacing.regular) {
                 if showsVersion {
                     pill(
                         title: model.versionTitle,
@@ -72,7 +72,7 @@ struct DetailTrackPickers: View {
     ) -> some View {
         Menu(content: content) {
             // Hierarchical styles, not the white theme tokens, so the content turns dark with the focused pill.
-            HStack(spacing: 10) {
+            HStack(spacing: LayoutSpacing.close) {
                 Image(systemName: systemImage)
                     .foregroundStyle(.secondary)
                 Text(verbatim: title)

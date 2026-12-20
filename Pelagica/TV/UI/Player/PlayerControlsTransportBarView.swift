@@ -16,7 +16,7 @@ struct PlayerControlsTransportBarView<TrackMenus: View>: View {
     @ViewBuilder let trackMenus: () -> TrackMenus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.section) {
             Button {
                 if controller.isScrubbing {
                     controller.commitScrub()

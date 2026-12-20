@@ -17,7 +17,7 @@ struct ItemDetailWatchStatusButton: View {
                 model.toggleWatchStatus()
             }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: LayoutSpacing.snug) {
                 DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
                 Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle)
             }

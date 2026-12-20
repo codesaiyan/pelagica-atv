@@ -12,7 +12,7 @@ struct SearchEmptyState: View {
     let message: String
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: LayoutSpacing.section) {
             Image(systemName: icon)
                 .font(.iconLarge)
                 .foregroundStyle(.white.opacity(0.3))
@@ -26,6 +26,6 @@ struct SearchEmptyState: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 100)
+        .padding(.top, LayoutSpacing.topInset)
     }
 }

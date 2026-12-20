@@ -53,8 +53,8 @@ struct HomeTabView: View {
                         trailingInset: safeLeading,
                         rowSnapping: rowSnapping
                     )
-                    .padding(.top, 100)
-                    .padding(.bottom, 40)
+                    .padding(.top, LayoutSpacing.topInset)
+                    .padding(.bottom, LayoutSpacing.xLarge)
                 } else if currentSlide != nil || browsingItem != nil {
                     HomeHeroLayout(
                         heroMode: heroMode,
@@ -86,7 +86,7 @@ struct HomeTabView: View {
                         .font(.noticeText)
                         .foregroundStyle(.secondary)
                         .padding(.leading, contentLeading)
-                        .padding(.top, 40)
+                        .padding(.top, LayoutSpacing.xLarge)
                 }
             }
             .background {

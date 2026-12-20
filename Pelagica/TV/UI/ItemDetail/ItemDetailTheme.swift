@@ -225,8 +225,8 @@ private struct ChipAppearance: ViewModifier {
         content
             .font(.facts.weight(.semibold))
             .lineLimit(1)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 10)
+            .padding(.horizontal, LayoutSpacing.section)
+            .padding(.vertical, LayoutSpacing.close)
             .foregroundStyle(isSelected ? Color.black : .textPrimary)
             .background(background, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))

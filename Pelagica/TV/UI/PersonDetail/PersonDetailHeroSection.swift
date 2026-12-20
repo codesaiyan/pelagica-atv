@@ -12,21 +12,21 @@ struct PersonDetailHeroSection: View {
     let heroNamespace: Namespace.ID
 
     var body: some View {
-        HStack(alignment: .top, spacing: 60) {
+        HStack(alignment: .top, spacing: LayoutSpacing.page) {
             PersonDetailPortraitImage(model: model)
                 .focusable()
                 .focused(isHeroFocused)
                 .prefersDefaultFocus(true, in: heroNamespace)
 
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.section) {
                 Text(model.name)
                     .font(.heroTitle)
                     .foregroundStyle(.white)
 
                 if !model.facts.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
                         ForEach(model.facts, id: \.label) { fact in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.medium) {
                                 Text(fact.label)
                                     .foregroundStyle(.white.opacity(0.6))
                                 Text(fact.value)

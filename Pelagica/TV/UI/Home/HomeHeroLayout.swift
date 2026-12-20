@@ -90,7 +90,7 @@ struct HomeHeroLayout: View {
         // A mask, not opacity: the pills still take focus while hidden in browsing.
         .mask {
             Rectangle()
-                .padding(-80)
+                .padding(-LayoutSpacing.screenEdge)
                 .opacity(isShowcase ? 1 : 0)
         }
         .accessibilityHidden(!isShowcase)

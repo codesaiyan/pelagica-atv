@@ -39,7 +39,7 @@ struct VideoPlayerView: View {
                 .ignoresSafeArea()
 
             if session.didFailToResolve {
-                VStack(spacing: 24) {
+                VStack(spacing: LayoutSpacing.section) {
                     Text(Strings.Player.playbackdecodeerrorfailed)
                         .font(.title2)
                         .foregroundStyle(.white)

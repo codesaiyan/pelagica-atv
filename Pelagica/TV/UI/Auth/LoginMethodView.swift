@@ -13,7 +13,7 @@ struct LoginMethodView: View {
         PelagicaScreen {
             PelagicaHeader()
 
-            VStack(spacing: 20) {
+            VStack(spacing: LayoutSpacing.roomy) {
                 Button {
                     path.append(AuthRoute.quickConnect(server))
                 } label: {

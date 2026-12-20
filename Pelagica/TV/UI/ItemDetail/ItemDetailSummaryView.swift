@@ -24,7 +24,7 @@ struct DetailSummaryView: View {
             Color.black.opacity(0.6)
                 .ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                 DetailSummaryHeader(
                     media: media,
                     title: title,
@@ -39,7 +39,7 @@ struct DetailSummaryView: View {
                 }
             }
             .frame(maxWidth: 1200, alignment: .leading)
-            .padding(.vertical, 80)
+            .padding(.vertical, LayoutSpacing.screenEdge)
         }
         .onExitCommand { dismiss() }
     }

@@ -25,7 +25,7 @@ struct SearchTabView: View {
                     ScrollView {
                         Text(errorMessage)
                             .foregroundStyle(.secondary)
-                            .padding(60)
+                            .padding(LayoutSpacing.page)
                     }
                 } else if model.hasNoResults {
                     if isQueryEmpty {
@@ -36,7 +36,7 @@ struct SearchTabView: View {
                                 message: Strings.Search.promptHint
                             )
                             .focusSection()
-                            .padding(60)
+                            .padding(LayoutSpacing.page)
                         }
                     } else if model.isLoading {
                         ScrollView {
@@ -49,8 +49,8 @@ struct SearchTabView: View {
                                 onSelect: { _ in },
                                 onDisplay: { _, _ in }
                             )
-                            .padding(.horizontal, 60)
-                            .padding(.top, 60)
+                            .padding(.horizontal, LayoutSpacing.page)
+                            .padding(.top, LayoutSpacing.page)
                         }
                     } else {
                         ScrollView {
@@ -60,7 +60,7 @@ struct SearchTabView: View {
                                 message: Strings.Search.noResultsDescription
                             )
                             .focusSection()
-                            .padding(60)
+                            .padding(LayoutSpacing.page)
                         }
                     }
                 } else if !model.results.isEmpty {
@@ -75,9 +75,9 @@ struct SearchTabView: View {
                             onDisplay: { _, _ in }
                         )
                         .scrollClipDisabled()
-                        .padding(.horizontal, 60)
-                        .padding(.top, 60)
-                        .padding(.bottom, 60)
+                        .padding(.horizontal, LayoutSpacing.page)
+                        .padding(.top, LayoutSpacing.page)
+                        .padding(.bottom, LayoutSpacing.page)
                     }
                 }
             }

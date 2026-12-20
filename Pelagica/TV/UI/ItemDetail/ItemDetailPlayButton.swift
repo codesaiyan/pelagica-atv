@@ -13,7 +13,7 @@ struct ItemDetailPlayButton: View {
         Button {
             model.play()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: LayoutSpacing.medium) {
                 PlayProgressIcon(progress: model.playProgress)
                 Text(model.playLabel)
                     .lineLimit(1)
@@ -25,7 +25,7 @@ struct ItemDetailPlayButton: View {
                 }
             }
             .font(.facts.weight(.semibold))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, LayoutSpacing.medium)
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)

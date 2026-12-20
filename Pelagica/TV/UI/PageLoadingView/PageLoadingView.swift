@@ -11,7 +11,7 @@ struct PageLoadingView: View {
     var body: some View {
         ZStack {
             PelagicaBackground()
-            VStack(spacing: 30) {
+            VStack(spacing: LayoutSpacing.large) {
                 ProgressView()
                 Text(text)
                     .foregroundStyle(.secondary)

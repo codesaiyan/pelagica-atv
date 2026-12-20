@@ -36,8 +36,8 @@ struct EpisodeArtworkImage: View {
         .overlay(alignment: .bottomLeading) {
             if let progress {
                 CardProgressBar(progress: progress)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, LayoutSpacing.close)
+                    .padding(.bottom, LayoutSpacing.close)
             }
         }
         .frame(width: width)
@@ -63,10 +63,10 @@ struct EpisodeArtworkImage: View {
                     .font(.badge)
                     .textCase(.uppercase)
                     .foregroundStyle(.textPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, LayoutSpacing.close)
+                    .padding(.vertical, LayoutSpacing.tight)
                     .background(.badgeBackground, in: Capsule(style: .continuous))
-                    .padding(8)
+                    .padding(LayoutSpacing.snug)
             }
         }
         .overlay(alignment: .trailing) {
@@ -83,7 +83,7 @@ struct EpisodeArtworkImage: View {
                 .frame(width: 24, height: 24)
                 .frame(width: 48, height: 48)
                 .glassSurface(in: .circle)
-                .padding(12)
+                .padding(LayoutSpacing.medium)
                 .accessibilityHidden(true)
                 .transition(.opacity.combined(with: .scale))
             }

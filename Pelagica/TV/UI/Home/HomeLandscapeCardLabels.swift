@@ -13,7 +13,7 @@ struct HomeLandscapeCardLabels: View {
     /// Card labels: title, episode or time left, then episode number with the
     /// time left.
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
             Text(primaryLabel)
                 .font(.cardTitle)
                 .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))

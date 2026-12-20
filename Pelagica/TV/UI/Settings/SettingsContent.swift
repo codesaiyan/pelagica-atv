@@ -15,7 +15,7 @@ struct SettingsContent: View {
             PelagicaBackground()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 40) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.xLarge) {
                     Text(Strings.Settings.title)
                         .font(.screenTitle)
                         .foregroundStyle(.white)
@@ -29,7 +29,7 @@ struct SettingsContent: View {
                     }
 
                     SettingsSection(title: Strings.Sidebar.appIcon) {
-                        HStack(spacing: 34) {
+                        HStack(spacing: LayoutSpacing.large) {
                             ForEach(icons) { icon in
                                 AppIconButton(
                                     icon: icon,
@@ -53,7 +53,7 @@ struct SettingsContent: View {
                         SettingsAboutSection()
                     }
                 }
-                .padding(60)
+                .padding(LayoutSpacing.page)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }

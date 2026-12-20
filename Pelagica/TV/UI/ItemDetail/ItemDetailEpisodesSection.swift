@@ -31,7 +31,7 @@ struct ItemDetailEpisodesSection: View {
     private let episodeSpacing: CGFloat = 36
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.large) {
             // A season page lists its own episodes only.
             if model.item.type == .series {
                 seasonSelector
@@ -48,7 +48,7 @@ struct ItemDetailEpisodesSection: View {
             Label(error, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.red)
         } else if model.isLoadingSeasons || model.isLoading, model.seasons.isEmpty {
-            HStack(spacing: 8) {
+            HStack(spacing: LayoutSpacing.snug) {
                 ProgressView()
                 Text(DetailStrings.loadingSeasons)
                     .foregroundStyle(.secondary)
@@ -75,7 +75,7 @@ struct ItemDetailEpisodesSection: View {
                         )
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, LayoutSpacing.tight)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
@@ -106,7 +106,7 @@ struct ItemDetailEpisodesSection: View {
                     EpisodeSkeletonCard(width: episodeWidth)
                 }
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, LayoutSpacing.regular)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(DetailStrings.loadingEpisodes))
         } else if model.episodes.isEmpty {
@@ -145,8 +145,8 @@ struct ItemDetailEpisodesSection: View {
                         .id(episode.id)
                     }
                 }
-                .padding(.vertical, 12)
-                .padding(.vertical, 4)
+                .padding(.vertical, LayoutSpacing.medium)
+                .padding(.vertical, LayoutSpacing.tight)
             }
             .scrollPosition($episodeScrollPosition)
             .scrollIndicators(.hidden)
@@ -201,7 +201,7 @@ struct SeasonPillButton: View {
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 10) {
+            HStack(spacing: LayoutSpacing.close) {
                 if let progress {
                     SeasonProgressIndicator(progress: progress)
                 }

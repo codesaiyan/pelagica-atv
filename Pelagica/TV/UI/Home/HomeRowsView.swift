@@ -62,7 +62,7 @@ struct HomeRowsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                 ForEach(rows) { row in
                     rowView(row)
                         .snappingRow(row.id, in: rowSnapping)
@@ -83,7 +83,7 @@ struct HomeRowsView: View {
 
     @ViewBuilder
     private func rowView(_ row: HomeRow) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
             if !row.title.isEmpty {
                 Text(row.title)
                     .font(.rowHeading)
@@ -217,7 +217,7 @@ struct HomeRowsView: View {
             }
             .padding(.leading, leadingInset)
             .padding(.trailing, trailingInset)
-            .padding(.vertical, 12)
+            .padding(.vertical, LayoutSpacing.medium)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()

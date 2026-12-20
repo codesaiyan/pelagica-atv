@@ -121,7 +121,7 @@ private struct MediaHeroDetailsView: View {
     private let summaryLineLimit = 3
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             TitleLogoView(
                 title: title,
                 logoURL: logoURL,
@@ -143,7 +143,7 @@ private struct MediaHeroDetailsView: View {
                     // A badge is taller than the text, so it sets the room of a line.
                     TechBadge(text: "4K").hidden()
                 }
-                HStack(spacing: 24) {
+                HStack(spacing: LayoutSpacing.section) {
                     MediaFactsLine(facts: facts, badges: badges)
                     MediaHeroRatingsLine(media: media)
                 }
@@ -177,7 +177,7 @@ struct ExpandableHeroSummary: View {
 
     var body: some View {
         Button(action: onExpand) {
-            HStack(alignment: .lastTextBaseline, spacing: 16) {
+            HStack(alignment: .lastTextBaseline, spacing: LayoutSpacing.regular) {
                 Text(summary)
                     .font(.bodyText)
                     .foregroundStyle(.textSecondary)
@@ -236,7 +236,7 @@ struct MediaFactsLine: View {
 
     var body: some View {
         if !facts.isEmpty || !badges.isEmpty {
-            HStack(spacing: 14) {
+            HStack(spacing: LayoutSpacing.regular) {
                 if !facts.tokens.isEmpty {
                     Text(facts.tokens.joined(separator: " · "))
                         .font(.facts)
@@ -280,8 +280,8 @@ private struct OutlinedBadge: View {
             .foregroundStyle(.textSecondary)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
+            .padding(.horizontal, LayoutSpacing.close)
+            .padding(.vertical, LayoutSpacing.tight)
             .overlay {
                 Capsule(style: .continuous)
                     .strokeBorder(.strokeSubtle, lineWidth: 1)
@@ -299,7 +299,7 @@ struct DetailRatingLabel: View {
     var iconHeight: CGFloat = 18
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: LayoutSpacing.compact) {
             DetailRatingIconView(kind: kind, iconHeight: iconHeight)
             Text(verbatim: formattedValue)
                 .font(.facts.weight(.medium))

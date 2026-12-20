@@ -22,8 +22,8 @@ struct QuickConnectView: View {
         PelagicaScreen {
             PelagicaHeader()
 
-            VStack(spacing: 40) {
-                VStack(spacing: 20) {
+            VStack(spacing: LayoutSpacing.xLarge) {
+                VStack(spacing: LayoutSpacing.roomy) {
                     if let errorMessage = model.errorMessage {
                         Text(errorMessage)
                             .foregroundStyle(.secondary)
@@ -32,7 +32,7 @@ struct QuickConnectView: View {
                         if let quickConnectUrl = model.quickConnectURL {
                             QRCodeView(content: quickConnectUrl.absoluteString)
                                 .frame(width: 250, height: 250)
-                                .padding(10)
+                                .padding(LayoutSpacing.close)
                                 .background(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         }

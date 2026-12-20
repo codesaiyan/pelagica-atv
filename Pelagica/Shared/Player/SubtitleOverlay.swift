@@ -40,8 +40,8 @@ struct SubtitleOverlay: View {
             .font(.custom(style.font.familyName, size: style.pointSize).weight(style.isBold ? .bold : .regular))
             .foregroundStyle(style.color)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.horizontal, LayoutSpacing.regular)
+            .padding(.vertical, LayoutSpacing.compact)
             .background(style.backgroundColor, in: RoundedRectangle(cornerRadius: 10))
             .shadow(color: style.shadowColor, radius: style.shadowRadius, x: 0, y: 3)
     }

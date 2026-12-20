@@ -17,7 +17,7 @@ struct PersonDetailFilmographySection: View {
     @ViewBuilder
     var body: some View {
         if model.isLoadingFilmography || !model.filmography.isEmpty {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.section) {
                 Text(Strings.Item.filmography)
                     .font(.screenHeading)
                     .foregroundStyle(.white)

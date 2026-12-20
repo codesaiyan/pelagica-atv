@@ -25,7 +25,7 @@ struct ItemDetailBody: View {
             MediaHeroBackgroundView(item: heroMedia, client: appState.client)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: LayoutSpacing.large) {
                     MediaHeroContentView(
                         media: heroMedia,
                         title: heroMedia.detailPrimaryLabel,

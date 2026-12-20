@@ -52,12 +52,12 @@ extension PlayerControlsOverlay {
         let options = trackOptions(for: panel)
         let selected = selectedIndex(for: panel)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
                 ForEach(options) { option in
                     Button {
                         select(option, in: panel)
                     } label: {
-                        HStack(spacing: 16) {
+                        HStack(spacing: LayoutSpacing.regular) {
                             Image(systemName: "checkmark")
                                 .opacity(option.streamIndex == selected ? 1 : 0)
                             Text(option.title)
@@ -69,7 +69,7 @@ extension PlayerControlsOverlay {
                     .focused($focusedField, equals: .trackOption(option.streamIndex))
                 }
             }
-            .padding(16)
+            .padding(LayoutSpacing.regular)
         }
         .scrollClipDisabled()
         .frame(width: 640)

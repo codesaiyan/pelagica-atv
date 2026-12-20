@@ -28,7 +28,7 @@ struct HomeHeroDetailsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             TitleLogoView(
                 title: item.detailPrimaryLabel,
                 logoURL: logoURL,
@@ -43,7 +43,7 @@ struct HomeHeroDetailsView: View {
                     .lineLimit(1)
             }
 
-            HStack(spacing: 24) {
+            HStack(spacing: LayoutSpacing.section) {
                 MediaFactsLine(facts: facts)
                 HomeHeroRatingsLine(detailsItem: detailsItem)
             }
@@ -53,7 +53,7 @@ struct HomeHeroDetailsView: View {
             if showsProgress, let progress {
                 HeroResumeProgress(progress: progress)
                     .frame(width: 360, height: 8)
-                    .padding(.top, 8)
+                    .padding(.top, LayoutSpacing.snug)
             }
         }
         .task(id: item.seriesID ?? item.id) {
@@ -154,8 +154,8 @@ struct HomeHeroActionsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.section) {
+            HStack(spacing: LayoutSpacing.none) {
                 focusGuard(.leftGuard)
                 HStack(spacing: PelagicaTheme.heroPillSpacing) {
                     ForEach(buttons, id: \.self) { button in
@@ -264,7 +264,7 @@ struct HomeShowcasePageIndicator: View {
     let autoAdvanceStartedAt: Date?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: LayoutSpacing.medium) {
             ForEach(0 ..< count, id: \.self) { page in
                 if page == index {
                     AutoAdvanceProgressCapsule(startedAt: autoAdvanceStartedAt, interval: .seconds(8))

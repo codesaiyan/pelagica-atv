@@ -12,7 +12,7 @@ struct ItemDetailPlayFromStartButton: View {
         Button {
             model.playFromStart()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: LayoutSpacing.snug) {
                 DetailRoundIcon(systemImage: "arrow.counterclockwise")
                 Text(DetailStrings.playFromStart)
             }

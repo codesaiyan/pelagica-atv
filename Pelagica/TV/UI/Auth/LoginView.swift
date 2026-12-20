@@ -19,7 +19,7 @@ struct LoginView: View {
         PelagicaScreen {
             PelagicaHeader()
 
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.roomy) {
                 PelagicaField(
                     placeholder: Strings.Login.username,
                     text: $username,

@@ -31,7 +31,7 @@ struct PosterGrid: View {
                 )
             ],
             alignment: .leading,
-            spacing: 60
+            spacing: LayoutSpacing.page
         ) {
             ForEach(items) { item in
                 let index = items.index(id: item.id) ?? 0

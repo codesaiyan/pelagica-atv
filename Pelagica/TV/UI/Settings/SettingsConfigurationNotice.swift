@@ -7,7 +7,7 @@ import SwiftUI
 
 struct SettingsConfigurationNotice: View {
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
+        HStack(alignment: .center, spacing: LayoutSpacing.roomy) {
             Image(systemName: "info.circle.fill")
                 .font(.noticeIcon)
                 .foregroundStyle(.white)
@@ -19,8 +19,8 @@ struct SettingsConfigurationNotice: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 24)
+        .padding(.horizontal, LayoutSpacing.section)
+        .padding(.vertical, LayoutSpacing.section)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
     }
 }

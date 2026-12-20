@@ -30,6 +30,6 @@ struct PelagicaFieldInput: View {
         .tint(.clear)
         .compositingGroup()
         .opacity(0.02) // It needs to be at least 0.02 to be focusable
-        .padding(.horizontal, 24)
+        .padding(.horizontal, LayoutSpacing.section)
     }
 }

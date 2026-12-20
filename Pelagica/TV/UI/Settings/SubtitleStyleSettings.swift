@@ -9,7 +9,7 @@ struct SubtitleStyleSettings: View {
     @Environment(SubtitleStyleStore.self) private var store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.regular) {
             SubtitleStylePreview(style: store.style)
 
             row(Strings.Settings.size) {
@@ -32,9 +32,9 @@ struct SubtitleStyleSettings: View {
                 Text(Strings.Settings.subtitleBold)
             }
             .toggleStyle(PelagicaToggleStyle())
-            .padding(.horizontal, -20)
+            .padding(.horizontal, -LayoutSpacing.roomy)
 
-            HStack(spacing: 15) {
+            HStack(spacing: LayoutSpacing.regular) {
                 Text(Strings.Settings.subtitleStyleDescription)
                     .font(.calloutText)
                     .foregroundStyle(.secondary)
@@ -54,7 +54,7 @@ struct SubtitleStyleSettings: View {
     }
 
     private func row<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 15) {
+        HStack(spacing: LayoutSpacing.regular) {
             Text(label)
                 .foregroundStyle(.white)
                 .font(.heading)
@@ -105,9 +105,9 @@ private struct SubtitleStylePreview: View {
                 .bold(style.isBold)
                 .foregroundStyle(Color(rgb: style.textColor.rgb))
                 .modifier(SubtitleEdge(edge: style.edge))
-                .padding(.horizontal, 6)
+                .padding(.horizontal, LayoutSpacing.compact)
                 .background(backgroundColor)
-                .padding(.bottom, 16)
+                .padding(.bottom, LayoutSpacing.regular)
         }
         .frame(maxWidth: .infinity)
         .frame(height: frameHeight)

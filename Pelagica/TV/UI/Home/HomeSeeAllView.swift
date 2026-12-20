@@ -35,12 +35,12 @@ struct HomeSeeAllView: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 Text(title)
                     .font(.screenTitle)
                     .foregroundStyle(.white)
-                    .padding(.top, 60)
-                    .padding(.bottom, 32)
+                    .padding(.top, LayoutSpacing.page)
+                    .padding(.bottom, LayoutSpacing.large)
 
                 ScrollView {
                     PosterGrid(
@@ -53,7 +53,7 @@ struct HomeSeeAllView: View {
                         onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
                     )
                     .scrollClipDisabled()
-                    .padding(.bottom, 60)
+                    .padding(.bottom, LayoutSpacing.page)
                 }
             }
         }

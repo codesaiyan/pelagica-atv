@@ -15,7 +15,7 @@ struct PlayerControlsTrackMenusView: View {
     let onTogglePanel: (PlayerControlsOverlay.TrackPanel) -> Void
 
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: LayoutSpacing.section) {
             if audioStreams.count > 1 {
                 Button {
                     onTogglePanel(.audio)

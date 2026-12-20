@@ -13,7 +13,7 @@ struct ItemDetailFavoriteButton: View {
         Button {
             model.toggleFavorite()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: LayoutSpacing.snug) {
                 DetailRoundIcon(
                     systemImage: model.favoriteActionIcon,
                     isLoading: model.isUpdatingFavorite(itemID: model.item.id)

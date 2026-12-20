@@ -14,7 +14,7 @@ struct DetailSummaryHeader: View {
     let facts: DetailMediaFacts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             TitleLogoView(title: title, logoURL: logoURL, maxSize: LayoutMetrics.heroLogoMaxSize)
             if let secondaryLabel, media.type != .movie, media.type != .series {
                 Text(secondaryLabel)

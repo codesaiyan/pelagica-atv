@@ -14,7 +14,7 @@ struct EpisodeArtworkCaption: View {
     let reduceMotion: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
             Text(episode.detailEpisodeEyebrow)
                 .eyebrowStyle()
                 .foregroundStyle(.textTertiary)

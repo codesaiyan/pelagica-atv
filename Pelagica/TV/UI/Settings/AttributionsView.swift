@@ -10,12 +10,12 @@ struct AttributionsView: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 40) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.xLarge) {
                 Text(Strings.Settings.attributionsTitle)
                     .font(.screenTitle)
                     .foregroundStyle(.white)
 
-                HStack(spacing: 28) {
+                HStack(spacing: LayoutSpacing.section) {
                     Image("tmdb")
                         .resizable()
                         .scaledToFit()
@@ -27,8 +27,8 @@ struct AttributionsView: View {
 
                     Spacer()
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 24)
+                .padding(.horizontal, LayoutSpacing.section)
+                .padding(.vertical, LayoutSpacing.section)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
 
                 NavigationLink {
@@ -39,7 +39,7 @@ struct AttributionsView: View {
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
                 .frame(maxWidth: 480)
             }
-            .padding(60)
+            .padding(LayoutSpacing.page)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }

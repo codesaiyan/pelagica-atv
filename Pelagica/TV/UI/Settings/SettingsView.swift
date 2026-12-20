@@ -59,7 +59,7 @@ struct AppIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 12) {
+            VStack(spacing: LayoutSpacing.medium) {
                 Image(icon.assetName)
                     .resizable()
                     .scaledToFill()
@@ -84,14 +84,14 @@ struct SettingsSection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             Text(title)
                 .font(.sectionLabel)
                 .foregroundStyle(.secondary)
 
             content
-                .padding(.horizontal, 28)
-                .padding(.vertical, 24)
+                .padding(.horizontal, LayoutSpacing.section)
+                .padding(.vertical, LayoutSpacing.section)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
         }
         .frame(alignment: .leading)

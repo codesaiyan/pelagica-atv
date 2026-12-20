@@ -34,8 +34,8 @@ struct LibraryItemsView: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
+                HStack(spacing: LayoutSpacing.section) {
                     Text(title)
                         .font(.screenTitle)
                         .foregroundStyle(.white)
@@ -46,8 +46,8 @@ struct LibraryItemsView: View {
                         LibraryFilterMenu(watchFilter: $model.watchFilter)
                     }
                 }
-                .padding(.top, 60)
-                .padding(.bottom, 32)
+                .padding(.top, LayoutSpacing.page)
+                .padding(.bottom, LayoutSpacing.large)
                 .focusSection()
 
                 if let errorMessage = model.errorMessage {
@@ -69,7 +69,7 @@ struct LibraryItemsView: View {
                             onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
                         )
                         .scrollClipDisabled()
-                        .padding(.bottom, 60)
+                        .padding(.bottom, LayoutSpacing.page)
                     }
                 }
             }

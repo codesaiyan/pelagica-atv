@@ -7,7 +7,7 @@ import SwiftUI
 
 struct PelagicaHeader: View {
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: LayoutSpacing.regular) {
             PelagicaIcon(size: 64)
             Text("Pelagica")
                 .font(.screenTitle)
@@ -38,11 +38,11 @@ struct PelagicaScreen<Content: View>: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(spacing: 40) {
+            VStack(spacing: LayoutSpacing.xLarge) {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, 110)
+            .padding(.top, LayoutSpacing.topBarInset)
         }
     }
 }
@@ -97,10 +97,10 @@ struct PelagicaButtonStyle: ButtonStyle {
                 .font(.heading)
                 .lineLimit(1)
                 .foregroundStyle(foreground)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, LayoutSpacing.xLarge)
                 .frame(maxWidth: .infinity)
                 .frame(height: emphasis == .plain ? nil : 76)
-                .padding(.vertical, emphasis == .plain ? 16 : 0)
+                .padding(.vertical, emphasis == .plain ? LayoutSpacing.regular : LayoutSpacing.none)
                 .background {
                     if emphasis != .plain {
                         RoundedRectangle(cornerRadius: cornerRadius)
@@ -166,7 +166,7 @@ struct PelagicaToggleStyle: ToggleStyle {
         Button {
             configuration.isOn.toggle()
         } label: {
-            HStack(spacing: 24) {
+            HStack(spacing: LayoutSpacing.section) {
                 configuration.label
                     .font(.heading)
                     .foregroundStyle(.white)
@@ -193,8 +193,8 @@ struct PelagicaToggleStyle: ToggleStyle {
 
         var body: some View {
             configuration.label
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .padding(.horizontal, LayoutSpacing.roomy)
+                .padding(.vertical, LayoutSpacing.regular)
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .fill(Color.white.opacity(isFocused ? 0.08 : 0))

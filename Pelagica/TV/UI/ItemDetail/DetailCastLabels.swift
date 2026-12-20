@@ -14,7 +14,7 @@ struct DetailCastLabels: View {
     private let avatarSize = LayoutMetrics.castAvatarSize
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: LayoutSpacing.hairline) {
             Text(member.name)
                 .font(.cardTitle)
                 .foregroundStyle(.textPrimary.opacity(isFocused ? 1 : 0.45))

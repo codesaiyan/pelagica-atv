@@ -11,7 +11,7 @@ struct SettingsCacheSection: View {
     @State private var cacheBytes = 0
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: LayoutSpacing.roomy) {
             Text(cacheText)
                 .foregroundStyle(.secondary)
                 .font(.bodyRegular)

@@ -7,7 +7,7 @@ import SwiftUI
 
 struct SettingsAboutSection: View {
     var body: some View {
-        HStack(spacing: 15) {
+        HStack(spacing: LayoutSpacing.regular) {
             Text("\(Strings.Settings.versionLabel) \(appVersionString)")
                 .foregroundStyle(.white)
                 .font(.heading)

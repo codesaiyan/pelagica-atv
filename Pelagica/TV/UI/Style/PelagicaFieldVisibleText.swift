@@ -22,6 +22,6 @@ struct PelagicaFieldVisibleText: View {
         }
         .font(.inputText)
         .lineLimit(1)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, LayoutSpacing.section)
     }
 }

@@ -22,7 +22,7 @@ struct ProfileSelectView: View {
                 .foregroundStyle(.white)
 
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 48) {
+                HStack(alignment: .top, spacing: LayoutSpacing.xxLarge) {
                     ForEach(appState.profiles) { profile in
                         ProfileCard(
                             profile: profile,
@@ -41,8 +41,8 @@ struct ProfileSelectView: View {
                     }
                     .disabled(signingInID != nil)
                 }
-                .padding(.horizontal, 80)
-                .padding(.vertical, 30)
+                .padding(.horizontal, LayoutSpacing.screenEdge)
+                .padding(.vertical, LayoutSpacing.large)
             }
             .scrollClipDisabled()
             .defaultScrollAnchor(.center)
@@ -78,7 +78,7 @@ private struct ProfileCard: View {
     let onRemove: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: LayoutSpacing.regular) {
             Button(action: onSelect) {
                 ProfileAvatar(url: imageURL)
                     .frame(width: 200, height: 200)
@@ -95,7 +95,7 @@ private struct ProfileCard: View {
                 Button(Strings.Profiles.removeProfile, role: .destructive, action: onRemove)
             }
 
-            VStack(spacing: 4) {
+            VStack(spacing: LayoutSpacing.tight) {
                 Text(profile.userName)
                     .font(.heading)
                     .foregroundStyle(.white)
@@ -114,7 +114,7 @@ private struct AddProfileCard: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: LayoutSpacing.regular) {
             Button(action: action) {
                 Image(systemName: "plus")
                     .font(.iconLargeSemibold)

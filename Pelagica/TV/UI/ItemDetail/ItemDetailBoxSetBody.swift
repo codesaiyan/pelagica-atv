@@ -19,12 +19,12 @@ struct ItemDetailBoxSetBody: View {
         ZStack {
             PelagicaBackground()
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 Text(model.item.name ?? Strings.Common.noTitle)
                     .font(.screenTitle)
                     .foregroundStyle(.white)
-                    .padding(.top, 60)
-                    .padding(.bottom, 32)
+                    .padding(.top, LayoutSpacing.page)
+                    .padding(.bottom, LayoutSpacing.large)
 
                 ScrollView {
                     PosterGrid(
@@ -37,7 +37,7 @@ struct ItemDetailBoxSetBody: View {
                         onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
                     )
                     .scrollClipDisabled()
-                    .padding(.bottom, 60)
+                    .padding(.bottom, LayoutSpacing.page)
                 }
             }
         }
