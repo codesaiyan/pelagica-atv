@@ -56,14 +56,3 @@ struct PosterGrid: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 }
-
-private struct PosterSkeletonCard: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-            .fill(Color.white.opacity(0.06))
-            .frame(
-                width: PelagicaTheme.posterWidth,
-                height: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
-            )
-    }
-}

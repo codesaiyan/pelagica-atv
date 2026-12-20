@@ -145,22 +145,11 @@ This document lists places where the current code does not follow the repository
 
 ## File structure and tests
 
-### 24. Multiple top-level types in one file
+### 24. Multiple top-level types in one file (resolved)
 
 - Rule: break different types into separate Swift files.
-- Examples:
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailHero.swift` — 11 types
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailTheme.swift` — many types and extensions
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailCastSection.swift` — 7 types
-  - `Pelagica/TV/UI/Player/PlayerControlsOverlay.swift` — 6 types
-  - `Pelagica/TV/UI/ItemDetail/DetailArtwork.swift` — 5 types
-  - `Pelagica/TV/UI/ItemDetail/DetailProgressViews.swift` — 5 types
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailTrackPickers.swift` — 5 types
-  - `Pelagica/TV/UI/Settings/SettingsView.swift` — 5 types
-  - `Pelagica/Shared/Mirror/MirrorModels.swift` — 11 types
-  - `Pelagica/TV/UI/ItemDetail/ItemDetailBackdrop.swift` — 4 types
-  - `Pelagica/TV/UI/Favorites/FavoritesView.swift` — 3 types
-  - `Pelagica/Shared/Player/PlayerEngineController.swift` — 3 types
+- Split all multi-type files, including the listed examples, into one top-level type per file (144 new files).
+- Small nested helper types stay inside their parent type.
 
 ### 25. Core logic has little unit test coverage (partially resolved)
 

@@ -12,15 +12,6 @@ import JellyfinAPI
 
 // MARK: - Facts
 
-struct DetailMediaFacts: Equatable {
-    var tokens: [String]
-    var contentRating: String?
-
-    var isEmpty: Bool {
-        tokens.isEmpty && contentRating == nil
-    }
-}
-
 enum DetailFactsFormatter {
     static func facts(for item: BaseItemDto) -> DetailMediaFacts {
         var tokens: [String] = []
@@ -55,21 +46,6 @@ extension TimeInterval {
             return "\(hours)h \(remainingMinutes)m"
         }
         return "\(remainingMinutes)m"
-    }
-}
-
-enum RemainingTimeFormatter {
-    /// "23 min" without the label.
-    static func shortText(duration: TimeInterval?, viewOffset: TimeInterval?) -> String? {
-        guard let duration, let viewOffset, viewOffset > 0, duration > viewOffset else { return nil }
-        let minutes = max(1, Int(((duration - viewOffset) / 60).rounded()))
-        return Duration.seconds(minutes * 60)
-            .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
-    }
-
-    /// "23 min left".
-    static func text(duration: TimeInterval?, viewOffset: TimeInterval?) -> String? {
-        shortText(duration: duration, viewOffset: viewOffset).map { "\($0) left" }
     }
 }
 

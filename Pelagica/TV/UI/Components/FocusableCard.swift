@@ -5,14 +5,6 @@
 
 import SwiftUI
 
-/// How a card draws focus.
-enum CardFocusMode {
-    /// The platform's own tvOS focus effect, as Apple's apps use.
-    case system
-    /// Pelagica's own halo, for surfaces that need it.
-    case halo
-}
-
 /// A card that reports focus and a press. The default uses the system focus
 /// effect: tvOS lifts, lights and scales the card itself.
 struct FocusableCard<Content: View>: View {

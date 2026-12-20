@@ -16,14 +16,6 @@ struct LocalUserDataUpdate: Sendable {
     let nowInterval: TimeInterval
 }
 
-struct UserStateWriteRequest: Sendable {
-    let dtos: [BaseItemDto]
-    let resume: [BaseItemDto]
-    let sinceMillis: Int64
-    let nowMillis: Int64
-    let skip: Set<String>
-}
-
 nonisolated func applyLocalUserData(_ update: LocalUserDataUpdate, in database: Database) throws -> Bool {
     var changed = false
     if let isFavorite = update.isFavorite, try applyFavorite(isFavorite, update: update, in: database) {

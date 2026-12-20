@@ -8,13 +8,6 @@ import JellyfinAPI
 import Observation
 import SwiftUI
 
-enum MainTab: Hashable {
-    case home
-    case favorites
-    case search
-    case settings
-}
-
 @MainActor
 @Observable
 final class TabNavigationCoordinator {

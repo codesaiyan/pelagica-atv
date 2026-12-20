@@ -9,26 +9,6 @@
 
 import CoreGraphics
 
-enum HomeFocusDirection: Equatable {
-    case upward
-    case down
-    case left
-    case right
-}
-
-struct HomeFocusBoundaryState: Equatable {
-    var rowsActive: Bool
-    var canEnterRows: Bool
-    var canExitRows: Bool
-    var blockedDirection: HomeFocusDirection?
-}
-
-enum HomeFocusBoundaryDecision: Equatable {
-    case allow
-    case block
-    case handoff(rowsActive: Bool)
-}
-
 extension HomeFocusBoundaryState {
     func decision(
         fromHero: Bool,
@@ -49,58 +29,6 @@ extension HomeFocusBoundaryState {
         }
         return .allow
     }
-}
-
-enum HomeFocusBoundaryLogic {
-    /// Returns the rows-active state to hand off to, or nil when this input
-    /// is not a hero/rows boundary move.
-    static func boundaryHandoff(
-        state: HomeFocusBoundaryState,
-        focusedInHero: Bool,
-        focusedInRows: Bool,
-        heading: HomeFocusDirection
-    ) -> Bool? {
-        if state.blockedDirection == heading { return nil }
-        if !state.rowsActive, heading == .down, state.canEnterRows, focusedInHero {
-            return true
-        }
-        if state.rowsActive, heading == .upward, state.canExitRows, focusedInRows {
-            return false
-        }
-        return nil
-    }
-}
-
-struct HomeStageVisibility: Equatable {
-    let heroAlpha: CGFloat
-    let showcaseAlpha: CGFloat
-    let heroInteractive: Bool
-    let rowsInteractive: Bool
-
-    static func forRowsActive(_ rowsActive: Bool) -> Self {
-        Self(
-            heroAlpha: rowsActive ? 0 : 1,
-            showcaseAlpha: rowsActive ? 1 : 0,
-            heroInteractive: !rowsActive,
-            rowsInteractive: rowsActive
-        )
-    }
-}
-
-enum HomeRowMoveDecision: Equatable {
-    case handoffToStage
-    case block
-    case move(toRow: Int)
-}
-
-struct HomeRowMoveGeometry {
-    let windowMidX: CGFloat
-    let targetFrameMinX: CGFloat
-    let contentOffsetX: CGFloat
-    let horizontalInset: CGFloat
-    let itemWidth: CGFloat
-    let spacing: CGFloat
-    let itemCount: Int
 }
 
 enum HomeRowMoveLogic {

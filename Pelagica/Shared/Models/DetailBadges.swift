@@ -6,32 +6,6 @@
 import Foundation
 import JellyfinAPI
 
-enum DetailBadgeIcon {
-    case star
-    case award
-}
-
-enum DetailBadge {
-    case releaseYear
-    case releaseYearAndMonth
-    case releaseDate
-    case communityRating
-    case criticsRating
-    case playDuration
-    case playEnd
-    case seasonCount
-    case episodeCount
-    case ageRating
-    case episodeNumber
-    case duration
-    case videoQuality
-}
-
-struct DetailBadgeValue {
-    var text: String
-    var icon: DetailBadgeIcon?
-}
-
 enum DetailBadges {
     static let defaultBadges: [DetailBadge] = [.releaseYear, .communityRating, .episodeNumber]
 

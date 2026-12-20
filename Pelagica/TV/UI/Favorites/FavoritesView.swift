@@ -7,13 +7,6 @@ import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
 
-/// Route for the "See All" card of a favorites row.
-struct FavoritesSeeAllRoute: Hashable {
-    let title: String
-    /// Raw value, since `BaseItemKind` is not `Hashable`.
-    let type: String
-}
-
 /// Two home-style rows: favorite movies and favorite shows. A row hides when empty.
 struct FavoritesView: View {
     @Environment(AppState.self) private var appState
@@ -101,57 +94,6 @@ struct FavoritesView: View {
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             .focusSection()
-        }
-    }
-
-}
-
-/// Every favorite of one type as a grid, using the same SwiftUI poster cards as Home.
-struct FavoritesSeeAllView: View {
-    @Environment(AppState.self) private var appState
-    @Environment(TabNavigationCoordinator.self) private var navigation
-    @Environment(\.displayScale) private var displayScale
-    @State private var model: LibraryItemsModel
-
-    private let title: String
-
-    init(route: FavoritesSeeAllRoute) {
-        title = route.title
-        _model = State(wrappedValue: LibraryItemsModel(
-            query: .favorites(type: BaseItemKind(rawValue: route.type) ?? .movie)
-        ))
-    }
-
-    var body: some View {
-        ZStack {
-            PelagicaBackground()
-
-            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
-                Text(title)
-                    .font(.screenTitle)
-                    .foregroundStyle(.white)
-                    .padding(.top, LayoutSpacing.page)
-                    .padding(.bottom, LayoutSpacing.large)
-
-                ScrollView {
-                    PosterGrid(
-                        items: model.items,
-                        isLoadingMore: model.isLoadingMore,
-                        prefetchThreshold: model.prefetchThreshold,
-                        client: appState.client,
-                        displayScale: displayScale,
-                        onSelect: { navigation.openItem($0) },
-                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
-                    )
-                    .scrollClipDisabled()
-                    .padding(.bottom, LayoutSpacing.page)
-                }
-            }
-        }
-        .task {
-            model.bind(appState: appState)
-            model.displayScale = displayScale
-            await model.reload()
         }
     }
 

@@ -12,37 +12,6 @@ import Nuke
 import NukeUI
 import SwiftUI
 
-struct HomeCardFocus: Hashable {
-    let rowID: String
-    let index: Int
-}
-
-@MainActor
-private final class HomeCardCenters {
-    private var centers: [HomeCardFocus: CGFloat] = [:]
-
-    func center(for id: HomeCardFocus) -> CGFloat? {
-        centers[id]
-    }
-
-    func setCenter(_ center: CGFloat, for id: HomeCardFocus) {
-        centers[id] = center
-    }
-}
-
-private struct HomeCardCenterRecorder: ViewModifier {
-    let id: HomeCardFocus
-    let centers: HomeCardCenters
-
-    func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.frame(in: .global).midX
-        } action: { center in
-            centers.setCenter(center, for: id)
-        }
-    }
-}
-
 struct HomeRowsView: View {
     @Environment(AppState.self) private var appState
     @Environment(TabNavigationCoordinator.self) private var navigationCoordinator

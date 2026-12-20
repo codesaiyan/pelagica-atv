@@ -66,23 +66,6 @@ extension ShapeStyle where Self == Color {
 
 // MARK: - Motion
 
-enum Motion {
-    static let focus: Animation = .easeOut(duration: 0.12)
-    static let focusScale: Animation = .spring(response: 0.35, dampingFraction: 0.85)
-    static let crossfade: Animation = .easeInOut(duration: 0.2)
-    static let hero: Animation = .easeInOut(duration: 0.24)
-    static let panel: Animation = .smooth(duration: 0.3)
-    static let heroFocusDelay: Duration = .milliseconds(150)
-
-    private static let fades: [Animation] = [crossfade, hero]
-
-    /// Fades survive Reduce Motion; every other movement is dropped.
-    static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {
-        guard reduceMotion else { return animation }
-        return fades.contains(animation) ? animation : nil
-    }
-}
-
 // MARK: - Metrics
 
 enum LayoutMetrics {
@@ -121,47 +104,6 @@ enum LayoutMetrics {
     }
 }
 
-enum MediaCarouselLayout {
-    case portrait
-    case landscape
-}
-
-enum MediaArtworkMetrics {
-    static let compactCornerRadius: CGFloat = 12
-    static let cornerRadius: CGFloat = 14
-    static let largeDetailCornerRadius: CGFloat = 24
-}
-
-enum MediaArtworkStyle {
-    case compact
-    case standard
-    case largeDetail
-
-    var cornerRadius: CGFloat {
-        switch self {
-        case .compact: MediaArtworkMetrics.compactCornerRadius
-        case .standard: MediaArtworkMetrics.cornerRadius
-        case .largeDetail: MediaArtworkMetrics.largeDetailCornerRadius
-        }
-    }
-}
-
-private struct MediaArtworkStyleModifier: ViewModifier {
-    let style: MediaArtworkStyle
-    let borderColor: Color
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
-        content
-            .containerShape(shape)
-            .clipShape(shape)
-            .contentShape(shape)
-            .overlay {
-                shape.strokeBorder(borderColor, lineWidth: 1)
-            }
-    }
-}
-
 extension View {
     func mediaArtworkStyle(
         _ style: MediaArtworkStyle = .standard,
@@ -172,33 +114,6 @@ extension View {
 }
 
 // MARK: - Focus styles
-
-struct CardFocusStyle: ViewModifier {
-    static let focusedScale: CGFloat = 1.06
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let isFocused: Bool
-    var isPressed = false
-
-    func body(content: Content) -> some View {
-        content
-            .shadow(
-                color: .black.opacity(isFocused ? 0.45 : 0),
-                radius: isFocused ? 18 : 0,
-                y: isFocused ? 8 : 0
-            )
-            .animation(Motion.focus, value: isFocused)
-            .scaleEffect(scale)
-            .animation(Motion.animation(Motion.focusScale, reduceMotion: reduceMotion), value: scale)
-    }
-
-    private var scale: CGFloat {
-        guard !reduceMotion else { return 1 }
-        if isPressed { return 0.97 }
-        return isFocused ? Self.focusedScale : 1
-    }
-}
 
 extension View {
     func cardFocusStyle(isFocused: Bool, isPressed: Bool = false) -> some View {
@@ -212,32 +127,6 @@ extension View {
     /// Capsule of a selectable option, such as a season: white once selected.
     func chipAppearance(isSelected: Bool, isFocused: Bool = false) -> some View {
         modifier(ChipAppearance(isSelected: isSelected, isFocused: isFocused))
-    }
-}
-
-private struct ChipAppearance: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let isSelected: Bool
-    let isFocused: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .font(.facts.weight(.semibold))
-            .lineLimit(1)
-            .padding(.horizontal, LayoutSpacing.section)
-            .padding(.vertical, LayoutSpacing.close)
-            .foregroundStyle(isSelected ? Color.black : .textPrimary)
-            .background(background, in: Capsule(style: .continuous))
-            .contentShape(Capsule(style: .continuous))
-            .scaleEffect(isFocused && !reduceMotion ? CardFocusStyle.focusedScale : 1)
-            .animation(Motion.animation(Motion.focus, reduceMotion: reduceMotion), value: isFocused)
-            .animation(Motion.crossfade, value: isSelected)
-    }
-
-    private var background: Color {
-        if isSelected { return .white }
-        return isFocused ? .white.opacity(0.3) : .surfaceRaised
     }
 }
 

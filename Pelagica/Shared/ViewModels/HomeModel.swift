@@ -300,38 +300,3 @@ extension Optional where Wrapped == String {
         return self
     }
 }
-
-enum HomeRowKind {
-    case poster(detailText: (BaseItemDto) -> String)
-    case continueStyle(titleLine: ContinueWatchingTitleLine?, detailLines: [ContinueWatchingDetailLine]?)
-}
-
-struct HomeRow: Identifiable {
-    let title: String
-    let items: [BaseItemDto]
-    let kind: HomeRowKind
-    /// Set for library rows, so "See All" can load the full library.
-    var libraryID: String?
-    var collectionType: CollectionType?
-
-    /// Stable across cache and network refreshes, so focus stays on the same row.
-    var id: String {
-        if let libraryID { return "library-\(libraryID)" }
-        return "row-\(title)"
-    }
-
-    var isEmpty: Bool { items.isEmpty }
-}
-
-struct HomeSlot: Identifiable {
-    enum SkeletonKind {
-        case poster
-        case landscape
-    }
-
-    let id = UUID()
-    var rows: IdentifiedArrayOf<HomeRow> = []
-    var isLoading = true
-    var skeletonKind: SkeletonKind = .poster
-    var title: String?
-}

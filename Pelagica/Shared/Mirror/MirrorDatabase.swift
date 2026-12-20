@@ -10,16 +10,6 @@ import Foundation
 import GRDB
 import JellyfinAPI
 
-nonisolated enum MirrorLog {
-    static func error(_ error: Error) {
-        print("Pelagica mirror: \(error)")
-    }
-}
-
-nonisolated enum MirrorDatabaseError: Error {
-    case openFailed(String)
-}
-
 actor MirrorDatabase {
     let pool: DatabasePool
     var pendingLocalWrites: [String: Date] = [:]

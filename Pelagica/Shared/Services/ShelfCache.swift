@@ -6,15 +6,6 @@
 import Foundation
 import JellyfinAPI
 
-/// One home row as it is kept on disk: only what the row needs to draw.
-nonisolated struct CachedHomeRow: Codable {
-    let index: Int
-    let title: String
-    let items: [BaseItemDto]
-    let libraryID: String?
-    let collectionType: CollectionType?
-}
-
 /// The home rows from the last visit, so a cold launch draws them before the server answers.
 /// Nothing here is a source of truth: the network answer replaces it as soon as it lands.
 nonisolated enum ShelfCache {

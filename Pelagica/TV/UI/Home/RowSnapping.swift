@@ -10,12 +10,12 @@ import SwiftUI
 
 @MainActor
 final class RowSnapping {
-    fileprivate nonisolated static let contentSpace = "RowSnapping.content"
+    nonisolated static let contentSpace = "RowSnapping.content"
 
-    fileprivate var rowTops: [AnyHashable: CGFloat] = [:]
-    fileprivate var offset: CGFloat = 0
+    var rowTops: [AnyHashable: CGFloat] = [:]
+    var offset: CGFloat = 0
 
-    fileprivate func target(toward proposed: CGFloat, viewportHeight: CGFloat) -> CGFloat? {
+    func target(toward proposed: CGFloat, viewportHeight: CGFloat) -> CGFloat? {
         let tops = rowTops.values.sorted()
         guard let current = tops.indices.min(by: { abs(tops[$0] - offset) < abs(tops[$1] - offset) }) else {
             return nil
@@ -39,19 +39,6 @@ final class RowSnapping {
     }
 }
 
-private struct RowSnappingBehavior: ScrollTargetBehavior {
-    let snapping: RowSnapping
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        MainActor.assumeIsolated {
-            let proposed = target.rect.minY
-            if let top = snapping.target(toward: proposed, viewportHeight: context.containerSize.height) {
-                target.rect.origin.y = top
-            }
-        }
-    }
-}
-
 extension View {
     func snapsToRows(_ snapping: RowSnapping) -> some View {
         scrollTargetBehavior(RowSnappingBehavior(snapping: snapping))
@@ -68,22 +55,5 @@ extension View {
 
     func snappingRow(_ id: some Hashable, in snapping: RowSnapping) -> some View {
         modifier(SnappingRow(id: AnyHashable(id), snapping: snapping))
-    }
-}
-
-private struct SnappingRow: ViewModifier {
-    let id: AnyHashable
-    let snapping: RowSnapping
-
-    @State private var top: CGFloat?
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(RowSnapping.contentSpace)).minY } action: {
-                top = $0
-                snapping.rowTops[id] = $0
-            }
-            .onAppear { snapping.rowTops[id] = top }
-            .onDisappear { snapping.rowTops[id] = nil }
     }
 }

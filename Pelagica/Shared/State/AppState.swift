@@ -9,36 +9,6 @@ import IdentifiedCollections
 import JellyfinAPI
 import Observation
 
-struct DiscoveredServer: Hashable {
-    let name: String
-    let url: URL
-}
-
-enum AuthRoute: Hashable {
-    case loginMethod(DiscoveredServer)
-    case login(DiscoveredServer)
-    case quickConnect(DiscoveredServer)
-}
-
-enum ConnectionError: LocalizedError {
-    case invalidAddress
-    case noAccessToken
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidAddress:
-            "Enter a valid server address."
-        case .noAccessToken:
-            "The server did not return an access token."
-        }
-    }
-}
-
-struct QuickConnectInitResult: Hashable {
-    let code: String
-    let secret: String
-}
-
 @MainActor
 @Observable
 final class AppState {
