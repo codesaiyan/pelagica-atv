@@ -86,7 +86,7 @@ struct HomeRowsView: View {
         VStack(alignment: .leading, spacing: 8) {
             if !row.title.isEmpty {
                 Text(row.title)
-                    .font(.system(size: PelagicaTheme.rowHeadingSize, weight: .bold))
+                    .font(.rowHeading)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.leading, leadingInset)

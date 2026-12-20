@@ -14,7 +14,7 @@ struct SettingsCacheSection: View {
         HStack(spacing: 20) {
             Text(cacheText)
                 .foregroundStyle(.secondary)
-                .font(.system(size: 24))
+                .font(.bodyRegular)
 
             Spacer()
 

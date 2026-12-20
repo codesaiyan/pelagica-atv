@@ -20,7 +20,7 @@ struct PelagicaFieldVisibleText: View {
                     .foregroundStyle(Color.white)
             }
         }
-        .font(.system(size: 28))
+        .font(.inputText)
         .lineLimit(1)
         .padding(.horizontal, 24)
     }

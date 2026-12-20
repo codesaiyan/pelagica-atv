@@ -10,7 +10,7 @@ struct PelagicaHeader: View {
         VStack(spacing: 16) {
             PelagicaIcon(size: 64)
             Text("Pelagica")
-                .font(.system(size: 40, weight: .bold))
+                .font(.screenTitle)
                 .foregroundStyle(.white)
         }
     }
@@ -94,7 +94,7 @@ struct PelagicaButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
                 .lineLimit(1)
                 .foregroundStyle(foreground)
                 .padding(.horizontal, 40)
@@ -168,7 +168,7 @@ struct PelagicaToggleStyle: ToggleStyle {
         } label: {
             HStack(spacing: 24) {
                 configuration.label
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.heading)
                     .foregroundStyle(.white)
 
                 Spacer()

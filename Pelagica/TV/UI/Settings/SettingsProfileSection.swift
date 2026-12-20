@@ -17,7 +17,7 @@ struct SettingsProfileSection: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(appState.currentUser?.name ?? Strings.Sidebar.unknownUser)
                     .foregroundStyle(.white)
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.screenHeading)
                     .lineLimit(1)
 
                 Text(

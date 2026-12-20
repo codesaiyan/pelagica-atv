@@ -15,7 +15,7 @@ struct DetailRatingIconView: View {
         case .community:
             Image(systemName: "star.fill")
                 .foregroundStyle(.yellow)
-                .font(.system(size: iconHeight))
+                .font(.icon(size: iconHeight))
         case let .critics(value):
             let fresh = value >= 60
             Image(fresh ? "RatingTomatoFresh" : "RatingTomatoRotten")

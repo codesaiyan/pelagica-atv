@@ -19,7 +19,7 @@ struct PersonDetailFilmographySection: View {
         if model.isLoadingFilmography || !model.filmography.isEmpty {
             VStack(alignment: .leading, spacing: 24) {
                 Text(Strings.Item.filmography)
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.screenHeading)
                     .foregroundStyle(.white)
 
                 PosterGrid(

@@ -14,15 +14,15 @@ struct SearchEmptyState: View {
     var body: some View {
         VStack(spacing: 24) {
             Image(systemName: icon)
-                .font(.system(size: 64))
+                .font(.iconLarge)
                 .foregroundStyle(.white.opacity(0.3))
 
             Text(title)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
                 .foregroundStyle(.white)
 
             Text(message)
-                .font(.system(size: 20))
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

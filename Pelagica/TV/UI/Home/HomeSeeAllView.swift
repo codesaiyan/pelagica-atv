@@ -37,7 +37,7 @@ struct HomeSeeAllView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
                     .foregroundStyle(.white)
                     .padding(.top, 60)
                     .padding(.bottom, 32)

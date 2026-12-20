@@ -14,7 +14,7 @@ struct DetailRoundIcon: View {
     var body: some View {
         ZStack {
             Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.iconMedium)
                 .opacity(isLoading ? 0 : 1)
             if isLoading {
                 ProgressView()

@@ -47,7 +47,7 @@ struct PlaybackInfoPanel: View {
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(section.title.uppercased())
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.microBadge)
                         .foregroundStyle(.white.opacity(0.55))
                     ForEach(section.rows) { row in
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -59,7 +59,7 @@ struct PlaybackInfoPanel: View {
                                 .lineLimit(2)
                                 .frame(width: 330, alignment: .leading)
                         }
-                        .font(.system(size: 17, weight: .medium).monospacedDigit())
+                        .font(.metricValue)
                     }
                 }
             }

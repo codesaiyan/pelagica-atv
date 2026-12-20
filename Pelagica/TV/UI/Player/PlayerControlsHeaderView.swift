@@ -13,13 +13,13 @@ struct PlayerControlsHeaderView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let subtitle {
                 Text(title)
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(.subheading)
                     .foregroundStyle(.white.opacity(0.7))
                 Text(subtitle)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
             } else {
                 Text(title)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
             }
         }
         .foregroundStyle(.white)

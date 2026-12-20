@@ -12,7 +12,7 @@ struct AttributionsView: View {
 
             VStack(alignment: .leading, spacing: 40) {
                 Text(Strings.Settings.attributionsTitle)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
                     .foregroundStyle(.white)
 
                 HStack(spacing: 28) {
@@ -23,7 +23,7 @@ struct AttributionsView: View {
 
                     Text(Strings.Settings.tmdbAttribution)
                         .foregroundStyle(.secondary)
-                        .font(.system(size: 24))
+                        .font(.bodyRegular)
 
                     Spacer()
                 }

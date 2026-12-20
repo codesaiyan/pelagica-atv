@@ -10,48 +10,6 @@ import SwiftUI
 
 // MARK: - Typography
 
-extension Font {
-    static var heroTitle: Font {
-        .system(size: 56, weight: .bold)
-    }
-
-    static var sectionTitle: Font {
-        .system(size: 36, weight: .semibold)
-    }
-
-    static var tileTitle: Font {
-        .system(size: 38, weight: .bold)
-    }
-
-    static var rowTitle: Font {
-        .system(size: 30, weight: .semibold)
-    }
-
-    static var cardTitle: Font {
-        .system(size: 24, weight: .medium)
-    }
-
-    static var cardMetadata: Font {
-        .system(size: 20, weight: .regular)
-    }
-
-    static var bodyText: Font {
-        .system(size: 26, weight: .regular)
-    }
-
-    static var facts: Font {
-        .system(size: 24, weight: .regular)
-    }
-
-    static var eyebrow: Font {
-        .system(size: 18, weight: .semibold)
-    }
-
-    static var badge: Font {
-        .system(size: 18, weight: .bold)
-    }
-}
-
 extension View {
     func eyebrowStyle() -> some View {
         font(.eyebrow).tracking(1.2).textCase(.uppercase)

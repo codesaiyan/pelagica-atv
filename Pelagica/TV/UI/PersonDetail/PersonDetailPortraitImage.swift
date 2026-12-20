@@ -18,7 +18,7 @@ struct PersonDetailPortraitImage: View {
                     SkeletonView()
                         .opacity(state.image == nil && state.error == nil && !model.hasNoPortrait ? 1 : 0)
                     Image(systemName: "person")
-                        .font(.system(size: 64))
+                        .font(.iconLarge)
                         .foregroundStyle(.white.opacity(0.3))
                         .opacity(state.error != nil || model.hasNoPortrait ? 1 : 0)
                     if let image = state.image {

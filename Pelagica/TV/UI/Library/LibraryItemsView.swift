@@ -37,7 +37,7 @@ struct LibraryItemsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 24) {
                     Text(title)
-                        .font(.system(size: 40, weight: .bold))
+                        .font(.screenTitle)
                         .foregroundStyle(.white)
 
                     Spacer()

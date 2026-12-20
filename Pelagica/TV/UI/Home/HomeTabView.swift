@@ -77,13 +77,13 @@ struct HomeTabView: View {
                     )
                 } else {
                     Text("Nothing to show")
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.heading)
                         .foregroundStyle(.secondary)
                 }
 
                 if model.serverUnreachable {
                     Text("The server is not answering. Some rows are missing.")
-                        .font(.system(size: 22, weight: .medium))
+                        .font(.noticeText)
                         .foregroundStyle(.secondary)
                         .padding(.leading, contentLeading)
                         .padding(.top, 40)

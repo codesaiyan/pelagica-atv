@@ -73,7 +73,7 @@ struct FavoritesView: View {
             : nil
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: PelagicaTheme.rowHeadingSize, weight: .bold))
+                .font(.rowHeading)
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .padding(.horizontal, PelagicaTheme.screenInset)
@@ -128,7 +128,7 @@ struct FavoritesSeeAllView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
                     .foregroundStyle(.white)
                     .padding(.top, 60)
                     .padding(.bottom, 32)

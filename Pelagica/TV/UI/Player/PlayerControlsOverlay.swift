@@ -301,7 +301,7 @@ struct ScrubberBar: View {
                 Spacer()
                 Text("-" + Self.format(max(0, durationSeconds - displayedSeconds)))
             }
-            .font(.system(size: 22, weight: .medium).monospacedDigit())
+            .font(.timecode)
             .foregroundStyle(.white.opacity(0.85))
         }
     }
@@ -349,7 +349,7 @@ private struct ScrubPreview: View {
             }
 
             Text(ScrubberBar.format(seconds))
-                .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                .font(.timecodeLarge)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
@@ -374,7 +374,7 @@ struct TrackOptionButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 24, weight: .medium))
+                .font(.cardTitle)
                 .foregroundStyle(isFocused ? .black : .white)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)

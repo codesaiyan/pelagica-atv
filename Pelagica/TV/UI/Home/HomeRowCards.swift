@@ -147,7 +147,7 @@ struct SeeAllCard: View {
                 RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
                     .fill(Color.white.opacity(0.06))
                 Image(systemName: "chevron.right.2")
-                    .font(.system(size: 56, weight: .semibold))
+                    .font(.iconExtraLarge)
                     .foregroundStyle(.white)
             }
             .frame(width: width, height: height)

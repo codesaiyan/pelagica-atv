@@ -135,7 +135,7 @@ struct WatchedBadge: View {
 
     var body: some View {
         Image(systemName: "checkmark")
-            .font(.system(size: size * 0.53, weight: .bold))
+            .font(.icon(size: size * 0.53, weight: .bold))
             .foregroundStyle(Color(white: 0.13))
             .frame(width: size, height: size)
             .background(PelagicaTheme.watchedGreen, in: .circle)

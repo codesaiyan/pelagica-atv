@@ -12,22 +12,22 @@ struct LibraryEmptyState: View {
     var body: some View {
         VStack(spacing: 24) {
             Image(systemName: "film.stack")
-                .font(.system(size: 64))
+                .font(.iconLarge)
                 .foregroundStyle(.white.opacity(0.3))
 
             Text(Strings.Library.noItemsTitle)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
                 .foregroundStyle(.white)
 
             Text(emptyMessage)
-                .font(.system(size: 20))
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
 
             Button {
                 onBack()
             } label: {
                 Text(Strings.Common.back)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.labelSmall)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)
             }

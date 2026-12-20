@@ -21,7 +21,7 @@ struct ItemDetailBoxSetBody: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(model.item.name ?? Strings.Common.noTitle)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
                     .foregroundStyle(.white)
                     .padding(.top, 60)
                     .padding(.bottom, 32)

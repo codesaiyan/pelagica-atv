@@ -27,7 +27,7 @@ struct PlayProgressIcon: View {
             }
 
             Image(systemName: "play.fill")
-                .font(.system(size: 18, weight: .semibold))
+                .font(.iconSmall)
         }
         .frame(width: 36, height: 36)
     }

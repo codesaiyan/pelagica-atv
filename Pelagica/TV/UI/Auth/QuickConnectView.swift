@@ -37,13 +37,13 @@ struct QuickConnectView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                         }
                         Text(code)
-                            .font(.system(size: 64, weight: .bold, design: .monospaced))
+                            .font(.codeLarge)
                             .tracking(20)
                             .foregroundStyle(.white)
                         Text(Strings.Login.quickConnectQrInstructions(server.url.absoluteString))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .font(.system(size: 24))
+                            .font(.bodyRegular)
                     }
                 }
                 Button {

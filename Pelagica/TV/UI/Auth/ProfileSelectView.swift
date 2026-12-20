@@ -18,7 +18,7 @@ struct ProfileSelectView: View {
             PelagicaHeader()
 
             Text(Strings.Profiles.whoIsWatching)
-                .font(.system(size: 34, weight: .semibold))
+                .font(.screenHeadingSemibold)
                 .foregroundStyle(.white)
 
             ScrollView(.horizontal) {
@@ -97,11 +97,11 @@ private struct ProfileCard: View {
 
             VStack(spacing: 4) {
                 Text(profile.userName)
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.heading)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(profile.serverName)
-                    .font(.system(size: 20))
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -117,7 +117,7 @@ private struct AddProfileCard: View {
         VStack(spacing: 16) {
             Button(action: action) {
                 Image(systemName: "plus")
-                    .font(.system(size: 64, weight: .semibold))
+                    .font(.iconLargeSemibold)
                     .foregroundStyle(.white.opacity(0.7))
                     .frame(width: 200, height: 200)
                     .background(Color.white.opacity(0.08), in: .circle)
@@ -128,7 +128,7 @@ private struct AddProfileCard: View {
             .buttonStyle(PelagicaCircleButtonStyle(diameter: 200))
 
             Text(Strings.Profiles.addProfile)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
                 .foregroundStyle(.white)
                 .frame(width: 240)
             // Keeps the label aligned with the profile cards' two-line captions.

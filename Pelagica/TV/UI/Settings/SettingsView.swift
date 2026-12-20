@@ -71,7 +71,7 @@ struct AppIconButton: View {
                     )
 
                 Text(icon.label)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.eyebrow)
                     .foregroundStyle(isSelected ? .white : .secondary)
             }
         }
@@ -86,7 +86,7 @@ struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 24, weight: .semibold))
+                .font(.sectionLabel)
                 .foregroundStyle(.secondary)
 
             content

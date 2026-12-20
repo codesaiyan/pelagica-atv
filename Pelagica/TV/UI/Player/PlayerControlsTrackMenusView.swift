@@ -45,7 +45,7 @@ struct PlayerControlsTrackMenusView: View {
                 .focused(focusedField, equals: .playbackInfo)
             }
         }
-        .font(.system(size: 24, weight: .semibold))
+        .font(.sectionLabel)
         .focusSection()
     }
 }

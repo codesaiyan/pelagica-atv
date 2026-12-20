@@ -32,7 +32,7 @@ struct PelagicaPicker<Value: Hashable>: View {
                 Text(selectedOption?.label ?? "")
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.iconMedium)
                     .foregroundStyle(.white.opacity(0.6))
             }
         }
@@ -61,7 +61,7 @@ private struct PelagicaPickerList<Value: Hashable>: View {
 
             VStack(alignment: .leading, spacing: 32) {
                 Text(title)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.screenTitle)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20)
 
@@ -116,7 +116,7 @@ private struct PelagicaPickerRowStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 28)
                 .frame(height: 76)

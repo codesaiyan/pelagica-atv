@@ -17,7 +17,7 @@ struct SettingsContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     Text(Strings.Settings.title)
-                        .font(.system(size: 40, weight: .bold))
+                        .font(.screenTitle)
                         .foregroundStyle(.white)
 
                     SettingsSection(title: Strings.Settings.accountSectionTitle) {

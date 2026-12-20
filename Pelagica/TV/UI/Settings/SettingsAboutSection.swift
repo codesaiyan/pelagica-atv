@@ -10,7 +10,7 @@ struct SettingsAboutSection: View {
         HStack(spacing: 15) {
             Text("\(Strings.Settings.versionLabel) \(appVersionString)")
                 .foregroundStyle(.white)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
 
             Spacer()
 

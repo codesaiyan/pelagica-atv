@@ -20,7 +20,7 @@ struct PersonDetailHeroSection: View {
 
             VStack(alignment: .leading, spacing: 24) {
                 Text(model.name)
-                    .font(.system(size: 56, weight: .bold))
+                    .font(.heroTitle)
                     .foregroundStyle(.white)
 
                 if !model.facts.isEmpty {
@@ -34,12 +34,12 @@ struct PersonDetailHeroSection: View {
                             }
                         }
                     }
-                    .font(.system(size: 24, weight: .medium))
+                    .font(.cardTitle)
                 }
 
                 if model.hasBiography, let overview = model.person?.overview {
                     Text(overview)
-                        .font(.system(size: 26))
+                        .font(.bodyText)
                         .foregroundStyle(.white)
                         .lineLimit(6)
                         .multilineTextAlignment(.leading)

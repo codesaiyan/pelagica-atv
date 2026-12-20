@@ -36,7 +36,7 @@ struct SubtitleStyleSettings: View {
 
             HStack(spacing: 15) {
                 Text(Strings.Settings.subtitleStyleDescription)
-                    .font(.system(size: 22))
+                    .font(.calloutText)
                     .foregroundStyle(.secondary)
 
                 Spacer()
@@ -57,7 +57,7 @@ struct SubtitleStyleSettings: View {
         HStack(spacing: 15) {
             Text(label)
                 .foregroundStyle(.white)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.heading)
 
             Spacer()
 

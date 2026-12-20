@@ -1,0 +1,72 @@
+//
+//  PelagicaTypography.swift
+//  Pelagica
+//
+//  One place for every font in the app. tvOS 26 has no user text-size setting
+//  and its built-in text styles are coarse (76, 57, 48, 38, 31, 29, 25, 23 pt),
+//  so these named tokens hold the 10-foot design scale. When tvOS text styles
+//  fit, only this file changes.
+//
+
+import SwiftUI
+
+extension Font {
+    // MARK: - Screen and headings
+
+    /// Screen titles, such as "Settings" or a library name.
+    static var screenTitle: Font { .system(size: 40, weight: .bold) }
+    /// Large section headings, such as a person or profile name.
+    static var screenHeading: Font { .system(size: 34, weight: .bold) }
+    /// Profile picker prompt.
+    static var screenHeadingSemibold: Font { .system(size: 34, weight: .semibold) }
+    /// Full-screen sheet titles.
+    static var sheetTitle: Font { .system(size: 48, weight: .bold) }
+    static var heroTitle: Font { .system(size: 56, weight: .bold) }
+    static var sectionTitle: Font { .system(size: 36, weight: .semibold) }
+    static var tileTitle: Font { .system(size: 38, weight: .bold) }
+    static var rowTitle: Font { .system(size: 30, weight: .semibold) }
+    /// Home row headings.
+    static var rowHeading: Font { .system(size: 30, weight: .bold) }
+
+    // MARK: - Text
+
+    /// Buttons, picker rows, empty states and prompts.
+    static var heading: Font { .system(size: 28, weight: .semibold) }
+    static var subheading: Font { .system(size: 26, weight: .semibold) }
+    static var inputText: Font { .system(size: 28, weight: .regular) }
+    static var bodyText: Font { .system(size: 26, weight: .regular) }
+    static var bodyRegular: Font { .system(size: 24, weight: .regular) }
+    static var facts: Font { .system(size: 24, weight: .regular) }
+    static var cardTitle: Font { .system(size: 24, weight: .medium) }
+    static var sectionLabel: Font { .system(size: 24, weight: .semibold) }
+    static var calloutText: Font { .system(size: 22, weight: .regular) }
+    static var noticeText: Font { .system(size: 22, weight: .medium) }
+    static var cardMetadata: Font { .system(size: 20, weight: .regular) }
+    static var bodySmall: Font { .system(size: 20, weight: .regular) }
+    static var labelSmall: Font { .system(size: 20, weight: .medium) }
+    static var eyebrow: Font { .system(size: 18, weight: .semibold) }
+    static var badge: Font { .system(size: 18, weight: .bold) }
+
+    // MARK: - Numbers and code
+
+    static var timecode: Font { .system(size: 22, weight: .medium).monospacedDigit() }
+    static var timecodeLarge: Font { .system(size: 26, weight: .semibold).monospacedDigit() }
+    static var metricValue: Font { .system(size: 17, weight: .medium).monospacedDigit() }
+    static var microBadge: Font { .system(size: 15, weight: .bold) }
+    static var code: Font { .system(size: 20).monospaced() }
+    static var codeLarge: Font { .system(size: 64, weight: .bold).monospaced() }
+
+    // MARK: - Icons
+
+    static var iconLarge: Font { .system(size: 64) }
+    static var iconLargeSemibold: Font { .system(size: 64, weight: .semibold) }
+    static var iconExtraLarge: Font { .system(size: 56, weight: .semibold) }
+    static var noticeIcon: Font { .system(size: 32) }
+    static var iconMedium: Font { .system(size: 22, weight: .semibold) }
+    static var iconSmall: Font { .system(size: 18, weight: .semibold) }
+
+    /// For glyphs sized from layout math, such as a centered placeholder or a badge check.
+    static func icon(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
+    }
+}

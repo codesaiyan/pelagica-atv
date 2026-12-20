@@ -10,7 +10,7 @@ struct DetailCastPlaceholder: View {
 
     var body: some View {
         Image(systemName: "person.fill")
-            .font(.system(size: avatarSize * 0.4))
+            .font(.icon(size: avatarSize * 0.4))
             .foregroundStyle(.textTertiary)
     }
 }

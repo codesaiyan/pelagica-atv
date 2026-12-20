@@ -117,11 +117,11 @@ This document lists places where the current code does not follow the repository
   - `PlayerControlsOverlay+Actions`: `header`, `transportBar`, `trackMenus`
   - `PelagicaStyle`: `visibleText`, `realField`
 
-### 19. Fixed font sizes instead of Dynamic Type
+### 19. Fixed font sizes instead of Dynamic Type (resolved with tvOS exception)
 
 - Rule: do not force specific font sizes. Prefer Dynamic Type.
-- 73 `.font(.system(size: ...))` uses in 25 view files.
-- Examples: `PlayerControlsOverlay.swift`, `QuickConnectView.swift`, `LibraryItemsView.swift`, `FavoritesView.swift`, `SearchTabView.swift`, `ProfileSelectView.swift`, `HomeHeroView.swift`, `HomeTabView.swift`, `ItemDetailView.swift`, `PersonDetailView.swift`, `SettingsView.swift`, `LicensesView.swift`, `PelagicaTheme.swift`, `PelagicaPicker.swift`, and `PelagicaStyle.swift`.
+- All view font sizes now use named tokens in `Pelagica/TV/UI/Style/PelagicaTypography.swift`; no `.font(.system(size: ...))` call remains in views.
+- tvOS 26 has no user text-size setting and its built-in text styles are coarse (measured on the simulator: 76, 57, 48, 38, 31, 29, 25, 23 pt). The tokens keep the 10-foot design scale. When tvOS text styles fit, only the typography file changes.
 
 ### 20. Hard-coded padding and stack spacing
 

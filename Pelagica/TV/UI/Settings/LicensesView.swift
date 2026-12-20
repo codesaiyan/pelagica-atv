@@ -16,11 +16,11 @@ struct LicensesView: View {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(Strings.Settings.openSourceLicensesTitle)
-                            .font(.system(size: 40, weight: .bold))
+                            .font(.screenTitle)
                             .foregroundStyle(.white)
 
                         Text(Strings.Settings.pelagicaLicenseNotice("GPL-3.0", "github.com/PelagicaApp/pelagica-atv"))
-                            .font(.system(size: 22))
+                            .font(.calloutText)
                             .foregroundStyle(.secondary)
                     }
 
@@ -75,11 +75,11 @@ private struct LicenseDetailView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(license.name)
-                        .font(.system(size: 40, weight: .bold))
+                        .font(.screenTitle)
                         .foregroundStyle(.white)
 
                     Text("\(license.license) ⋅ \(license.url)")
-                        .font(.system(size: 22))
+                        .font(.calloutText)
                         .foregroundStyle(.secondary)
                 }
 
@@ -97,7 +97,7 @@ private struct LicenseTextView: View {
     var body: some View {
         ScrollView {
             Text(text)
-                .font(.system(size: 20, design: .monospaced))
+                .font(.code)
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
