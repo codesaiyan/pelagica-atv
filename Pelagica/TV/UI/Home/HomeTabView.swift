@@ -72,6 +72,7 @@ struct HomeTabView: View {
                         autoAdvanceStartedAt: autoAdvanceStartedAt,
                         autoAdvanceKey: autoAdvanceKey,
                         onOpenDetails: { slide in navigationCoordinator.openItem(slide) },
+                        onPrevious: { showSlide(at: currentIndex - 1) },
                         onAdvance: { showSlide(at: currentIndex + 1) },
                         onAutoAdvance: { await autoAdvance() }
                     )
@@ -134,7 +135,7 @@ struct HomeTabView: View {
             case .leftGuard:
                 guard previous != .leftGuard else { return }
                 showSlide(at: currentIndex - 1)
-                focusedHeroButton = .details
+                focusedHeroButton = .previous
             case .rightGuard:
                 guard previous != .rightGuard else { return }
                 showSlide(at: currentIndex + 1)

@@ -17,6 +17,7 @@ import SwiftUI
 // MARK: - Actions
 
 struct HomeHeroActionsView: View {
+    @Namespace private var actionsNamespace
     let model: MediaBarModel
     let showFavoriteButton: Bool
     let itemCount: Int
@@ -24,10 +25,13 @@ struct HomeHeroActionsView: View {
     let focusedButton: FocusState<HomeHeroButton?>.Binding
     let autoAdvanceStartedAt: Date?
     let onOpenDetails: () -> Void
+    let onPrevious: () -> Void
     let onAdvance: () -> Void
 
     private var buttons: [HomeHeroButton] {
-        var result: [HomeHeroButton] = [.details]
+        var result: [HomeHeroButton] = []
+        if itemCount > 1 { result.append(.previous) }
+        result.append(.details)
         if showFavoriteButton { result.append(.watchlist) }
         if itemCount > 1 { result.append(.next) }
         return result
@@ -44,6 +48,7 @@ struct HomeHeroActionsView: View {
                 }
                 focusGuard(.rightGuard)
             }
+            .focusScope(actionsNamespace)
             .focusSection()
 
             if itemCount > 1 {
@@ -70,10 +75,17 @@ struct HomeHeroActionsView: View {
     @ViewBuilder
     private func buttonView(_ button: HomeHeroButton) -> some View {
         switch button {
+        case .previous:
+            heroPill(.previous, action: onPrevious) {
+                Label(Strings.Home.previousSlide, systemImage: "chevron.backward")
+                    .labelStyle(.iconOnly)
+            }
+
         case .details:
             heroPill(.details, action: onOpenDetails) {
                 Label(Strings.Home.details, systemImage: "info.circle")
             }
+            .prefersDefaultFocus(true, in: actionsNamespace)
 
         case .watchlist:
             heroPill(.watchlist, action: model.toggleFavorite) {
@@ -81,12 +93,14 @@ struct HomeHeroActionsView: View {
                     model.isFavorite ? Strings.Home.inWatchlist : Strings.Home.watchlist,
                     systemImage: model.isFavorite ? "heart.fill" : "heart"
                 )
+                .labelStyle(.iconOnly)
             }
             .disabled(model.isTogglingFavorite)
 
         case .next:
             heroPill(.next, action: onAdvance) {
                 Label(Strings.Home.nextSlide, systemImage: "chevron.forward")
+                    .labelStyle(.iconOnly)
             }
 
         case .leftGuard, .rightGuard:

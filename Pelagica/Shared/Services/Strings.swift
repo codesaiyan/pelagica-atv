@@ -34,6 +34,7 @@ nonisolated enum Strings {
         static let playNow = "Play"
         static let watchlist = "Watchlist"
         static let inWatchlist = "In Watchlist"
+        static let previousSlide = "Previous"
         static let nextSlide = "Next"
         static func progressWatched(_ percent: Any) -> String {
             "\(percent)% watched"

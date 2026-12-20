@@ -10,6 +10,7 @@ import NukeUI
 import SwiftUI
 
 enum HomeHeroButton: Hashable {
+    case previous
     case details
     case watchlist
     case next

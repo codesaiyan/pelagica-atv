@@ -23,6 +23,7 @@ struct HomeHeroLayout: View {
     let autoAdvanceStartedAt: Date?
     let autoAdvanceKey: HomeAutoAdvanceKey
     let onOpenDetails: (BaseItemDto) -> Void
+    let onPrevious: () -> Void
     let onAdvance: () -> Void
     let onAutoAdvance: @MainActor () async -> Void
 
@@ -85,6 +86,7 @@ struct HomeHeroLayout: View {
             onOpenDetails: {
                 onOpenDetails(slide)
             },
+            onPrevious: onPrevious,
             onAdvance: onAdvance
         )
         // A mask, not opacity: the pills still take focus while hidden in browsing.

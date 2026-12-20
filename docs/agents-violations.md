@@ -77,7 +77,7 @@ This document lists places where the current code does not follow the repository
 
 ### 13. Icon-only button labels (resolved)
 
-- Hero pill buttons now show Labels with text and system images.
+  - Hero pill buttons use Labels. Details shows text with its icon. Watchlist, previous and next are icon-only with accessibility labels.
   - Detail action buttons now show text beside their icons.
   - App icon buttons now include their label text inside the button.
   - Exception: the player's round glass buttons (audio, subtitles, playback info) follow the tvOS system player style. They are icon-only with an accessibility label.
