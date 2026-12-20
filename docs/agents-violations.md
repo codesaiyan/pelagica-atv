@@ -80,9 +80,10 @@ This document lists places where the current code does not follow the repository
 - Detail action buttons now show text beside their icons.
 - App icon buttons now include their label text inside the button.
 
-### 14. `GeometryReader` (resolved)
+### 14. `GeometryReader` (one exception remains)
 
 - Replaced container-size reads with `onGeometryChange`, `Canvas`, `containerRelativeFrame`, and known render sizes.
+- `HomeTabView.heroLayout` keeps `GeometryReader`. The `onGeometryChange` version left the size at zero on first layout and hid the hero.
 
 ### 15. `ForEach` converts `enumerated()` to an array (resolved)
 
