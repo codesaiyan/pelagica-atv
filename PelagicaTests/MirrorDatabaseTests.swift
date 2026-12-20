@@ -1,0 +1,126 @@
+import Foundation
+import JellyfinAPI
+import Testing
+@testable import Pelagica
+
+struct MirrorDatabaseTests {
+    private func makeDatabase() throws -> (MirrorDatabase, UUID) {
+        let id = UUID()
+        let database = try MirrorDatabase(profileID: id)
+        return (database, id)
+    }
+
+    @Test func testMetaReadWriteClear() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let missing = await database.meta("missing")
+        #expect(missing == nil)
+        await database.setMeta("key", "value")
+        let value = await database.meta("key")
+        #expect(value == "value")
+        await database.setMeta("key", "other")
+        let updated = await database.meta("key")
+        #expect(updated == "other")
+        await database.clearMeta("key")
+        let cleared = await database.meta("key")
+        #expect(cleared == nil)
+    }
+
+    @Test func testViewsAndReadiness() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let readyInitially = await database.isReady()
+        #expect(!readyInitially)
+
+        let movies = MirrorView(
+            id: "lib-movies",
+            name: "Movies",
+            collectionType: "movies",
+            itemType: "CollectionFolder",
+            sortIndex: 0
+        )
+        let tvLibrary = MirrorView(
+            id: "lib-tv",
+            name: "TV",
+            collectionType: "tvshows",
+            itemType: "CollectionFolder",
+            sortIndex: 1
+        )
+        let firstChange = await database.replaceViews([movies])
+        #expect(firstChange)
+        let sameChange = await database.replaceViews([movies])
+        #expect(!sameChange)
+        _ = await database.replaceViews([movies, tvLibrary])
+
+        let views = await database.views()
+        #expect(views.map(\.id) == ["lib-movies", "lib-tv"])
+        #expect(views.first?.collection == .movies)
+        #expect(views.first?.rootItemKind == .movie)
+        #expect(views.first?.isSupportedLibrary == true)
+
+        await database.setMeta("last_views_sync", "1")
+        let readyWithoutItems = await database.isReady()
+        #expect(!readyWithoutItems)
+
+        let movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
+        let record = try #require(MirrorItemRecord(dto: movie, libraryID: "lib-movies"))
+        let inserted = await database.upsert([record], fetchStartedAt: Date())
+        #expect(inserted)
+        let ready = await database.isReady()
+        #expect(ready)
+
+        let librarySynced = await database.isLibrarySynced("lib-movies")
+        #expect(!librarySynced)
+        let favoritesSynced = await database.isFavoritesSynced()
+        #expect(!favoritesSynced)
+    }
+
+    @Test func testDeferredIndexesBuildOnce() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let first = await database.ensureDeferredIndexes()
+        #expect(first)
+        let second = await database.ensureDeferredIndexes()
+        #expect(!second)
+    }
+
+    @Test func testLocalUserDataWritesUpdateLeafState() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
+        let record = try #require(MirrorItemRecord(dto: movie, libraryID: "lib-movies"))
+        let inserted = await database.upsert([record], fetchStartedAt: Date())
+        #expect(inserted)
+
+        await database.markLocalUserData(itemID: "movie-1", isPlayed: true)
+        let afterPlayed = await database.localLeafState()
+        #expect(afterPlayed.played.contains("movie-1"))
+        #expect(!afterPlayed.inProgress.contains("movie-1"))
+        #expect(afterPlayed.known.contains("movie-1"))
+
+        await database.markLocalUserData(itemID: "movie-1", isPlayed: false, playbackPositionTicks: 120)
+        let afterProgress = await database.localLeafState()
+        #expect(!afterProgress.played.contains("movie-1"))
+        #expect(afterProgress.inProgress.contains("movie-1"))
+
+        let touched = await database.applyUserData([
+            UserItemDataDto(key: "movie-1", playbackPositionTicks: 240)
+        ])
+        #expect(touched == ["movie-1"])
+
+        let pending = await database.pendingLocalWriteIDs()
+        #expect(pending.contains("movie-1"))
+
+        let item = await database.item(id: "movie-1")
+        #expect(item?.id == "movie-1")
+
+        let parents = await database.parentIDs(for: ["movie-1"])
+        #expect(parents.isEmpty)
+        let ids = await database.libraryIDs(for: ["movie-1"])
+        #expect(ids["movie-1"] == "lib-movies")
+    }
+}

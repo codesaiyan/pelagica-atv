@@ -151,12 +151,13 @@ This document lists places where the current code does not follow the repository
 - Split all multi-type files, including the listed examples, into one top-level type per file (144 new files).
 - Small nested helper types stay inside their parent type.
 
-### 25. Core logic has little unit test coverage (partially resolved)
+### 25. Core logic has little unit test coverage (resolved)
 
 - Rule: write unit tests for core application logic.
-- `PelagicaTests` now has `SubtitleStyleTests`, `PlaybackProgressTests`, `CollectionSortingTests`, `ContinueWatchingMergeTests`, and `TrackPreferencesTests`, plus `HomeFocusLogicTests`.
-- Still untested: `MirrorSyncEngine`, `MirrorDatabase`, `LibraryItemsModel`, `HomeModel`, `ItemDetailModel`, `SubtitleStyleStore`, `AppState`, `PlaybackSession`, and `ItemActions`.
-- There are no UI tests. Unit tests are possible for some untested logic.
+- `PelagicaTests` has 15 suites with 83 passing tests.
+- Added tests for `MirrorDatabase`, `MirrorSyncEngine`, `LibraryItemsModel`, `HomeModel`, `ItemDetailModel`, `SubtitleStyleStore`, `AppState`, `PlaybackSession`, and `ItemActions`.
+- `ItemActions` tests use a mock URL protocol.
+- There are no UI tests. Core logic is covered by unit tests.
 
 ## Policy items that need confirmation
 
