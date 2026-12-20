@@ -99,6 +99,32 @@ Your code must always adhere to Apple's Human Interface Guidelines and App Revie
 - Add code comments and documentation comments as needed, especially for mirror sync, caching, and tvOS exceptions.
 - `docs/agents-violations.md` records the AGENTS.md rule audit and justified tvOS exceptions. Keep it in sync when adding a new exception.
 
+## Build and deploy
+
+- Always build the code after a change and deploy it to the booted tvOS simulator shown in Device Hub.
+- Use these commands from the repository root:
+
+```bash
+# Build for the booted tvOS simulator.
+xcodebuild -project Pelagica.xcodeproj -scheme Pelagica \
+  -destination 'generic/platform=tvOS Simulator' \
+  build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+
+# Find the built app.
+APP_PATH=$(xcodebuild -project Pelagica.xcodeproj -scheme Pelagica \
+  -destination 'generic/platform=tvOS Simulator' \
+  -showBuildSettings CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES 2>/dev/null | \
+  awk '/ BUILT_PRODUCTS_DIR = /{dir=$3} / FULL_PRODUCT_NAME = /{name=$3} END{print dir"/"name}')
+
+# Stop the old app, install the new build, then launch it.
+xcrun simctl terminate booted app.pelagica.atv.Pelagica 2>/dev/null || true
+xcrun simctl install booted "$APP_PATH"
+xcrun simctl launch booted app.pelagica.atv.Pelagica
+```
+
+- Run `xcrun simctl list devices booted` to confirm a tvOS simulator is booted.
+- The arm64-only build avoids a link error from the arm64-only `libdovi.a` in the dependencies.
+
 ## Git instructions
 
 - If installed, make sure SwiftLint returns no warnings or errors before committing: `swiftlint lint Pelagica PelagicaTests`.
