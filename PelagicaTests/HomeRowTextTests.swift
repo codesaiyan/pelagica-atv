@@ -67,6 +67,68 @@ struct HomeRowTextTests {
         #expect(HomeRowText.detailLineText(for: item, lines: [.endsAt], now: now) == expected)
     }
 
+    @Test func titleLineHandlesMissingNamesAndEpisodeFields() {
+        let empty = BaseItemDto(id: "empty", type: .movie)
+        #expect(HomeRowText.titleLineText(for: empty, titleLine: .itemTitle) == Strings.Common.noTitle)
+        #expect(HomeRowText.titleLineText(for: empty, titleLine: .parentTitle) == Strings.Common.noTitle)
+        #expect(HomeRowText.titleLineText(for: empty, titleLine: .itemTitleWithEpisodeInfo) == Strings.Common.noTitle)
+
+        let named = BaseItemDto(id: "episode", name: "Episode", type: .episode)
+        #expect(HomeRowText.titleLineText(for: named, titleLine: .parentTitle) == "Episode")
+        #expect(HomeRowText.titleLineText(for: named, titleLine: .itemTitleWithEpisodeInfo) == "Episode")
+
+        let numbered = BaseItemDto(
+            id: "episode",
+            indexNumber: 2,
+            parentIndexNumber: 1,
+            seriesID: "series",
+            type: .episode
+        )
+        #expect(
+            HomeRowText.titleLineText(for: numbered, titleLine: .itemTitleWithEpisodeInfo)
+                == "S1:E2 - \(Strings.Common.noTitle)"
+        )
+    }
+
+    @Test func detailLinesSkipMissingFieldsAndKeepOrder() {
+        let empty = BaseItemDto(id: "movie", type: .movie)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(HomeRowText.detailLineText(for: empty, lines: nil, now: now) == "")
+        #expect(HomeRowText.detailLineText(
+            for: empty,
+            lines: [.progressPercentage, .timeRemaining, .endsAt, .episodeInfo, .parentTitle],
+            now: now
+        ) == "")
+        #expect(HomeRowText.detailLineText(for: empty, lines: [.none], now: now) == "")
+
+        var item = BaseItemDto(
+            id: "episode",
+            indexNumber: 4,
+            parentIndexNumber: 2,
+            type: .episode,
+            userData: UserItemDataDto(key: "episode", playbackPositionTicks: 3_600_000_000)
+        )
+        item.runTimeTicks = 10_800_000_000
+        #expect(
+            HomeRowText.detailLineText(for: item, lines: [.parentTitle, .episodeInfo, .none], now: now)
+                == "S2:E4"
+        )
+        #expect(HomeRowText.detailLineText(for: item, lines: [.progressPercentage], now: now) == "33% watched")
+    }
+
+    @Test func remainingTimeClampsWatchedOverRuntimeToZero() {
+        var item = BaseItemDto(
+            id: "movie",
+            type: .movie,
+            userData: UserItemDataDto(key: "movie", playbackPositionTicks: 7_200_000_000)
+        )
+        item.runTimeTicks = 3_600_000_000
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(HomeRowText.detailLineText(for: item, lines: [.timeRemaining], now: now) == "0m left")
+        let expectedEnd = Strings.Common.endsAt(now.formatted(date: .omitted, time: .shortened))
+        #expect(HomeRowText.detailLineText(for: item, lines: [.endsAt], now: now) == expectedEnd)
+    }
+
     @Test func readableTimeFormatsHoursAndMinutes() {
         #expect(HomeRowText.readableTime(ticks: 0) == "0m")
         #expect(HomeRowText.readableTime(ticks: 36_000_000_000) == "1h")

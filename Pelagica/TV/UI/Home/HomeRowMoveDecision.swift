@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-enum HomeRowMoveDecision: Equatable {
+nonisolated enum HomeRowMoveDecision: Equatable {
     case handoffToStage
     case block
     case move(toRow: Int)

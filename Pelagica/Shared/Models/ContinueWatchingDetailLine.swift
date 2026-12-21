@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum ContinueWatchingDetailLine {
+nonisolated enum ContinueWatchingDetailLine {
     case progressPercentage
     case timeRemaining
     case episodeInfo

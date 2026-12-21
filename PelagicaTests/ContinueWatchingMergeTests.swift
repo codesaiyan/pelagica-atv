@@ -3,7 +3,6 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
 struct ContinueWatchingMergeTests {
     @Test func testKeepsOneCardPerSeriesAndUsesNewestEpisode() {
         let old = episode(id: "old", seriesID: "series-a", playedAt: Date(timeIntervalSince1970: 10))
@@ -96,6 +95,64 @@ struct ContinueWatchingMergeTests {
         let merged = ContinueWatchingMerge.merge(resume: [older, newer], nextUp: [], limit: 10)
 
         #expect(merged.compactMap(\.id) == ["newer", "older"])
+    }
+
+    @Test func testEmptyAndNonPositiveLimitInputsReturnNothing() {
+        #expect(ContinueWatchingMerge.merge(resume: [], nextUp: [], limit: 10).isEmpty)
+        let item = BaseItemDto(id: "movie", type: .movie)
+        #expect(ContinueWatchingMerge.merge(resume: [item], nextUp: [item], limit: -1).isEmpty)
+        #expect(ContinueWatchingMerge.merge(resume: [], nextUp: [], limit: 0).isEmpty)
+    }
+
+    @Test func testLimitLargerThanCandidatesKeepsAllSorted() {
+        let older = BaseItemDto(
+            id: "older",
+            type: .movie,
+            userData: UserItemDataDto(key: "older", lastPlayedDate: Date(timeIntervalSince1970: 1))
+        )
+        let newer = BaseItemDto(
+            id: "newer",
+            type: .movie,
+            userData: UserItemDataDto(key: "newer", lastPlayedDate: Date(timeIntervalSince1970: 2))
+        )
+        let merged = ContinueWatchingMerge.merge(resume: [older, newer], nextUp: [], limit: 100)
+        #expect(merged.compactMap(\.id) == ["newer", "older"])
+    }
+
+    @Test func testDuplicateMovieKeepsNewestResumeItem() {
+        let older = BaseItemDto(
+            id: "movie",
+            type: .movie,
+            userData: UserItemDataDto(key: "movie", lastPlayedDate: Date(timeIntervalSince1970: 10))
+        )
+        let newer = BaseItemDto(
+            id: "movie",
+            type: .movie,
+            userData: UserItemDataDto(key: "movie", lastPlayedDate: Date(timeIntervalSince1970: 20))
+        )
+        let merged = ContinueWatchingMerge.merge(resume: [older, newer], nextUp: [], limit: 10)
+        #expect(merged.count == 1)
+        #expect(merged.first?.userData?.lastPlayedDate == Date(timeIntervalSince1970: 20))
+    }
+
+    @Test func testEmptySeriesIDFallsBackToItemIDKey() {
+        let older = episode(id: "movie", seriesID: "", playedAt: Date(timeIntervalSince1970: 10))
+        let newer = episode(id: "movie", seriesID: "", playedAt: Date(timeIntervalSince1970: 20))
+        let next = episode(id: "movie", seriesID: "", playedAt: Date(timeIntervalSince1970: 30))
+        let merged = ContinueWatchingMerge.merge(resume: [older, newer], nextUp: [next], limit: 10)
+        #expect(merged.count == 1)
+        #expect(merged.first?.userData?.lastPlayedDate == Date(timeIntervalSince1970: 20))
+    }
+
+    @Test func testMissingDatesSortAfterDatedItems() {
+        let undated = BaseItemDto(id: "undated", type: .movie)
+        let dated = BaseItemDto(
+            id: "dated",
+            type: .movie,
+            userData: UserItemDataDto(key: "dated", lastPlayedDate: Date(timeIntervalSince1970: 1))
+        )
+        let merged = ContinueWatchingMerge.merge(resume: [undated, dated], nextUp: [], limit: 10)
+        #expect(merged.compactMap(\.id) == ["dated", "undated"])
     }
 
     private func episode(id: String, seriesID: String, playedAt: Date) -> BaseItemDto {

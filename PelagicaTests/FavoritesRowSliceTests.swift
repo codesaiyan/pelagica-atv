@@ -26,6 +26,24 @@ struct FavoritesRowSliceTests {
         #expect(!result.hasMore)
     }
 
+    @Test func emptyAndOversizedInputsAreHandled() {
+        let empty = FavoritesRowSlice.slice([], limit: 2)
+        #expect(empty.items.isEmpty)
+        #expect(!empty.hasMore)
+
+        let items = [
+            BaseItemDto(id: "a", type: .movie),
+            BaseItemDto(id: "b", type: .movie)
+        ]
+        let all = FavoritesRowSlice.slice(items, limit: 10)
+        #expect(all.items.compactMap(\.id) == ["a", "b"])
+        #expect(!all.hasMore)
+
+        let single = FavoritesRowSlice.slice(items, limit: 1)
+        #expect(single.items.compactMap(\.id) == ["a"])
+        #expect(single.hasMore)
+    }
+
     @Test func nonPositiveLimitReturnsEmpty() {
         let items = [BaseItemDto(id: "a", type: .movie)]
         let zero = FavoritesRowSlice.slice(items, limit: 0)

@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-struct HomeFocusBoundaryState: Equatable {
+nonisolated struct HomeFocusBoundaryState: Equatable {
     var rowsActive: Bool
     var canEnterRows: Bool
     var canExitRows: Bool

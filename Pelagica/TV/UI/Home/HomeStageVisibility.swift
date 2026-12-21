@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-struct HomeStageVisibility: Equatable {
+nonisolated struct HomeStageVisibility: Equatable {
     enum ContentStage: Equatable {
         case loading
         case rows

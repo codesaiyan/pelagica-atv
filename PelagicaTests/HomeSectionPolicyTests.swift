@@ -3,7 +3,6 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
 @Suite("Home section policy")
 struct HomeSectionPolicyTests {
     @Test func contentSectionsExcludeTheMediaBarAndKeepOrder() {
@@ -74,6 +73,48 @@ struct HomeSectionPolicyTests {
         let section = HomeSectionPolicy.mediaBarSection(in: HomeLayout.sections)
         #expect(section != nil)
         #expect(section?.showFavoriteButton == true)
+    }
+
+    @Test func continueLimitDefaultsForEmptyAndInvalidSections() {
+        #expect(HomeSectionPolicy.continueLimit(in: []) == 20)
+        let custom = HomeScreenSection.continueWatching(ContinueWatchingSection(limit: 7))
+        let zero = HomeScreenSection.continueWatching(ContinueWatchingSection(limit: 0))
+        let negative = HomeScreenSection.continueWatching(ContinueWatchingSection(limit: -3))
+        #expect(HomeSectionPolicy.continueLimit(in: [zero, custom]) == 20)
+        #expect(HomeSectionPolicy.continueLimit(in: [negative]) == 20)
+    }
+
+    @Test func loadingSlotsAndTitlesHandleEmptyAndNonContinueSections() {
+        #expect(HomeSectionPolicy.loadingSlots(for: []).isEmpty)
+        #expect(HomeSectionPolicy.placeholderTitle(for: .mediaBar(MediaBarSection())) == nil)
+        #expect(HomeSectionPolicy.placeholderTitle(for: .libraryRows) == nil)
+        #expect(HomeSectionPolicy.skeletonKind(for: .mediaBar(MediaBarSection())) == .poster)
+        #expect(HomeSectionPolicy.skeletonKind(for: .libraryRows) == .poster)
+        #expect(HomeSectionPolicy.continueWatchingTitle(for: .libraryRows) == Strings.Home.continueWatching)
+
+        let custom = HomeScreenSection.continueWatching(ContinueWatchingSection(title: "Recent"))
+        let empty = HomeScreenSection.continueWatching(ContinueWatchingSection(title: ""))
+        #expect(HomeSectionPolicy.continueWatchingTitle(for: custom) == "Recent")
+        #expect(HomeSectionPolicy.continueWatchingTitle(for: empty) == Strings.Home.continueWatching)
+    }
+
+    @Test func mediaBarSelectionUsesFirstMatchAndEmptyInput() {
+        let first = MediaBarSection(showFavoriteButton: true)
+        let second = MediaBarSection(showFavoriteButton: false)
+        let sections: [HomeScreenSection] = [.libraryRows, .mediaBar(first), .mediaBar(second)]
+        #expect(HomeSectionPolicy.mediaBarSection(in: []) == nil)
+        #expect(HomeSectionPolicy.mediaBarSection(in: sections)?.showFavoriteButton == true)
+    }
+
+    @Test func continueRowKindKeepsNilOptions() {
+        let section = HomeScreenSection.continueWatching(ContinueWatchingSection())
+        let kind = HomeSectionPolicy.rowKind(for: section)
+        guard case .continueStyle(let titleLine, let detailLines) = kind else {
+            Issue.record("Expected continue style")
+            return
+        }
+        #expect(titleLine == nil)
+        #expect(detailLines == nil)
     }
 
     @Test func libraryItemTypesCoverHomeLibraries() {

@@ -44,7 +44,7 @@ nonisolated enum HomeSnapshotRows {
         sections: [HomeScreenSection]
     ) -> [Int: [HomeRow]] {
         cachedRows.reduce(into: [Int: [HomeRow]]()) { grouped, cached in
-            guard cached.index < sections.count,
+            guard cached.index >= 0, cached.index < sections.count,
                   let kind = HomeSectionPolicy.rowKind(for: sections[cached.index]) else { return }
             grouped[cached.index, default: []].append(HomeRow(
                 title: cached.title,

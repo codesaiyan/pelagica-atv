@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-struct HomeRowMoveGeometry {
+nonisolated struct HomeRowMoveGeometry {
     let windowMidX: CGFloat
     let targetFrameMinX: CGFloat
     let contentOffsetX: CGFloat

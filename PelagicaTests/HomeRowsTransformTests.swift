@@ -4,7 +4,6 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
 @Suite("Home row transforms")
 struct HomeRowsTransformTests {
     private func row(title: String, ids: [String] = []) -> HomeRow {
@@ -72,6 +71,117 @@ struct HomeRowsTransformTests {
         #expect(rows[1]?.first?.title == "Films")
         #expect(rows[1]?.first?.libraryID == "lib-1")
         #expect(rows[1]?.first?.collectionType == .movies)
+    }
+
+    @Test func mergeHandlesEmptyInputsAndDuplicateNewRows() {
+        let empty = HomeRowMerge.merge(existing: [], newRows: [])
+        #expect(empty.isEmpty)
+
+        let first = row(title: "First", ids: ["first"])
+        let second = row(title: "Second", ids: ["second"])
+        let appended = HomeRowMerge.merge(existing: [], newRows: [first, second])
+        #expect(appended.map(\.title) == ["First", "Second"])
+
+        let cleared = HomeRowMerge.merge(existing: appended, newRows: [])
+        #expect(cleared.isEmpty)
+
+        let duplicate = HomeRowMerge.merge(
+            existing: appended,
+            newRows: [row(title: "First", ids: ["replacement"]), row(title: "First", ids: ["final"])]
+        )
+        #expect(duplicate.map(\.title) == ["First"])
+        #expect(duplicate.first?.items.first?.id == "final")
+    }
+
+    @Test func rowIdentityAndEmptyStateUseStableFields() {
+        let row = HomeRow(
+            title: "Continue Watching",
+            items: [],
+            kind: .poster(detailText: { _ in "" })
+        )
+        #expect(row.id == "row-Continue Watching")
+        #expect(row.isEmpty)
+        let populated = self.row(title: "Populated", ids: ["movie-1"])
+        #expect(!populated.isEmpty)
+    }
+
+    @Test func snapshotIgnoresEmptySectionsAndMediaBar() {
+        let snapshot = MirrorHomeSnapshot(continueWatching: [], libraryRows: [])
+        let rows = HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: [.mediaBar(MediaBarSection()), .libraryRows]
+        )
+        #expect(rows[0] == nil)
+        #expect(rows[1]?.isEmpty == true)
+        #expect(HomeSnapshotRows.snapshot(snapshot, sections: []).isEmpty)
+    }
+
+    @Test func snapshotPreservesLibraryRowOrder() {
+        let firstView = MirrorView(
+            id: "lib-1",
+            name: "Films",
+            collectionType: CollectionType.movies.rawValue,
+            itemType: nil,
+            sortIndex: 0
+        )
+        let secondView = MirrorView(
+            id: "lib-2",
+            name: "Shows",
+            collectionType: CollectionType.tvshows.rawValue,
+            itemType: nil,
+            sortIndex: 1
+        )
+        let snapshot = MirrorHomeSnapshot(
+            continueWatching: [],
+            libraryRows: [
+                MirrorLibraryRow(view: firstView, items: []),
+                MirrorLibraryRow(view: secondView, items: [])
+            ]
+        )
+        let rows = HomeSnapshotRows.snapshot(snapshot, sections: [.libraryRows])
+        #expect(rows[0]?.map(\.title) == ["Films", "Shows"])
+        #expect(rows[0]?.map(\.libraryID) == ["lib-1", "lib-2"])
+    }
+
+    @Test func cachedRowsHandleEmptyAndInvalidSections() {
+        #expect(HomeSnapshotRows.cached([], sections: HomeSectionPolicy.contentSections).isEmpty)
+        let cached = [
+            CachedHomeRow(
+                index: -1,
+                title: "Negative",
+                items: [],
+                libraryID: nil,
+                collectionType: nil
+            ),
+            CachedHomeRow(
+                index: 0,
+                title: "Media Bar",
+                items: [],
+                libraryID: nil,
+                collectionType: nil
+            ),
+            CachedHomeRow(
+                index: 2,
+                title: "Out of range",
+                items: [],
+                libraryID: nil,
+                collectionType: nil
+            )
+        ]
+        let sections: [HomeScreenSection] = [.mediaBar(MediaBarSection()), .libraryRows]
+        let rows = HomeSnapshotRows.cached(cached, sections: sections)
+        #expect(rows.isEmpty)
+
+        let valid = CachedHomeRow(
+            index: 1,
+            title: "Films",
+            items: [BaseItemDto(id: "movie-1", type: .movie)],
+            libraryID: "lib-1",
+            collectionType: .movies
+        )
+        let mapped = HomeSnapshotRows.cached([valid, valid], sections: sections)
+        #expect(mapped[1]?.map(\.title) == ["Films", "Films"])
+        #expect(mapped[1]?.first?.libraryID == "lib-1")
     }
 
     @Test func cachedRowsSkipSectionsWithoutARowKind() {

@@ -9,7 +9,7 @@
 
 import CoreGraphics
 
-extension HomeFocusBoundaryState {
+nonisolated extension HomeFocusBoundaryState {
     func decision(
         fromHero: Bool,
         fromRows: Bool,
@@ -31,7 +31,7 @@ extension HomeFocusBoundaryState {
     }
 }
 
-enum HomeRowMoveLogic {
+nonisolated enum HomeRowMoveLogic {
     static func decision(
         from index: Int,
         direction: HomeFocusDirection,

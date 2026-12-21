@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-enum HomeFocusBoundaryLogic {
+nonisolated enum HomeFocusBoundaryLogic {
     /// Returns the rows-active state to hand off to, or nil when this input
     /// is not a hero/rows boundary move.
     static func boundaryHandoff(

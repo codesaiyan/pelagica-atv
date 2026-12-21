@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-enum HomeFocusDirection: Equatable {
+nonisolated enum HomeFocusDirection: Equatable {
     case upward
     case down
     case left

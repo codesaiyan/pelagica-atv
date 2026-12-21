@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum ContinueWatchingTitleLine {
+nonisolated enum ContinueWatchingTitleLine {
     case itemTitle
     case parentTitle
     case itemTitleWithEpisodeInfo

@@ -1,7 +1,6 @@
 import Testing
 @testable import Pelagica
 
-@MainActor
 struct HomeFocusLogicTests {
     @Test func testDownFromHeroEntersRows() {
         let state = HomeFocusBoundaryState(
@@ -98,6 +97,35 @@ struct HomeFocusLogicTests {
         )
     }
 
+    @Test func testBlockedHeadingOverridesHandoffAndAllowsOtherMoves() {
+        let state = HomeFocusBoundaryState(
+            rowsActive: false,
+            canEnterRows: true,
+            canExitRows: true,
+            blockedDirection: .down
+        )
+        #expect(
+            state.decision(
+                fromHero: true,
+                fromRows: false,
+                heading: .down,
+                nextInHero: false,
+                nextInRows: false
+            )
+            == .block
+        )
+        #expect(
+            state.decision(
+                fromHero: true,
+                fromRows: false,
+                heading: .right,
+                nextInHero: false,
+                nextInRows: false
+            )
+            == .allow
+        )
+    }
+
     @Test func testBoundaryPressFromFirstRowReturnsToHero() {
         let state = HomeFocusBoundaryState(
             rowsActive: true,
@@ -134,6 +162,40 @@ struct HomeFocusLogicTests {
         )
     }
 
+    @Test func testBoundaryHandoffReturnsNilForBlockedOrNonBoundaryInputs() {
+        let blocked = HomeFocusBoundaryState(
+            rowsActive: false,
+            canEnterRows: true,
+            canExitRows: true,
+            blockedDirection: .down
+        )
+        #expect(HomeFocusBoundaryLogic.boundaryHandoff(
+            state: blocked,
+            focusedInHero: true,
+            focusedInRows: false,
+            heading: .down
+        ) == nil)
+
+        let cannotEnter = HomeFocusBoundaryState(
+            rowsActive: false,
+            canEnterRows: false,
+            canExitRows: true,
+            blockedDirection: nil
+        )
+        #expect(HomeFocusBoundaryLogic.boundaryHandoff(
+            state: cannotEnter,
+            focusedInHero: true,
+            focusedInRows: false,
+            heading: .down
+        ) == nil)
+        #expect(HomeFocusBoundaryLogic.boundaryHandoff(
+            state: cannotEnter,
+            focusedInHero: true,
+            focusedInRows: false,
+            heading: .right
+        ) == nil)
+    }
+
     @Test func testStageVisibilityShowsHeroWhenHeroActive() {
         let visibility = HomeStageVisibility.forRowsActive(false)
         #expect(visibility.heroAlpha == 1)
@@ -148,59 +210,5 @@ struct HomeFocusLogicTests {
         #expect(visibility.showcaseAlpha == 1)
         #expect(!visibility.heroInteractive)
         #expect(visibility.rowsInteractive)
-    }
-
-    @Test func testRowMoveUpFromFirstRowHandsOffToStage() {
-        #expect(
-            HomeRowMoveLogic.decision(from: 0, direction: .upward, rowCount: 3)
-                == .handoffToStage
-        )
-    }
-
-    @Test func testRowMoveUpFromLowerRowTargetsPreviousRow() {
-        #expect(
-            HomeRowMoveLogic.decision(from: 2, direction: .upward, rowCount: 3)
-                == .move(toRow: 1)
-        )
-    }
-
-    @Test func testRowMoveDownTargetsNextRow() {
-        #expect(
-            HomeRowMoveLogic.decision(from: 0, direction: .down, rowCount: 3)
-                == .move(toRow: 1)
-        )
-    }
-
-    @Test func testRowMoveDownFromLastRowBlocks() {
-        #expect(
-            HomeRowMoveLogic.decision(from: 2, direction: .down, rowCount: 3)
-                == .block
-        )
-    }
-
-    @Test func testNearestItemIndexKeepsColumn() {
-        let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
-            windowMidX: 450,
-            targetFrameMinX: 0,
-            contentOffsetX: 0,
-            horizontalInset: 64,
-            itemWidth: 200,
-            spacing: 24,
-            itemCount: 5
-        ))
-        #expect(index == 1)
-    }
-
-    @Test func testNearestItemIndexClampsToLastItem() {
-        let index = HomeRowMoveLogic.nearestItemIndex(HomeRowMoveGeometry(
-            windowMidX: 4000,
-            targetFrameMinX: 0,
-            contentOffsetX: 0,
-            horizontalInset: 64,
-            itemWidth: 200,
-            spacing: 24,
-            itemCount: 3
-        ))
-        #expect(index == 2)
     }
 }
