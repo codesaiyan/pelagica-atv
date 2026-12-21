@@ -3,6 +3,7 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
+@MainActor
 @Suite("Home hero artwork")
 struct HomeHeroArtworkTests {
     private func makeClient() -> JellyfinClient {
