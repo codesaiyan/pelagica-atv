@@ -12,7 +12,7 @@ import SwiftUI
 // MARK: - Artwork URLs
 
 /// Builds the hero artwork URLs so the views and the prefetcher use the same requests.
-enum HomeHeroArtwork {
+nonisolated enum HomeHeroArtwork {
     /// Box sets have no backdrop image, so the browsing hero shows their primary
     /// image as the backdrop fallback.
     static func backdropSource(for item: BaseItemDto) -> ItemImages.Source? {

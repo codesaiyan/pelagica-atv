@@ -8,7 +8,7 @@ import Get
 import JellyfinAPI
 
 /// Picks which image of an item to show and builds its URL, so every platform falls back the same way.
-enum ItemImages {
+nonisolated enum ItemImages {
     struct Source {
         let itemID: String
         let type: ImageType

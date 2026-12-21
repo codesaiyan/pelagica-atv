@@ -7,13 +7,13 @@ import Foundation
 import JellyfinAPI
 
 /// Pure label selection for poster and landscape cards.
-enum CardTextPolicy {
-    enum RemainingLine: Equatable {
+nonisolated enum CardTextPolicy {
+    nonisolated enum RemainingLine: Equatable {
         case secondary
         case tertiary
     }
 
-    struct Labels: Equatable {
+    nonisolated struct Labels: Equatable {
         let primary: String
         let secondary: String?
         let tertiary: String?

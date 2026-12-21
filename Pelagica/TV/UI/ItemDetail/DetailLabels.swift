@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// Pure label fallbacks for detail rows and controls.
-enum DetailLabels {
+nonisolated enum DetailLabels {
     static func seasonTitle(for season: BaseItemDto) -> String {
         if let name = season.name, !name.isEmpty {
             return name

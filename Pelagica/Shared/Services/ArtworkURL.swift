@@ -8,7 +8,7 @@ import JellyfinAPI
 
 /// Builds the artwork URL a card asks for. The prefetcher uses the same builder, so a warmed
 /// copy is the one the card will look for.
-enum ArtworkURL {
+nonisolated enum ArtworkURL {
     /// Shared card sizes, so Home, grids and prefetching ask for the same cache key.
     private static let cardBuckets = [160, 240, 320, 400, 480, 640, 800, 960, 1280, 1920, 2560, 3840]
 

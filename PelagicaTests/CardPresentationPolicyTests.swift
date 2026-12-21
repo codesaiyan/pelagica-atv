@@ -1,23 +1,10 @@
-import CoreGraphics
 import Foundation
 import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
-@Suite("Card and detail presentation policy")
+@Suite("Card text and hero copy policy")
 struct CardPresentationPolicyTests {
-    private func makeClient() -> JellyfinClient {
-        JellyfinClient(configuration: .init(
-            url: URL(string: "https://example.test")!,
-            accessToken: "token",
-            client: "Pelagica tvOS",
-            deviceName: "Apple TV",
-            deviceID: "test-device",
-            version: "1.0"
-        ))
-    }
-
     private func playingItem(
         id: String,
         type: BaseItemKind,
@@ -70,6 +57,60 @@ struct CardPresentationPolicyTests {
         let seasonLabels = CardTextPolicy.posterLabels(for: season)
         #expect(seasonLabels.secondary == "Season One")
         #expect(seasonLabels.tertiary == nil)
+
+        let unnamedSeason = BaseItemDto(id: "season", productionYear: 2021, type: .season)
+        #expect(CardTextPolicy.posterLabels(for: unnamedSeason).secondary == "2021")
+        #expect(
+            CardTextPolicy.posterLabels(for: BaseItemDto(id: "season", type: .season)).secondary == nil
+        )
+    }
+
+    @Test func posterLabelsHandleMissingFieldsAndEpisodeNumbers() {
+        let empty = BaseItemDto(type: .movie)
+        let emptyLabels = CardTextPolicy.posterLabels(for: empty)
+        #expect(emptyLabels.primary == DetailStrings.noTitle)
+        #expect(emptyLabels.secondary == nil)
+        #expect(emptyLabels.tertiary == nil)
+        #expect(emptyLabels.remainingLine == nil)
+
+        let unnamedEpisode = BaseItemDto(id: "episode", type: .episode)
+        let unnamedLabels = CardTextPolicy.posterLabels(for: unnamedEpisode)
+        #expect(unnamedLabels.primary == DetailStrings.noTitle)
+        #expect(unnamedLabels.secondary == nil)
+        #expect(unnamedLabels.tertiary == nil)
+
+        let namedEpisode = BaseItemDto(id: "episode", name: "Episode", type: .episode)
+        let namedLabels = CardTextPolicy.posterLabels(for: namedEpisode)
+        #expect(namedLabels.secondary == "Episode")
+        #expect(namedLabels.tertiary == nil)
+    }
+
+    @Test func posterLabelsUseRemainingTimeForEpisodesWithoutNumbers() throws {
+        let episode = BaseItemDto(
+            id: "episode",
+            name: "Episode",
+            runTimeTicks: 36_000_000_000,
+            type: .episode,
+            userData: UserItemDataDto(key: "episode", playbackPositionTicks: 18_000_000_000)
+        )
+        let remaining = try #require(episode.detailRemainingTimeText)
+        let labels = CardTextPolicy.posterLabels(for: episode)
+        #expect(labels.tertiary == remaining)
+        #expect(labels.remainingLine == .tertiary)
+    }
+
+    @Test func posterLabelsTreatClipsAndUnknownTypesByTheirType() throws {
+        let clip = playingItem(id: "clip", type: .video, name: "Clip")
+        let clipRemaining = try #require(clip.detailRemainingTimeText)
+        #expect(CardTextPolicy.posterLabels(for: clip).secondary == clipRemaining)
+
+        var silentClip = BaseItemDto(id: "clip", name: "Clip", productionYear: 2020, type: .video)
+        silentClip.runTimeTicks = nil
+        #expect(CardTextPolicy.posterLabels(for: silentClip).secondary == nil)
+
+        var folder = BaseItemDto(id: "folder", name: "Folder", productionYear: 2020, type: .folder)
+        folder.userData = UserItemDataDto(key: "folder", playbackPositionTicks: 0)
+        #expect(CardTextPolicy.posterLabels(for: folder).secondary == "2020")
     }
 
     @Test func landscapeLabelsUseEpisodeNameAndRemainingTime() throws {
@@ -86,21 +127,37 @@ struct CardPresentationPolicyTests {
         #expect(movieLabels.remainingLine == .secondary)
     }
 
+    @Test func landscapeLabelsHandleMissingFieldsAndNoProgressEpisodes() {
+        let empty = BaseItemDto(type: .movie)
+        let emptyLabels = CardTextPolicy.landscapeLabels(for: empty)
+        #expect(emptyLabels.primary == DetailStrings.noTitle)
+        #expect(emptyLabels.secondary == nil)
+        #expect(emptyLabels.tertiary == nil)
+        #expect(emptyLabels.remainingLine == nil)
+
+        let episode = BaseItemDto(
+            id: "episode",
+            indexNumber: 2,
+            name: "Episode",
+            parentIndexNumber: 1,
+            type: .episode
+        )
+        let labels = CardTextPolicy.landscapeLabels(for: episode)
+        #expect(labels.secondary == "Episode")
+        #expect(labels.tertiary == DetailStrings.seasonEpisode(1, 2))
+        #expect(labels.remainingLine == nil)
+
+        let movie = BaseItemDto(id: "movie", name: "Movie", productionYear: 2020, type: .movie)
+        #expect(CardTextPolicy.landscapeLabels(for: movie).secondary == "2020")
+        #expect(
+            CardTextPolicy.landscapeLabels(for: BaseItemDto(id: "movie", type: .movie)).secondary == nil
+        )
+    }
+
     @Test func episodeLeadingBadgeDependsOnOnDeckAndProgress() {
         #expect(CardTextPolicy.episodeLeadingBadge(isOnDeck: false, hasProgress: false) == nil)
         #expect(CardTextPolicy.episodeLeadingBadge(isOnDeck: true, hasProgress: false) == DetailStrings.upNext)
         #expect(CardTextPolicy.episodeLeadingBadge(isOnDeck: true, hasProgress: true) == DetailStrings.inProgress)
-    }
-
-    @Test func ratingPolicyFormatsValuesAndFreshThreshold() {
-        #expect(DetailRatingPolicy.hasRatings(community: nil, critics: nil) == false)
-        #expect(DetailRatingPolicy.hasRatings(community: 8, critics: nil))
-        #expect(DetailRatingPolicy.hasRatings(community: nil, critics: 80))
-        #expect(DetailRatingPolicy.criticsValue(84.4) == "84%")
-        #expect(DetailRatingPolicy.isFreshCritics(59.9) == false)
-        #expect(DetailRatingPolicy.isFreshCritics(60))
-        #expect(DetailRatingPolicy.communityAccessibilityLabel(8).contains(DetailStrings.communityRating))
-        #expect(DetailRatingPolicy.criticsAccessibilityLabel(84).contains(DetailStrings.criticsRating))
     }
 
     @Test func heroTextFiltersTaglinesAndKeepsEpisodeFactOnce() {
@@ -122,55 +179,33 @@ struct CardPresentationPolicyTests {
         #expect(HomeHeroText.summary(for: empty) == " ")
     }
 
-    @Test func cardArtworkPolicyBuildsPosterAndLandscapeURLs() throws {
-        var movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
-        movie.imageTags = ["Primary": "primary-tag"]
-        movie.backdropImageTags = ["backdrop-tag"]
-        let client = makeClient()
+    @Test func heroTextHandlesEmptyTaglinesAndDistinctDetailItems() {
+        var empty = BaseItemDto(id: "movie", type: .movie)
+        empty.taglines = []
+        #expect(HomeHeroText.taglines(for: empty).isEmpty)
+        #expect(HomeHeroText.summary(for: empty) == " ")
 
-        let poster = try #require(CardArtworkPolicy.posterURL(
-            for: movie,
-            client: client,
-            width: 100,
-            displayScale: 2
-        ))
-        let posterText = poster.absoluteString
-        #expect(posterText.contains("/Items/movie-1/Images/Primary"))
-        #expect(posterText.contains("tag=primary-tag"))
-        #expect(posterText.contains("maxWidth=240"))
-        #expect(posterText.contains("maxHeight=320"))
+        var blank = BaseItemDto(id: "movie", type: .movie)
+        blank.taglines = ["", ""]
+        #expect(HomeHeroText.taglines(for: blank).isEmpty)
+        #expect(HomeHeroText.summary(for: blank) == " ")
 
-        let landscape = try #require(CardArtworkPolicy.landscapeURL(
-            for: movie,
-            client: client,
-            width: 320,
-            displayScale: 2
-        ))
-        let landscapeText = landscape.absoluteString
-        #expect(landscapeText.contains("/Items/movie-1/Images/Backdrop"))
-        #expect(landscapeText.contains("fillWidth=640"))
-        #expect(CardArtworkPolicy.posterURL(for: movie, client: nil, width: 100, displayScale: 2) == nil)
-        #expect(CardArtworkPolicy.landscapeURL(for: movie, client: nil, width: 320, displayScale: 2) == nil)
-    }
+        let item = BaseItemDto(
+            id: "episode",
+            indexNumber: 2,
+            name: "Episode",
+            parentIndexNumber: 1,
+            type: .episode
+        )
+        let details = BaseItemDto(id: "series", name: "Series", productionYear: 2020, type: .series)
+        let facts = HomeHeroText.facts(for: item, detailsItem: details)
+        #expect(facts.tokens.first == DetailStrings.seasonEpisode(1, 2))
+        #expect(facts.tokens.filter { $0 == DetailStrings.seasonEpisode(1, 2) }.count == 1)
+        #expect(facts.tokens.contains("2020"))
 
-    @Test func personAndProfileArtworkUsePrimaryImageTag() throws {
-        let client = makeClient()
-        let person = BaseItemDto(id: "person-1", imageTags: ["Primary": "person-tag"])
-        let personURL = try #require(PersonDetailArtwork.portraitURL(
-            for: person,
-            personID: "person-1",
-            client: client,
-            width: 352,
-            height: 352
-        ))
-        #expect(personURL.absoluteString.contains("/Items/person-1/Images/Primary"))
-        #expect(personURL.absoluteString.contains("tag=person-tag"))
-
-        let user = UserDto(id: "user-1", name: "User", primaryImageTag: "user-tag")
-        let userURL = try #require(ProfileArtwork.userImageURL(user: user, client: client))
-        #expect(userURL.absoluteString.contains("/UserImage"))
-        #expect(userURL.absoluteString.contains("userId=user-1"))
-        #expect(userURL.absoluteString.contains("tag=user-tag"))
-        #expect(ProfileArtwork.userImageURL(user: UserDto(id: "user-2", name: "No Image"), client: client) == nil)
+        let movie = BaseItemDto(id: "movie", name: "Movie", type: .movie)
+        let movieFacts = HomeHeroText.facts(for: movie, detailsItem: movie)
+        #expect(movieFacts.tokens.isEmpty)
+        #expect(movieFacts.contentRating == nil)
     }
 }

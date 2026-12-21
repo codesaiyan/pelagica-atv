@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// Pure display names for player audio and subtitle streams.
-enum PlayerTrackLabels {
+nonisolated enum PlayerTrackLabels {
     static func audioTitle(for stream: MediaStream) -> String {
         stream.displayTitle ?? stream.language ?? "\(Strings.Item.audio) \(stream.index ?? 0)"
     }

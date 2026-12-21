@@ -39,4 +39,16 @@ struct ScrollHintPolicyTests {
         #expect(ScrollHintPolicy.isVisible(
             scrollOffset: -30, belowFoldHeight: 900, hasSettled: true) == true)
     }
+
+    @Test("home hint shows only in showcase with a slide and rows")
+    func homeHintConditions() {
+        #expect(ScrollHintPolicy.isHomeHintVisible(
+            isShowcase: true, hasCurrentSlide: true, hasRows: true))
+        #expect(!ScrollHintPolicy.isHomeHintVisible(
+            isShowcase: false, hasCurrentSlide: true, hasRows: true))
+        #expect(!ScrollHintPolicy.isHomeHintVisible(
+            isShowcase: true, hasCurrentSlide: false, hasRows: true))
+        #expect(!ScrollHintPolicy.isHomeHintVisible(
+            isShowcase: true, hasCurrentSlide: true, hasRows: false))
+    }
 }

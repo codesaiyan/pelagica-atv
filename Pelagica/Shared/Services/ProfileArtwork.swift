@@ -8,7 +8,7 @@ import Get
 import JellyfinAPI
 
 /// Builds the signed profile image URL used by profile and settings views.
-enum ProfileArtwork {
+nonisolated enum ProfileArtwork {
     static func userImageURL(user: UserDto?, client: JellyfinClient?) -> URL? {
         guard let user,
               let id = user.id,

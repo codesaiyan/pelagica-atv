@@ -8,7 +8,7 @@ import Foundation
 import JellyfinAPI
 
 /// Pure artwork source and pixel sizing for the main card types.
-enum CardArtworkPolicy {
+nonisolated enum CardArtworkPolicy {
     static func posterURL(
         for item: BaseItemDto,
         client: JellyfinClient?,

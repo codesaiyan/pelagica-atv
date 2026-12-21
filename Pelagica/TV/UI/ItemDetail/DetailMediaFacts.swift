@@ -7,7 +7,7 @@ import Foundation
 import Get
 import JellyfinAPI
 
-struct DetailMediaFacts: Equatable {
+nonisolated struct DetailMediaFacts: Equatable {
     var tokens: [String]
     var contentRating: String?
 

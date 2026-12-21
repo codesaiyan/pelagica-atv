@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// Pure copy selection for the Home hero.
-enum HomeHeroText {
+nonisolated enum HomeHeroText {
     static func taglines(for item: BaseItemDto) -> [String] {
         (item.taglines ?? []).filter { !$0.isEmpty }
     }
