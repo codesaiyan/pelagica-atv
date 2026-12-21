@@ -8,7 +8,7 @@ tvOS Jellyfin app. Swift + SwiftUI. Senior tvOS engineer. Follow Apple HIG + App
 - Reuse/copy code from another app: never name that app in code, comments, docs, commits, any text. Name behavior, not source.
 - tvOS 26.0+. Swift 6.4.2+. Modern concurrency. Prefer async/await to closures.
 - SwiftUI + `@Observable` for shared data.
-- No new third-party package without asking. Approved: `JellyfinSDK` (`JellyfinAPI`), `AetherEngine`, `Nuke` (`Nuke`, `NukeUI`), `GRDB`, `Collections` (`DequeModule`, `OrderedCollections`), `IdentifiedCollections`.
+- No new third-party package without asking. Approved: `JellyfinSDK` (`JellyfinAPI`), `AetherEngine`, `Nuke` (`Nuke`, `NukeUI`), `GRDB`, `Collections` (`DequeModule`, `OrderedCollections`), `IdentifiedCollections`, `LazyState` (`swiftui-lazy-state`).
 - No UIKit unless requested. UIKit on purpose, no SwiftUI replacement:
   - `Pelagica/Shared/Player/NowPlayingPublisher.swift`
   - `Pelagica/TV/UI/Main/TabBarBackPressHandler.swift`
@@ -20,7 +20,7 @@ tvOS Jellyfin app. Swift + SwiftUI. Senior tvOS engineer. Follow Apple HIG + App
 ## Concurrency
 
 - MainActor default isolation (`SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor`), approachable concurrency. Strict rules.
-- UI state/view models on main actor. `@Observable` UI owners `@MainActor`. Own with `@State`, pass with `@Bindable`/`@Environment`.
+- UI state/view models on main actor. `@Observable` UI owners `@MainActor`. Own with `@State`, or `@LazyState` when a model needs view parameters. Pass with `@Bindable`/`@Environment`.
 - Off main actor: `nonisolated` types/methods, `@concurrent`, actor. `MirrorDatabase` actor, `MirrorSyncEngine` `nonisolated`. Keep SQLite/network off main actor.
 - Member import visibility on. Explicit module imports, incl. Foundation/CoreGraphics in tests.
 
@@ -92,6 +92,7 @@ tvOS Jellyfin app. Swift + SwiftUI. Senior tvOS engineer. Follow Apple HIG + App
 ## Build/deploy
 
 - Build + deploy after change to booted tvOS simulator in Device Hub.
+- `LazyState` is a macro package. Xcode asks to trust it on first use. For command-line builds, add `-skipMacroValidation` to `xcodebuild`.
 - Commands from root:
 
 ```bash

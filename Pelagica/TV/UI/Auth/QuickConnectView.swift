@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import LazyState
 import SwiftUI
 
 struct QuickConnectView: View {
@@ -10,12 +11,12 @@ struct QuickConnectView: View {
     let server: DiscoveredServer
     @Binding var path: NavigationPath
 
-    @State private var model: QuickConnectModel
+    @LazyState private var model: QuickConnectModel
 
     init(server: DiscoveredServer, path: Binding<NavigationPath>) {
         self.server = server
         _path = path
-        _model = State(wrappedValue: QuickConnectModel(server: server))
+        _model = LazyState { QuickConnectModel(server: server) }
     }
 
     var body: some View {

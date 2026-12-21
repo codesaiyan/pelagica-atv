@@ -41,7 +41,7 @@ You can join the [TestFlight beta](https://testflight.apple.com/join/CUsEZtDK) t
 
 ### Building it yourself
 
-1. Install [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later (the project targets tvOS 26.5).
+1. Install [Xcode](https://apps.apple.com/app/xcode/id497799835) 27 or later (the project targets tvOS 26.5 and uses the LazyState macro).
 2. Clone the repository:
 
 ```bash
@@ -59,7 +59,7 @@ brew install xcodegen
 4. Open the generated `Pelagica.xcodeproj` in Xcode. Swift Package Manager will resolve the [jellyfin-sdk-swift](https://github.com/jellyfin/jellyfin-sdk-swift) dependency on first build.
 5. Select the `Pelagica` scheme and an Apple TV simulator or a physical Apple TV as the run destination.
 6. If deploying to a physical Apple TV, select your own team under the target's _Signing & Capabilities_ tab so Xcode can code-sign the build.
-7. Build and run (`Cmd+R`).
+7. Build and run (`Cmd+R`). On the first build, Xcode asks you to trust the LazyState macro. Allow it.
 
 Re-run `./tools/generate-project.sh` after you change sources, `project.yml`, or `Package.resolved`.
 

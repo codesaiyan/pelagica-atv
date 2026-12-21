@@ -5,6 +5,7 @@
 
 import IdentifiedCollections
 import JellyfinAPI
+import LazyState
 import SwiftUI
 
 struct LibraryItemsView: View {
@@ -16,16 +17,16 @@ struct LibraryItemsView: View {
     let emptyMessage: String
     let isFilterable: Bool
 
-    @State private var model: LibraryItemsModel
+    @LazyState private var model: LibraryItemsModel
 
     init(library: BaseItemDto) {
         title = library.name ?? Strings.Item.unknownLibrary
         emptyMessage = Strings.Library.noItemsDescription
-        _model = State(
-            wrappedValue: LibraryItemsModel(
+        _model = LazyState {
+            LibraryItemsModel(
                 query: .library(id: library.id, collectionType: library.collectionType)
             )
-        )
+        }
         isFilterable = library.collectionType == .movies || library.collectionType == .tvshows
     }
 

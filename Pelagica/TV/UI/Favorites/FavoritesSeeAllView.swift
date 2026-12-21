@@ -5,6 +5,7 @@
 
 import IdentifiedCollections
 import JellyfinAPI
+import LazyState
 import SwiftUI
 
 /// Every favorite of one type as a grid, using the same SwiftUI poster cards as Home.
@@ -12,15 +13,17 @@ struct FavoritesSeeAllView: View {
     @Environment(AppState.self) private var appState
     @Environment(TabNavigationCoordinator.self) private var navigation
     @Environment(\.displayScale) private var displayScale
-    @State private var model: LibraryItemsModel
+    @LazyState private var model: LibraryItemsModel
 
     private let title: String
 
     init(route: FavoritesSeeAllRoute) {
         title = route.title
-        _model = State(wrappedValue: LibraryItemsModel(
-            query: .favorites(type: BaseItemKind(rawValue: route.type) ?? .movie)
-        ))
+        _model = LazyState {
+            LibraryItemsModel(
+                query: .favorites(type: BaseItemKind(rawValue: route.type) ?? .movie)
+            )
+        }
     }
 
     var body: some View {
@@ -42,7 +45,8 @@ struct FavoritesSeeAllView: View {
                         client: appState.client,
                         displayScale: displayScale,
                         onSelect: { navigation.openItem($0) },
-                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
+                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) },
+                        focusesFirstCard: true
                     )
                     .scrollClipDisabled()
                     .padding(.bottom, LayoutSpacing.page)

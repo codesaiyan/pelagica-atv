@@ -7,6 +7,7 @@
 
 import IdentifiedCollections
 import JellyfinAPI
+import LazyState
 import SwiftUI
 
 struct ItemDetailView: View {
@@ -14,7 +15,7 @@ struct ItemDetailView: View {
     @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
 
-    @State private var model: ItemDetailModel
+    @LazyState private var model: ItemDetailModel
     @State private var focusedMedia: BaseItemDto?
     @State private var contextualEpisodeID: String?
     @State private var settleTask: Task<Void, Never>?
@@ -22,7 +23,7 @@ struct ItemDetailView: View {
     @FocusState private var isPlayButtonFocused: Bool
 
     init(item: BaseItemDto, focusEpisode: BaseItemDto? = nil) {
-        _model = State(wrappedValue: ItemDetailModel(item: item, focusEpisode: focusEpisode))
+        _model = LazyState { ItemDetailModel(item: item, focusEpisode: focusEpisode) }
     }
 
     var body: some View {

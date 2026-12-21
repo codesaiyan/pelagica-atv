@@ -1,5 +1,5 @@
 {
-  "originHash" : "bd6701d55f0bae3148612f09e4e0521d49d001322e72a70fb12a4f42987c0414",
+  "originHash" : "74024a866855826cb6503fad0e3dfae3770080de17799c78a67a26d239a2bad3",
   "pins" : [
     {
       "identity" : "aetherengine",
@@ -119,12 +119,30 @@
       }
     },
     {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    },
+    {
       "identity" : "swift-system",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system.git",
       "state" : {
         "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
         "version" : "1.8.1"
+      }
+    },
+    {
+      "identity" : "swiftui-lazy-state",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swiftui-lazy-state",
+      "state" : {
+        "revision" : "7cad85dca592cd605f15db2279cdb9efe96aea50",
+        "version" : "1.0.0"
       }
     }
   ],

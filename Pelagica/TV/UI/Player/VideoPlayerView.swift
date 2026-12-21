@@ -5,6 +5,7 @@
 
 import AetherEngine
 import JellyfinAPI
+import LazyState
 import SwiftUI
 
 struct VideoPlayerView: View {
@@ -12,18 +13,20 @@ struct VideoPlayerView: View {
     @Environment(SubtitleStyleStore.self) private var subtitleStyleStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var session: PlaybackSession
+    @LazyState private var session: PlaybackSession
 
     init(target: PlaybackTarget) {
-        _session = State(wrappedValue: PlaybackSession(
-            item: target.item,
-            startTicks: target.startTicks,
-            mediaSourceID: target.mediaSourceID,
-            audioStreamIndex: target.audioStreamIndex,
-            subtitleOverride: target.subtitleOverride,
-            queue: target.queue,
-            queueIndex: target.queueIndex
-        ))
+        _session = LazyState {
+            PlaybackSession(
+                item: target.item,
+                startTicks: target.startTicks,
+                mediaSourceID: target.mediaSourceID,
+                audioStreamIndex: target.audioStreamIndex,
+                subtitleOverride: target.subtitleOverride,
+                queue: target.queue,
+                queueIndex: target.queueIndex
+            )
+        }
     }
 
     var body: some View {

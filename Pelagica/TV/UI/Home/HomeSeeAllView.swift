@@ -5,6 +5,7 @@
 
 import IdentifiedCollections
 import JellyfinAPI
+import LazyState
 import SwiftUI
 
 /// Shows every title of a home row as a grid, 6 cards per row.
@@ -12,15 +13,17 @@ struct HomeSeeAllView: View {
     @Environment(AppState.self) private var appState
     @Environment(TabNavigationCoordinator.self) private var navigation
     @Environment(\.displayScale) private var displayScale
-    @State private var model: LibraryItemsModel
+    @LazyState private var model: LibraryItemsModel
 
     private let title: String
 
     init(route: HomeSeeAllRoute) {
         title = route.title
-        _model = State(wrappedValue: LibraryItemsModel(
-            query: .library(id: route.libraryID, collectionType: CollectionType(rawValue: route.collectionType))
-        ))
+        _model = LazyState {
+            LibraryItemsModel(
+                query: .library(id: route.libraryID, collectionType: CollectionType(rawValue: route.collectionType))
+            )
+        }
     }
 
     var body: some View {
@@ -42,7 +45,8 @@ struct HomeSeeAllView: View {
                         client: appState.client,
                         displayScale: displayScale,
                         onSelect: { navigation.openItem($0) },
-                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) }
+                        onDisplay: { _, index in model.loadMoreIfNeeded(at: index) },
+                        focusesFirstCard: true
                     )
                     .scrollClipDisabled()
                     .padding(.bottom, LayoutSpacing.page)

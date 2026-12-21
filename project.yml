@@ -31,6 +31,9 @@ packages:
   IdentifiedCollections:
     url: https://github.com/pointfreeco/swift-identified-collections
     from: 1.1.1
+  LazyState:
+    url: https://github.com/pointfreeco/swiftui-lazy-state
+    from: 1.0.0
 
 settings:
   base:
@@ -65,6 +68,8 @@ targets:
         product: OrderedCollections
       - package: IdentifiedCollections
         product: IdentifiedCollections
+      - package: LazyState
+        product: LazyState
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.Pelagica

@@ -5,13 +5,14 @@
 
 import IdentifiedCollections
 import JellyfinAPI
+import LazyState
 import NukeUI
 import SwiftUI
 
 struct PersonDetailView: View {
     @Environment(AppState.self) private var appState
 
-    @State private var model: PersonDetailModel
+    @LazyState private var model: PersonDetailModel
     @State private var isShowingBiography = false
 
     @Namespace private var heroNamespace
@@ -19,7 +20,7 @@ struct PersonDetailView: View {
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     init(route: PersonDetailRoute) {
-        _model = State(wrappedValue: PersonDetailModel(route: route))
+        _model = LazyState { PersonDetailModel(route: route) }
     }
 
     var body: some View {
