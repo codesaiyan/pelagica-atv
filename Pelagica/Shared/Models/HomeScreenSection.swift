@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum HomeScreenSection {
+nonisolated enum HomeScreenSection {
     case mediaBar(MediaBarSection)
     case continueWatching(ContinueWatchingSection)
     /// One row per library on the server.

@@ -17,7 +17,8 @@ extension HomeModel {
             return [HomeRow(
                 title: section.title.orDefault(Strings.Home.continueWatching),
                 items: items,
-                kind: Self.kind(for: .continueWatching(section)) ?? .poster(detailText: HomeRowText.defaultDetailText)
+                kind: HomeSectionPolicy.rowKind(for: .continueWatching(section))
+                    ?? .poster(detailText: HomeRowText.defaultDetailText)
             )]
 
         case .libraryRows:
@@ -28,21 +29,7 @@ extension HomeModel {
         }
     }
 
-    /// The row style a section draws. The shelf cache rebuilds a stored row with the same style.
-    nonisolated static func kind(for section: HomeScreenSection) -> HomeRowKind? {
-        switch section {
-        case .continueWatching(let section):
-            return .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine)
-        case .libraryRows:
-            return .poster(detailText: HomeRowText.defaultDetailText)
-        case .mediaBar:
-            return nil
-        }
-    }
-
     // MARK: - Fetching
-
-    static let supportedLibraryCollectionTypes: Set<CollectionType> = [.movies, .tvshows, .boxsets]
 
     func fetchMediaBarItems(client: JellyfinClient) async -> [BaseItemDto] {
         guard let userID = appState?.currentUser?.id else { return [] }
@@ -115,12 +102,6 @@ extension HomeModel {
     nonisolated static let rowLimit = 10
     static let mediaBarLimit = 10
 
-    nonisolated static let libraryItemTypes: [CollectionType: [BaseItemKind]] = [
-        .movies: [.movie],
-        .tvshows: [.series],
-        .boxsets: [.boxSet]
-    ]
-
     /// Libraries the user has left switched on for the home screen.
     func homeVisibleViews(client: JellyfinClient) async -> [BaseItemDto] {
         guard let appState else { return [] }
@@ -156,7 +137,7 @@ extension HomeModel {
 
         let libraries = views.filter { view in
             guard let collectionType = view.collectionType, let id = view.id, let name = view.name else { return false }
-            return Self.libraryItemTypes[collectionType] != nil && !id.isEmpty && !name.isEmpty
+            return HomeSectionPolicy.libraryItemTypes[collectionType] != nil && !id.isEmpty && !name.isEmpty
         }
 
         // Six at a time. A server with many libraries would otherwise start one request per
@@ -200,7 +181,7 @@ extension HomeModel {
                         let libraryID = library.id,
                         let name = library.name,
                         let collectionType = library.collectionType,
-                        let types = Self.libraryItemTypes[collectionType]
+                        let types = HomeSectionPolicy.libraryItemTypes[collectionType]
                     else { return (index, nil, true) }
 
                     do {
@@ -245,24 +226,6 @@ extension HomeModel {
                 if !succeeded { reachable = false }
             }
             return reachable
-        }
-    }
-
-    nonisolated static func skeletonKind(for section: HomeScreenSection) -> HomeSlot.SkeletonKind {
-        switch section {
-        case .continueWatching:
-            return .landscape
-        case .mediaBar, .libraryRows:
-            return .poster
-        }
-    }
-
-    nonisolated static func placeholderTitle(for section: HomeScreenSection) -> String? {
-        switch section {
-        case .continueWatching(let section):
-            return section.title.orDefault(Strings.Home.continueWatching)
-        case .mediaBar, .libraryRows:
-            return nil
         }
     }
 

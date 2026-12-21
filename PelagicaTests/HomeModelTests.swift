@@ -33,9 +33,34 @@ struct HomeModelTests {
         #expect(model.slots.count == 1)
     }
 
+    @Test func testSnapshotIgnoresSectionsPastTheSlotCount() {
+        let model = HomeModel()
+        model.slots = [HomeSlot()]
+        let movie = BaseItemDto(id: "movie-1", type: .movie)
+        let snapshot = MirrorHomeSnapshot(continueWatching: [movie], libraryRows: [])
+
+        model.applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+
+        #expect(model.slots.count == 1)
+        #expect(model.slots[0].rows.first?.items.first?.id == "movie-1")
+        #expect(!model.slots[0].isLoading)
+    }
+
+    @Test func testEmptySnapshotClearsLibraryRows() {
+        let model = HomeModel()
+        model.slots = HomeSectionPolicy.loadingSlots(for: HomeSectionPolicy.contentSections)
+        model.mergeRows(into: 1, rows: [row(title: "Old", items: [BaseItemDto(id: "old")], libraryID: "lib-old")])
+        let snapshot = MirrorHomeSnapshot(continueWatching: [], libraryRows: [])
+
+        model.applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+
+        #expect(model.slots[1].rows.isEmpty)
+        #expect(!model.slots[1].isLoading)
+    }
+
     @Test func testApplyMirrorSnapshotFillsContentSlots() {
         let model = HomeModel()
-        model.slots = HomeModel.contentSections.map { _ in HomeSlot() }
+        model.slots = HomeSectionPolicy.loadingSlots(for: HomeSectionPolicy.contentSections)
         let movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
         let view = MirrorView(
             id: "lib-1",
@@ -49,7 +74,7 @@ struct HomeModelTests {
             libraryRows: [MirrorLibraryRow(view: view, items: [movie])]
         )
 
-        model.applyMirrorSnapshot(snapshot, sections: HomeModel.contentSections)
+        model.applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
 
         #expect(model.slots[0].rows.count == 1)
         #expect(model.slots[0].rows.first?.items.first?.id == "movie-1")
@@ -63,7 +88,7 @@ struct HomeModelTests {
 
     @Test func testApplyContinueWatchingLeavesOtherSlots() {
         let model = HomeModel()
-        model.slots = HomeModel.contentSections.map { _ in HomeSlot() }
+        model.slots = HomeSectionPolicy.loadingSlots(for: HomeSectionPolicy.contentSections)
         model.slots[1] = HomeSlot(
             rows: IdentifiedArray(uniqueElements: [row(title: "Manual", libraryID: "lib-x")]),
             isLoading: false
@@ -73,7 +98,7 @@ struct HomeModelTests {
             libraryRows: []
         )
 
-        model.applyContinueWatching(snapshot, sections: HomeModel.contentSections)
+        model.applyContinueWatching(snapshot, sections: HomeSectionPolicy.contentSections)
 
         #expect(model.slots[0].rows.first?.items.first?.id == "movie-2")
         #expect(model.slots[1].rows.map(\.title) == ["Manual"])
@@ -81,7 +106,7 @@ struct HomeModelTests {
 
     @Test func testConfigureMediaBarFromSections() {
         let model = HomeModel()
-        #expect(model.configureMediaBar(from: HomeModel.contentSections) == nil)
+        #expect(model.configureMediaBar(from: HomeSectionPolicy.contentSections) == nil)
         #expect(!model.hasMediaBarSection)
         #expect(!model.mediaBarShowFavoriteButton)
 
@@ -92,10 +117,10 @@ struct HomeModelTests {
     }
 
     @Test func testContentSectionsAndDefaults() {
-        #expect(HomeModel.contentSections.count == 2)
-        #expect(HomeModel.continueLimit == 20)
-        #expect(HomeModel.showsProgress(HomeModel.contentSections[0]))
-        #expect(!HomeModel.showsProgress(HomeModel.contentSections[1]))
+        #expect(HomeSectionPolicy.contentSections.count == 2)
+        #expect(HomeSectionPolicy.continueLimit(in: HomeLayout.sections) == 20)
+        #expect(HomeSectionPolicy.showsProgress(HomeSectionPolicy.contentSections[0]))
+        #expect(!HomeSectionPolicy.showsProgress(HomeSectionPolicy.contentSections[1]))
         #expect((nil as Int?).orDefaultLimit(20) == 20)
         #expect(Optional(0).orDefaultLimit(20) == 20)
         #expect(Optional(-3).orDefaultLimit(20) == 20)
@@ -112,12 +137,12 @@ struct HomeModelTests {
         #expect(!model.hasLoaded)
         #expect(model.slots.isEmpty)
 
-        let applied = await model.applyMirrorHome(HomeModel.contentSections)
+        let applied = await model.applyMirrorHome(HomeSectionPolicy.contentSections)
         #expect(!applied)
         await model.mirrorDidUpdate()
         await model.refreshProgressRows()
-        await model.applyCachedShelf(HomeModel.contentSections)
-        model.saveShelf(HomeModel.contentSections)
+        await model.applyCachedShelf(HomeSectionPolicy.contentSections)
+        model.saveShelf(HomeSectionPolicy.contentSections)
         #expect(model.slots.isEmpty)
     }
 }

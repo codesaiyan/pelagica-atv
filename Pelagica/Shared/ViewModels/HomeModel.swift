@@ -45,11 +45,9 @@ final class HomeModel {
 
         let allSections = HomeLayout.sections
         let mediaBarSection = configureMediaBar(from: allSections)
-        let sections = Self.contentSections
+        let sections = HomeSectionPolicy.contentSections
 
-        slots = sections.map {
-            HomeSlot(skeletonKind: Self.skeletonKind(for: $0), title: Self.placeholderTitle(for: $0))
-        }
+        slots = HomeSectionPolicy.loadingSlots(for: sections)
         isLoadingConfig = false
         appState?.mirror.refresh()
         await appState?.mirror.waitForDatabase()
@@ -63,10 +61,7 @@ final class HomeModel {
     }
 
     func configureMediaBar(from sections: [HomeScreenSection]) -> MediaBarSection? {
-        let mediaBarSection = sections.compactMap { section -> MediaBarSection? in
-            guard case .mediaBar(let mediaBar) = section else { return nil }
-            return mediaBar
-        }.first
+        let mediaBarSection = HomeSectionPolicy.mediaBarSection(in: sections)
         hasMediaBarSection = mediaBarSection != nil
         mediaBarShowFavoriteButton = mediaBarSection?.showFavoriteButton ?? false
         return mediaBarSection
@@ -105,7 +100,7 @@ final class HomeModel {
             for await result in group {
                 switch result {
                 case .rows(let index, let rows):
-                    slots[index] = HomeSlot(rows: IdentifiedArray(deduplicating: rows), isLoading: false)
+                    mergeRows(into: index, rows: rows)
                 case .mediaBar(let items):
                     mediaBarItems = items
                     // Empty result doesn't leave media bar loading forever
@@ -117,26 +112,12 @@ final class HomeModel {
 
     // MARK: - Mirror
 
-    static var contentSections: [HomeScreenSection] {
-        HomeLayout.sections.filter { section in
-            if case .mediaBar = section { return false }
-            return true
-        }
-    }
-
-    static var continueLimit: Int {
-        for section in HomeLayout.sections {
-            if case .continueWatching(let config) = section {
-                return config.limit.orDefaultLimit(20)
-            }
-        }
-        return 20
-    }
-
     /// Draws the local mirror when it has data. Returns false until the first sync produces rows.
     func applyMirrorHome(_ sections: [HomeScreenSection]) async -> Bool {
         guard let mirror = appState?.mirror, await mirror.isReady(),
-              let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) else { return false }
+              let snapshot = await mirror.homeSnapshot(
+                  continueLimit: HomeSectionPolicy.continueLimit(in: HomeLayout.sections)
+              ) else { return false }
         applyMirrorSnapshot(snapshot, sections: sections)
         return true
     }
@@ -144,8 +125,10 @@ final class HomeModel {
     /// Called when a background mirror sync commits new rows.
     func mirrorDidUpdate() async {
         guard let mirror = appState?.mirror, await mirror.isReady(),
-              let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) else { return }
-        applyMirrorSnapshot(snapshot, sections: Self.contentSections)
+              let snapshot = await mirror.homeSnapshot(
+                  continueLimit: HomeSectionPolicy.continueLimit(in: HomeLayout.sections)
+              ) else { return }
+        applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
     }
 
     func applyMirrorSnapshot(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
@@ -160,9 +143,10 @@ final class HomeModel {
               index < slots.count else { return }
         let section = sections[index]
         let row = HomeRow(
-            title: HomeSnapshotRows.continueWatchingTitle(for: section),
+            title: HomeSectionPolicy.continueWatchingTitle(for: section),
             items: snapshot.continueWatching,
-            kind: Self.kind(for: section) ?? .poster(detailText: HomeRowText.defaultDetailText)
+            kind: HomeSectionPolicy.rowKind(for: section)
+                ?? .poster(detailText: HomeRowText.defaultDetailText)
         )
         mergeRows(into: index, rows: [row])
     }
@@ -188,7 +172,7 @@ final class HomeModel {
         let cachedRows = await ShelfCache.loadAsync(server: identity.server, user: identity.user)
         let grouped = HomeSnapshotRows.cached(cachedRows, sections: sections)
         for (index, rows) in grouped where index < slots.count && slots[index].rows.isEmpty {
-            slots[index] = HomeSlot(rows: IdentifiedArray(deduplicating: rows), isLoading: false)
+            mergeRows(into: index, rows: rows)
         }
     }
 
@@ -215,17 +199,19 @@ final class HomeModel {
         guard appState?.remoteControl.isPlaying != true else { return }
         await appState?.mirror.waitForDatabase()
 
-        let sections = Self.contentSections
+        let sections = HomeSectionPolicy.contentSections
         guard sections.count == slots.count else { return }
 
         if let mirror = appState?.mirror, await mirror.isReady(),
-           let snapshot = await mirror.homeSnapshot(continueLimit: Self.continueLimit) {
+           let snapshot = await mirror.homeSnapshot(
+               continueLimit: HomeSectionPolicy.continueLimit(in: HomeLayout.sections)
+           ) {
             applyContinueWatching(snapshot, sections: sections)
             return
         }
 
         await withTaskGroup(of: (Int, [HomeRow]).self) { group in
-            for (index, section) in sections.enumerated() where Self.showsProgress(section) {
+            for (index, section) in sections.enumerated() where HomeSectionPolicy.showsProgress(section) {
                 group.addTask {
                     (index, await self.fetchRows(for: section, client: client))
                 }
@@ -237,15 +223,6 @@ final class HomeModel {
         }
 
         saveShelf(sections)
-    }
-
-    nonisolated static func showsProgress(_ section: HomeScreenSection) -> Bool {
-        switch section {
-        case .continueWatching:
-            return true
-        default:
-            return false
-        }
     }
 
 }

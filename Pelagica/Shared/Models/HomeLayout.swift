@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// The home screen rows, fixed in code.
-enum HomeLayout {
+nonisolated enum HomeLayout {
     static let sections: [HomeScreenSection] = [
         .mediaBar(MediaBarSection(showFavoriteButton: true)),
         .continueWatching(ContinueWatchingSection(

@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-struct ContinueWatchingSection {
+nonisolated struct ContinueWatchingSection {
     var title: String?
     var titleLine: ContinueWatchingTitleLine?
     var detailLine: [ContinueWatchingDetailLine]?

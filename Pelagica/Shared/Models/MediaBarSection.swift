@@ -6,6 +6,6 @@
 import Foundation
 import JellyfinAPI
 
-struct MediaBarSection {
+nonisolated struct MediaBarSection {
     var showFavoriteButton: Bool?
 }

@@ -17,9 +17,9 @@ nonisolated enum HomeSnapshotRows {
             switch section {
             case .continueWatching:
                 let row = HomeRow(
-                    title: continueWatchingTitle(for: section),
+                    title: HomeSectionPolicy.continueWatchingTitle(for: section),
                     items: snapshot.continueWatching,
-                    kind: HomeModel.kind(for: section)
+                    kind: HomeSectionPolicy.rowKind(for: section)
                         ?? .poster(detailText: HomeRowText.defaultDetailText)
                 )
                 grouped[index] = [row]
@@ -45,7 +45,7 @@ nonisolated enum HomeSnapshotRows {
     ) -> [Int: [HomeRow]] {
         cachedRows.reduce(into: [Int: [HomeRow]]()) { grouped, cached in
             guard cached.index < sections.count,
-                  let kind = HomeModel.kind(for: sections[cached.index]) else { return }
+                  let kind = HomeSectionPolicy.rowKind(for: sections[cached.index]) else { return }
             grouped[cached.index, default: []].append(HomeRow(
                 title: cached.title,
                 items: cached.items,
@@ -54,12 +54,5 @@ nonisolated enum HomeSnapshotRows {
                 collectionType: cached.collectionType
             ))
         }
-    }
-
-    static func continueWatchingTitle(for section: HomeScreenSection) -> String {
-        guard case .continueWatching(let config) = section else {
-            return Strings.Home.continueWatching
-        }
-        return config.title.orDefault(Strings.Home.continueWatching)
     }
 }

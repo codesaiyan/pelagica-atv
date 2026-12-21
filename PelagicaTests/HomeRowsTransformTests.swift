@@ -28,6 +28,30 @@ struct HomeRowsTransformTests {
         #expect(merged[id: "row-Second"]?.items.first?.id == "new")
     }
 
+    @Test func rowIdentityIsStableForLibrariesAndTitles() {
+        let library = HomeRow(
+            title: "Films",
+            items: [],
+            kind: .poster(detailText: { _ in "" }),
+            libraryID: "lib-1"
+        )
+        let titled = row(title: "Continue Watching")
+        #expect(library.id == "library-lib-1")
+        #expect(titled.id == "row-Continue Watching")
+        #expect(library.id == HomeRow(
+            title: "Renamed",
+            items: [],
+            kind: .poster(detailText: { _ in "" }),
+            libraryID: "lib-1"
+        ).id)
+    }
+
+    @Test func snapshotWithEmptyLibraryStillClearsTheSlot() {
+        let snapshot = MirrorHomeSnapshot(continueWatching: [], libraryRows: [])
+        let rows = HomeSnapshotRows.snapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+        #expect(rows[1]?.isEmpty == true)
+    }
+
     @Test func snapshotMapsContinueWatchingAndLibraryRows() {
         var movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
         movie.premiereDate = Date(timeIntervalSince1970: 1_577_836_800)
@@ -42,7 +66,7 @@ struct HomeRowsTransformTests {
             continueWatching: [movie],
             libraryRows: [MirrorLibraryRow(view: view, items: [movie])]
         )
-        let rows = HomeSnapshotRows.snapshot(snapshot, sections: HomeModel.contentSections)
+        let rows = HomeSnapshotRows.snapshot(snapshot, sections: HomeSectionPolicy.contentSections)
 
         #expect(rows[0]?.first?.items.first?.id == "movie-1")
         #expect(rows[1]?.first?.title == "Films")
@@ -67,7 +91,7 @@ struct HomeRowsTransformTests {
                 collectionType: nil
             )
         ]
-        let rows = HomeSnapshotRows.cached(cached, sections: HomeModel.contentSections)
+        let rows = HomeSnapshotRows.cached(cached, sections: HomeSectionPolicy.contentSections)
         #expect(rows[0]?.first?.title == "Continue")
         #expect(rows[99] == nil)
     }

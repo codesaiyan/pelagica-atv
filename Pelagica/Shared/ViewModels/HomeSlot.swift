@@ -9,7 +9,7 @@ import IdentifiedCollections
 import JellyfinAPI
 import Observation
 
-struct HomeSlot: Identifiable {
+nonisolated struct HomeSlot: Identifiable {
     enum SkeletonKind {
         case poster
         case landscape
