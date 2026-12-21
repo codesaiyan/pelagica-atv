@@ -45,6 +45,7 @@ extension PlayerEngineController {
     func seek(to seconds: TimeInterval) {
         let clamped = PlaybackScrubPolicy.seekTarget(seconds: seconds, duration: durationSeconds)
         currentSeconds = clamped
+        updateRemainingSample()
         publishTimeline()
         // A seek reports at once, so the server learns the new position even if the next tick is
         // ten seconds away. One report per second at most, so a held skip key is not a flood.
@@ -173,10 +174,17 @@ extension PlayerEngineController {
         engine.clock.$currentTime
             .sink { [weak self] in self?.handleTimeChange($0) }
             .store(in: &observers)
+        engine.clock.$bufferedPosition
+            .sink { [weak self] buffered in
+                guard let self, buffered != self.clock.bufferedSeconds else { return }
+                self.clock.bufferedSeconds = buffered
+            }
+            .store(in: &observers)
         engine.$duration
             .sink { [weak self] duration in
                 guard let self, duration > 0, duration != self.durationSeconds else { return }
                 self.durationSeconds = duration
+                self.updateRemainingSample()
                 self.publishTimeline()
             }
             .store(in: &observers)
@@ -299,6 +307,7 @@ extension PlayerEngineController {
         // While scrubbing the UI owns the position, so a tick must not pull the bar back
         if !isScrubbing {
             currentSeconds = seconds
+            updateRemainingSample()
         }
         // The first report comes two seconds in, so a short look still reaches the server. After
         // that it is every ten seconds. A pause reports on its own, from the state change.
@@ -318,5 +327,11 @@ extension PlayerEngineController {
         didReachEnd = true
         nowPlaying.setIdleTimerDisabled(false)
         onPlaybackEnded?()
+    }
+
+    /// Samples the seconds left so the end-time estimate follows the wall clock between ticks.
+    func updateRemainingSample(at now: Date = Date()) {
+        clock.remainingSeconds = max(0, durationSeconds - currentSeconds)
+        clock.remainingSampledAt = now
     }
 }

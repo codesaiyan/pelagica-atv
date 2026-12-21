@@ -9,7 +9,7 @@ struct PlaybackEndEstimateTests {
 
     private func input(
         duration: TimeInterval = 1_000,
-        position: TimeInterval = 400,
+        remainingSeconds: TimeInterval = 600,
         scrubSeconds: TimeInterval? = nil,
         isPaused: Bool = false,
         rate: Double = 1,
@@ -17,7 +17,7 @@ struct PlaybackEndEstimateTests {
     ) -> PlaybackEndEstimate.Input {
         PlaybackEndEstimate.Input(
             duration: duration,
-            position: position,
+            remainingSeconds: remainingSeconds,
             scrubSeconds: scrubSeconds,
             isPaused: isPaused,
             rate: rate,
@@ -48,8 +48,8 @@ struct PlaybackEndEstimateTests {
         #expect(PlaybackEndEstimate.endDate(input(rate: 0)) == nil)
     }
 
-    @Test func positionPastDurationClampsToSampleInstant() {
-        let end = PlaybackEndEstimate.endDate(input(duration: 100, position: 150))
+    @Test func negativeRemainingClampsToSampleInstant() {
+        let end = PlaybackEndEstimate.endDate(input(duration: 100, remainingSeconds: -50))
         #expect(end == sample)
     }
 }

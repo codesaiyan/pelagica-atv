@@ -31,11 +31,16 @@ struct ScrubberBar: View {
             }
             PlayerProgressBarView(
                 progress: progress,
+                bufferedProgress: CGFloat(PlaybackBufferPolicy.fraction(
+                    buffered: clock.bufferedSeconds,
+                    duration: durationSeconds
+                )),
                 isActive: isFocused || isScrubbing,
                 readout: readout,
                 scrubStartProgress: scrubStartProgress
             )
             PlayerTimeRowView(
+                clock: clock,
                 displayedSeconds: displayedSeconds,
                 durationSeconds: durationSeconds,
                 progress: progress,

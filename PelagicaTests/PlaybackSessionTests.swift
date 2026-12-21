@@ -31,6 +31,12 @@ struct PlaybackSessionTests {
         let episode = PlaybackSession(item: episodeItem)
         #expect(episode.title == "Series")
         #expect(episode.subtitle == "S1:E2 Episode Two")
+
+        let movieWithYear = PlaybackSession(item: BaseItemDto(
+            id: "movie-2", name: "Movie", productionYear: 2020, type: .movie
+        ))
+        #expect(movieWithYear.title == "Movie")
+        #expect(movieWithYear.subtitle == "2020")
     }
 
     @Test func testQueueAdvancesAndSkipsCurrentItem() {

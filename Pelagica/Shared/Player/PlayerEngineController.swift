@@ -99,6 +99,7 @@ final class PlayerEngineController {
         clock.scrubSeconds = nil
         durationSeconds = knownDurationSeconds ?? 0
         currentSeconds = startSeconds
+        updateRemainingSample()
         subtitleCues = []
         maxCueSpan = 0
         lastProgressReport = 0

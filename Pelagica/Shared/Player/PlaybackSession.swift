@@ -148,18 +148,16 @@ final class PlaybackSession {
 
     // MARK: - Display
 
+    var titleLines: PlayerTitleLines {
+        PlayerTitleLines.make(for: currentItem)
+    }
+
     var title: String {
-        if currentItem.type == .episode, let seriesName = currentItem.seriesName {
-            return seriesName
-        }
-        return currentItem.name ?? ""
+        titleLines.header
     }
 
     var subtitle: String? {
-        guard currentItem.type == .episode else { return nil }
-        let season = currentItem.parentIndexNumber ?? 1
-        let episode = currentItem.indexNumber ?? 1
-        return "S\(season):E\(episode) \(currentItem.name ?? "")"
+        titleLines.subtitle
     }
 
     var isTranscoded: Bool { playMethod == .transcode }

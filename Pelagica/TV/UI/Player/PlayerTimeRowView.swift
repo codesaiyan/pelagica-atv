@@ -6,8 +6,10 @@
 import SwiftUI
 
 /// Elapsed time on the left and time remaining on the right.
-/// A seek readout follows the knob and steps aside from the clocks at the ends of the track.
+/// An end-time estimate sits beside the remaining time. A seek readout follows the knob and steps
+/// aside from the clocks at the ends of the track.
 struct PlayerTimeRowView: View {
+    let clock: PlaybackClock
     let displayedSeconds: TimeInterval
     let durationSeconds: TimeInterval
     let progress: CGFloat
@@ -16,9 +18,15 @@ struct PlayerTimeRowView: View {
 
     @State private var width: CGFloat = 0
     @State private var readoutWidth: CGFloat = 0
+    @State private var remainingWidth: CGFloat = 0
+    @State private var endWidth: CGFloat = 0
 
     var body: some View {
         let remaining = max(0, durationSeconds - displayedSeconds)
+        let half = readoutWidth / 2
+        let readoutCenter = max(half, min(max(half, width - half), width * progress))
+        let endStart = width - remainingWidth - LayoutSpacing.snug - endWidth
+        let readoutCoversEnd = readout != nil && endWidth > 0 && readoutCenter + half > endStart
         ZStack(alignment: .leading) {
             HStack(spacing: LayoutSpacing.snug) {
                 if isPaused {
@@ -28,7 +36,20 @@ struct PlayerTimeRowView: View {
                 }
                 Text(ScrubberBar.format(displayedSeconds))
                 Spacer(minLength: 0)
+                if !readoutCoversEnd {
+                    PlayerEndTimeText(clock: clock, isPaused: isPaused)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.width
+                        } action: { newWidth in
+                            endWidth = newWidth
+                        }
+                }
                 Text("-" + ScrubberBar.format(remaining))
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { newWidth in
+                        remainingWidth = newWidth
+                    }
             }
             .font(.playerTimeRow)
             .foregroundStyle(.white.opacity(0.7))
@@ -37,8 +58,6 @@ struct PlayerTimeRowView: View {
             }
 
             if let readout {
-                let half = readoutWidth / 2
-                let center = max(half, min(max(half, width - half), width * progress))
                 SeekReadoutView(readout: readout)
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { proxy in
@@ -46,7 +65,7 @@ struct PlayerTimeRowView: View {
                     } action: { newWidth in
                         readoutWidth = newWidth
                     }
-                    .offset(x: center - half)
+                    .offset(x: readoutCenter - half)
             }
         }
         .frame(height: LayoutSpacing.xLarge)
