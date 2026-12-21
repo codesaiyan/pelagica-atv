@@ -165,8 +165,8 @@ final class ItemDetailModel {
         DetailPlaybackPolicy.playTarget(
             item: item,
             nextEpisode: nextEpisode,
-            episodes: Array(episodes),
-            boxSetItems: Array(boxSetItems)
+            episodes: episodes,
+            boxSetItems: boxSetItems
         )
     }
 

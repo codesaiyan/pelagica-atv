@@ -35,8 +35,8 @@ nonisolated enum DetailPlaybackPolicy {
     static func playTarget(
         item: BaseItemDto,
         nextEpisode: BaseItemDto?,
-        episodes: [BaseItemDto],
-        boxSetItems: [BaseItemDto]
+        episodes: some Collection<BaseItemDto>,
+        boxSetItems: some Collection<BaseItemDto>
     ) -> BaseItemDto? {
         switch item.type {
         case .series:
@@ -50,8 +50,9 @@ nonisolated enum DetailPlaybackPolicy {
         }
     }
 
-    static func nextBoxSetItem(from items: [BaseItemDto]) -> BaseItemDto? {
-        let playable = CollectionSorting.sort(items, by: .premiereDateAsc)
+    static func nextBoxSetItem(from items: some Collection<BaseItemDto>) -> BaseItemDto? {
+        guard !items.isEmpty else { return nil }
+        let playable = CollectionSorting.sort(Array(items), by: .premiereDateAsc)
             .filter { $0.isFolder != true }
         let inProgress = playable.first {
             ($0.userData?.playbackPositionTicks ?? 0) > 0 && $0.userData?.isPlayed != true

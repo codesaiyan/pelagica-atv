@@ -45,6 +45,7 @@ nonisolated enum SubtitleCuePolicy {
             }
             index -= 1
         }
-        return Array(active.reversed())
+        active.reverse()
+        return active
     }
 }

@@ -115,7 +115,7 @@ final class LibraryItemsModel {
         guard requestedQueryKey == queryKey else { return }
         let wasEmpty = items.isEmpty
         items.append(validItems: page.items)
-        let outcome = LibraryItemsPolicy.localPageOutcome(items: Array(items), page: page)
+        let outcome = LibraryItemsPolicy.localPageOutcome(items: items, page: page)
         lastPageWasFull = outcome.lastPageWasFull
         loadedQueryKey = requestedQueryKey
         totalCount = outcome.totalCount
@@ -254,7 +254,7 @@ final class LibraryItemsModel {
         let page = result.items ?? []
         items.append(validItems: page)
         let outcome = LibraryItemsPolicy.serverPageOutcome(
-            items: Array(items),
+            items: items,
             pageCount: page.count,
             totalRecordCount: result.totalRecordCount,
             batchSize: batchSize

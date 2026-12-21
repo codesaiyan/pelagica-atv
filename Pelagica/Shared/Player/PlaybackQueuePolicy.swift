@@ -26,9 +26,7 @@ nonisolated enum PlaybackQueuePolicy {
         after queueIndex: Int,
         currentItemID: String?
     ) -> Int? {
-        queue.indices
-            .filter { $0 > queueIndex && queue[$0].id != currentItemID }
-            .first
+        queue.indices.first { $0 > queueIndex && queue[$0].id != currentItemID }
     }
 
     static func stopPosition(

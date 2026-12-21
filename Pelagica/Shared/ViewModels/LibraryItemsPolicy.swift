@@ -125,7 +125,10 @@ nonisolated enum LibraryItemsPolicy {
         }
     }
 
-    static func localPageOutcome(items: [BaseItemDto], page: MirrorLibraryPage) -> LibraryPageOutcome {
+    static func localPageOutcome(
+        items: some Collection<BaseItemDto>,
+        page: MirrorLibraryPage
+    ) -> LibraryPageOutcome {
         LibraryPageOutcome(
             lastPageWasFull: page.hasMore,
             totalCount: page.totalCount ?? (page.hasMore ? nil : items.count),
@@ -134,7 +137,7 @@ nonisolated enum LibraryItemsPolicy {
     }
 
     static func serverPageOutcome(
-        items: [BaseItemDto],
+        items: some Collection<BaseItemDto>,
         pageCount: Int,
         totalRecordCount: Int?,
         batchSize: Int
