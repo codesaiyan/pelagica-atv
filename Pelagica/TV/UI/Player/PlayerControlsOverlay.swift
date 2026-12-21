@@ -27,12 +27,21 @@ struct PlayerControlsOverlay: View {
 
     enum Field: Hashable {
         case scrubber
+        case restart
         case audio
         case subtitles
         case playbackInfo
         case skip
         /// A row in the open track panel, keyed by stream index (`nil` for "Off").
         case trackOption(Int?)
+    }
+
+    struct ChipVisibility: Equatable {
+        let restart: Bool
+        let skip: Bool
+        let audio: Bool
+        let subtitles: Bool
+        let playbackInfo: Bool
     }
 
     enum TrackPanel {
@@ -138,6 +147,7 @@ struct PlayerControlsOverlay: View {
                     showControls: { showControls() },
                     onTogglePanel: { togglePanel($0) },
                     onSkipSegment: { skipActiveSegment() },
+                    onRestart: { restartPlayback() },
                     onScrubberSelect: { handleScrubberSelect() },
                     onScanPress: { handleScanPress(direction: $0) }
                 )

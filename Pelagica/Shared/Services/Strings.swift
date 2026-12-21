@@ -116,6 +116,7 @@ nonisolated enum Strings {
         static let off = "Off"
         static let playbackinfo = "Playback Info"
         static let playbackdecodeerrorfailed = "This video could not be played on your device."
+        static let restart = "Restart"
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"
         static let unknown = "Unknown"

@@ -51,6 +51,33 @@ extension PlayerControlsOverlay {
         controller.seek(to: activeSkipSegment.endSeconds)
     }
 
+    func restartPlayback() {
+        scan = nil
+        controller.restart()
+        showControls()
+    }
+
+    // MARK: Focus order
+
+    /// Visible transport chips, left to right, with Restart first.
+    static func chipFields(_ visibility: ChipVisibility) -> [Field] {
+        var fields: [Field] = []
+        if visibility.restart { fields.append(.restart) }
+        if visibility.skip { fields.append(.skip) }
+        if visibility.audio { fields.append(.audio) }
+        if visibility.subtitles { fields.append(.subtitles) }
+        if visibility.playbackInfo { fields.append(.playbackInfo) }
+        return fields
+    }
+
+    /// Keeps a still-visible focus target, otherwise falls back to the scrubber.
+    static func focusFallback(preferred: Field?, visibility: ChipVisibility) -> Field {
+        if let preferred, preferred == .scrubber || chipFields(visibility).contains(preferred) {
+            return preferred
+        }
+        return .scrubber
+    }
+
     // MARK: Seek scan
 
     func handleHoldDirection(_ direction: MoveCommandDirection?) {
@@ -144,12 +171,25 @@ extension PlayerControlsOverlay {
 
     func closePanel(_ panel: TrackPanel) {
         openPanel = nil
+        let preferred: Field = panel == .audio ? .audio : .subtitles
+        let fallback = Self.focusFallback(preferred: preferred, visibility: chipVisibility())
         Task { @MainActor in
-            switch panel {
-            case .audio: focusedField = .audio
-            case .subtitles: focusedField = .subtitles
-            }
+            focusedField = fallback
         }
+    }
+
+    func chipVisibility() -> ChipVisibility {
+        let position = controller.clock.scrubSeconds ?? controller.currentSeconds
+        return ChipVisibility(
+            restart: PlayerRestartPolicy.isVisible(
+                hasStarted: controller.hasStartedPlayback,
+                position: position
+            ),
+            skip: activeSkipSegment != nil,
+            audio: audioStreams.count > 1,
+            subtitles: !subtitleStreams.isEmpty,
+            playbackInfo: playbackInfo != nil
+        )
     }
 
     func select(_ option: TrackOption, in panel: TrackPanel) {

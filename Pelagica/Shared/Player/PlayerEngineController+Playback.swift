@@ -61,6 +61,14 @@ extension PlayerEngineController {
         seek(to: currentSeconds + seconds)
     }
 
+    /// Restarts the item: drops any pending scrub, seeks to the start, plays and reports zero.
+    func restart() {
+        cancelScrub()
+        engine?.play()
+        seek(to: 0)
+        onRestart?()
+    }
+
     // MARK: Scrubbing
 
     var isScrubbing: Bool { clock.scrubSeconds != nil }
@@ -267,6 +275,7 @@ extension PlayerEngineController {
     func handleStateChange(_ state: PlaybackState) {
         switch state {
         case .playing:
+            hasStartedPlayback = true
             let wasPlaying = isPlaying
             setBuffering(false)
             setPlaying(true)

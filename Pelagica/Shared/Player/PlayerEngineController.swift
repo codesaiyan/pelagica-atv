@@ -24,6 +24,9 @@ final class PlayerEngineController {
     var onProgress: ((TimeInterval, Bool) -> Void)?
     var onPlaybackEnded: (() -> Void)?
     var onPlaybackFailed: (() -> Void)?
+    var onRestart: (() -> Void)?
+    /// True once playback reached the playing state for the loaded item.
+    var hasStartedPlayback = false
 
     /// Nil when the engine could not start. `load` then reports a failure.
     let engine: AetherEngine?
@@ -96,6 +99,7 @@ final class PlayerEngineController {
         pendingSubtitle = tracks.subtitle
         didApplyInitialTracks = false
         didReachEnd = false
+        hasStartedPlayback = false
         clock.scrubSeconds = nil
         durationSeconds = knownDurationSeconds ?? 0
         currentSeconds = startSeconds

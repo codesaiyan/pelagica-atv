@@ -30,11 +30,16 @@ extension PlaybackSession {
         enqueueReport(.started(client: client, state: state))
     }
 
-    func reportProgress(seconds: TimeInterval, isPaused: Bool) {
+    /// Restart sends zero on purpose, so the server moves the resume point back to the start.
+    func reportRestart() {
+        reportProgress(seconds: 0, isPaused: false, allowZero: true)
+    }
+
+    func reportProgress(seconds: TimeInterval, isPaused: Bool, allowZero: Bool = false) {
         warmNextEpisodeIfNeeded(at: seconds)
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         // A position of 0 is the item's own resume point, so a pause before the first tick must not send it.
-        guard seconds > 0 else { return }
+        guard seconds > 0 || allowZero else { return }
         lastReportedSeconds = seconds
         let state = PlaybackStateInfo(
             audioStreamIndex: selectedAudioStreamIndex,

@@ -26,6 +26,7 @@ struct PlayerControlsTransportBarView: View {
     let showControls: () -> Void
     let onTogglePanel: (PlayerControlsOverlay.TrackPanel) -> Void
     let onSkipSegment: () -> Void
+    let onRestart: () -> Void
     let onScrubberSelect: () -> Void
     let onScanPress: (Int) -> Void
 
@@ -40,10 +41,18 @@ struct PlayerControlsTransportBarView: View {
             burst: burst,
             jumpSeconds: PlayerControlsOverlay.jumpSeconds
         )
+        let showsRestart = PlayerRestartPolicy.isVisible(
+            hasStarted: controller.hasStartedPlayback,
+            position: controller.clock.scrubSeconds ?? controller.currentSeconds
+        )
         VStack(spacing: LayoutSpacing.close) {
             if controlsVisible {
                 HStack(alignment: .bottom, spacing: LayoutSpacing.regular) {
                     Spacer(minLength: 0)
+                    if showsRestart {
+                        PlayerTransportChipView(face: .restart, action: onRestart)
+                            .focused(focusedField, equals: .restart)
+                    }
                     if let activeSkipSegment {
                         PlayerTransportChipView(
                             face: PlayerChipFace(

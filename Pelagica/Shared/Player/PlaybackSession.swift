@@ -101,6 +101,7 @@ final class PlaybackSession {
         controller.onProgress = { [weak self] in self?.reportProgress(seconds: $0, isPaused: $1) }
         controller.onPlaybackEnded = { [weak self] in self?.handlePlaybackEnded() }
         controller.onPlaybackFailed = { [weak self] in self?.handlePlaybackFailed() }
+        controller.onRestart = { [weak self] in self?.reportRestart() }
     }
 
     var client: JellyfinClient? { appState?.client }
