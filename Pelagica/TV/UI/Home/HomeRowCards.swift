@@ -20,6 +20,8 @@ struct PosterCard: View {
     let onSelect: (BaseItemDto) -> Void
     var homeFocus: FocusState<HomeCardFocus?>.Binding?
     var homeFocusID: HomeCardFocus?
+    var focusInset: CGFloat = 0
+    var focusEndInset: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var localFocus: Bool
@@ -53,6 +55,8 @@ struct PosterCard: View {
                 )
             }
             .frame(width: width, alignment: .leading)
+            .padding(.leading, focusInset)
+            .padding(.trailing, focusInset + focusEndInset)
         }
         .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))

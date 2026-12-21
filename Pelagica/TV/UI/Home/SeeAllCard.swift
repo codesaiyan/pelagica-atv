@@ -12,6 +12,8 @@ struct SeeAllCard: View {
     let action: () -> Void
     var homeFocus: FocusState<HomeCardFocus?>.Binding?
     var homeFocusID: HomeCardFocus?
+    var focusInset: CGFloat = 0
+    var focusEndInset: CGFloat = 0
 
     @FocusState private var localFocus: Bool
 
@@ -42,6 +44,8 @@ struct SeeAllCard: View {
             }
             .scaleEffect(isFocused ? 1.05 : 1)
             .animation(.easeOut(duration: 0.15), value: isFocused)
+            .padding(.leading, focusInset)
+            .padding(.trailing, focusInset + focusEndInset)
         }
         .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))

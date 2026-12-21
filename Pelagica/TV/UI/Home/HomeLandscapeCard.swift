@@ -16,6 +16,8 @@ struct HomeLandscapeCard: View {
     let onSelect: (BaseItemDto) -> Void
     var homeFocus: FocusState<HomeCardFocus?>.Binding?
     var homeFocusID: HomeCardFocus?
+    var focusInset: CGFloat = 0
+    var focusEndInset: CGFloat = 0
 
     @FocusState private var localFocus: Bool
 
@@ -42,6 +44,8 @@ struct HomeLandscapeCard: View {
                 HomeLandscapeCardLabels(item: item, isFocused: isFocused)
             }
             .frame(width: width, alignment: .leading)
+            .padding(.leading, focusInset)
+            .padding(.trailing, focusInset + focusEndInset)
         }
         .buttonStyle(PlainActionButtonStyle())
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))

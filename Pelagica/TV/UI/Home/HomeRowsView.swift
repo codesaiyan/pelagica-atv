@@ -24,6 +24,7 @@ struct HomeRowsView: View {
     @State private var lastFocusedCard: HomeCardFocus?
     @State private var cardCenters = HomeCardCenters()
     @State private var rowScrollPosition = ScrollPosition(edge: .top)
+    @State private var screenOrigin: CGFloat = 0
 
     let rows: IdentifiedArrayOf<HomeRow>
     let leadingInset: CGFloat
@@ -51,6 +52,9 @@ struct HomeRowsView: View {
         .snapsToRows(rowSnapping)
         .onChange(of: focusedCard) { _, newCard in
             handleFocusedCardChange(to: newCard)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
+            screenOrigin = $0
         }
         .task(id: rows.map(\.id)) {
             prefetchFirstRowArtwork()
@@ -91,7 +95,9 @@ struct HomeRowsView: View {
                     onFocus: { handleFocus($0) },
                     onSelect: { navigationCoordinator.openItem($0) },
                     homeFocus: $focusedCard,
-                    homeFocusID: focusID
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: route == nil && index == shownCount - 1 ? rowEdgeInset : 0
                 )
                 .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
             }
@@ -100,7 +106,9 @@ struct HomeRowsView: View {
                 SeeAllCard(
                     action: { navigationCoordinator.homePath.append(route) },
                     homeFocus: $focusedCard,
-                    homeFocusID: focusID
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: rowEdgeInset
                 )
                 .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
             }
@@ -118,7 +126,9 @@ struct HomeRowsView: View {
                     onFocus: { handleFocus($0) },
                     onSelect: { navigationCoordinator.openItem($0) },
                     homeFocus: $focusedCard,
-                    homeFocusID: focusID
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: index == row.items.count - 1 ? rowEdgeInset : 0
                 )
                 .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
             }
@@ -193,6 +203,43 @@ struct HomeRowsView: View {
         focusModel.focus(item)
     }
 
+    /// The last card needs this extra trailing room in its focus frame so its
+    /// right edge keeps the same screen margin as the first card on the left.
+    private var rowEdgeInset: CGFloat {
+        screenOrigin + leadingInset
+    }
+
+    private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug) {
+                content()
+            }
+            .padding(.leading, leadingInset)
+            .padding(.trailing, trailingInset)
+            .padding(.vertical, LayoutSpacing.medium)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .focusSection()
+    }
+
+    private func seeAllRoute(for row: HomeRow) -> HomeSeeAllRoute? {
+        guard case .poster = row.kind,
+              row.items.count > rowDisplayLimit,
+              let libraryID = row.libraryID,
+              let collectionType = row.collectionType
+        else { return nil }
+        return HomeSeeAllRoute(
+            title: row.title,
+            libraryID: libraryID,
+            collectionType: collectionType.rawValue
+        )
+    }
+}
+
+// MARK: - Hero artwork prefetch
+
+extension HomeRowsView {
     private func prefetchFirstRowArtwork() {
         guard let row = rows.first else { return }
         prefetchHeroArtwork(for: Array(rowItems(row).prefix(3)))
@@ -258,32 +305,5 @@ struct HomeRowsView: View {
         guard !added.isEmpty else { return }
         focusPrefetcher.priority = .high
         focusPrefetcher.startPrefetching(with: added)
-    }
-
-    private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: PelagicaTheme.cardSpacing) {
-                content()
-            }
-            .padding(.leading, leadingInset)
-            .padding(.trailing, trailingInset)
-            .padding(.vertical, LayoutSpacing.medium)
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .focusSection()
-    }
-
-    private func seeAllRoute(for row: HomeRow) -> HomeSeeAllRoute? {
-        guard case .poster = row.kind,
-              row.items.count > rowDisplayLimit,
-              let libraryID = row.libraryID,
-              let collectionType = row.collectionType
-        else { return nil }
-        return HomeSeeAllRoute(
-            title: row.title,
-            libraryID: libraryID,
-            collectionType: collectionType.rawValue
-        )
     }
 }
