@@ -8,16 +8,26 @@
 import CoreGraphics
 
 nonisolated enum HomeRowLayoutPolicy {
-    /// Poster rows keep left swipes inside the row. Continue Watching stays the
-    /// only row that can reveal the sidebar from its first card.
+    /// Every row keeps left swipes inside the row, including during fast scrolling.
     static func usesLeadingFocusGuard(for kind: HomeRowKind) -> Bool {
         switch kind {
-        case .poster:
+        case .poster, .continueStyle:
             true
-        case .continueStyle:
-            false
         }
     }
+
+    /// Continue Watching releases its guard once the first card settles, so a
+    /// deliberate left swipe can still reveal the sidebar.
+    static func releasesLeadingGuardAfterSettle(for kind: HomeRowKind) -> Bool {
+        switch kind {
+        case .poster:
+            false
+        case .continueStyle:
+            true
+        }
+    }
+
+    static let continueGuardReleaseDelay: Duration = .milliseconds(300)
 
     /// Places the invisible guard one rail spacing left of the first card, so
     /// the card positions do not move.

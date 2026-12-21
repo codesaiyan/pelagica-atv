@@ -14,9 +14,15 @@ struct HomeRowLayoutPolicyTests {
         #expect(HomeRowLayoutPolicy.usesLeadingFocusGuard(for: poster))
     }
 
-    @Test("Continue Watching keeps sidebar access from its first card")
-    func continueWatchingDoesNotGuardLeadingEdge() {
-        #expect(!HomeRowLayoutPolicy.usesLeadingFocusGuard(for: continueStyle))
+    @Test("Continue Watching also guards fast leading swipes")
+    func continueWatchingGuardsLeadingEdge() {
+        #expect(HomeRowLayoutPolicy.usesLeadingFocusGuard(for: continueStyle))
+    }
+
+    @Test("only Continue Watching releases the guard after settling")
+    func onlyContinueWatchingReleasesGuard() {
+        #expect(HomeRowLayoutPolicy.releasesLeadingGuardAfterSettle(for: continueStyle))
+        #expect(!HomeRowLayoutPolicy.releasesLeadingGuardAfterSettle(for: poster))
     }
 
     @Test("leading guard keeps the first card in place")

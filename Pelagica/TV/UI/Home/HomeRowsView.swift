@@ -23,6 +23,7 @@ struct HomeRowsView: View {
     @FocusState private var focusedCard: HomeCardFocus?
     @FocusState private var guardFocusedRow: String?
     @State private var lastFocusedCard: HomeCardFocus?
+    @State private var releasedGuardRowID: String?
     @State private var cardCenters = HomeCardCenters()
     @State private var rowScrollPosition = ScrollPosition(edge: .top)
     @State private var screenOrigin: CGFloat = 0
@@ -65,6 +66,9 @@ struct HomeRowsView: View {
         }
         .task(id: rows.map(\.id)) {
             prefetchFirstRowArtwork()
+        }
+        .task(id: focusedCard) {
+            await updateGuardRelease()
         }
     }
 
@@ -128,7 +132,7 @@ struct HomeRowsView: View {
     }
 
     private func continueRow(_ row: HomeRow) -> some View {
-        rail(guardRowID: nil) {
+        rail(guardRowID: HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil) {
             ForEach(row.items.enumerated(), id: \.element.id) { index, item in
                 let focusID = HomeCardFocus(rowID: row.id, index: index)
                 HomeLandscapeCard(
@@ -228,40 +232,22 @@ struct HomeRowsView: View {
     }
 
     private func rail<Content: View>(guardRowID: String?, @ViewBuilder content: () -> Content) -> some View {
-        ScrollView(.horizontal) {
+        let activeGuardRowID = releasedGuardRowID == guardRowID ? nil : guardRowID
+        return ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: railSpacing) {
+                // The guard scrolls with the row, so it only catches a left swipe from
+                // the first card and never steals focus while the row is scrolled.
+                if let activeGuardRowID {
+                    focusGuardButton(rowID: activeGuardRowID)
+                }
                 content()
             }
-            .padding(.leading, leadingInset)
+            .padding(.leading, railLeadingInset(guardRowID: activeGuardRowID))
             .padding(.trailing, trailingInset)
             .padding(.vertical, LayoutSpacing.medium)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-        .overlay(alignment: .topLeading) {
-            if let guardRowID {
-                Button {} label: {
-                    Color.clear
-                        .frame(
-                            width: LayoutSpacing.hairline,
-                            height: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
-                        )
-                }
-                .buttonStyle(PlainActionButtonStyle())
-                .focused($guardFocusedRow, equals: guardRowID)
-                .focusEffectDisabled()
-                .accessibilityHidden(true)
-                .padding(
-                    .leading,
-                    HomeRowLayoutPolicy.guardLeadingInset(
-                        leadingInset: leadingInset,
-                        spacing: railSpacing,
-                        guardWidth: LayoutSpacing.hairline
-                    )
-                )
-                .padding(.top, LayoutSpacing.medium)
-            }
-        }
         .focusSection()
     }
 
@@ -279,6 +265,46 @@ struct HomeRowsView: View {
             title: row.title,
             libraryID: libraryID,
             collectionType: collectionType.rawValue
+        )
+    }
+}
+
+// MARK: - Row focus helpers
+
+extension HomeRowsView {
+    private func updateGuardRelease() async {
+        let rowID = focusedCard?.rowID
+        guard let focusedCard, focusedCard.index == 0, let rowID,
+              let row = rows.first(where: { $0.id == rowID }),
+              HomeRowLayoutPolicy.releasesLeadingGuardAfterSettle(for: row.kind) else {
+            releasedGuardRowID = nil
+            return
+        }
+        try? await Task.sleep(for: HomeRowLayoutPolicy.continueGuardReleaseDelay)
+        guard !Task.isCancelled, self.focusedCard == focusedCard else { return }
+        releasedGuardRowID = rowID
+    }
+
+    private func focusGuardButton(rowID: String) -> some View {
+        Button {} label: {
+            Color.clear
+                .frame(
+                    width: LayoutSpacing.hairline,
+                    height: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+                )
+        }
+        .buttonStyle(PlainActionButtonStyle())
+        .focused($guardFocusedRow, equals: rowID)
+        .focusEffectDisabled()
+        .accessibilityHidden(true)
+    }
+
+    private func railLeadingInset(guardRowID: String?) -> CGFloat {
+        guard guardRowID != nil else { return leadingInset }
+        return HomeRowLayoutPolicy.guardLeadingInset(
+            leadingInset: leadingInset,
+            spacing: railSpacing,
+            guardWidth: LayoutSpacing.hairline
         )
     }
 }
