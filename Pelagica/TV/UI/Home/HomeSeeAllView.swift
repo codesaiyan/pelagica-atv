@@ -56,5 +56,8 @@ struct HomeSeeAllView: View {
             model.locationTypes = [.fileSystem]
             await model.reload()
         }
+        .onDisappear {
+            model.cancelLoading()
+        }
     }
 }

@@ -64,10 +64,9 @@ nonisolated enum ShelfCache {
         }
     }
 
-    static func clear() {
-        Task.detached(priority: .utility) {
-            try? FileManager.default.removeItem(at: directory)
-        }
+    /// Goes through the same writer as saves, so a clear never runs while a write is in flight.
+    static func clear() async {
+        await Writer.shared.clear()
     }
 
     /// One writer, so two saves in the same pass keep their order and a trim never runs with a
@@ -79,6 +78,10 @@ nonisolated enum ShelfCache {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? data.write(to: url, options: .atomic)
             trimToIdentityLimit(keeping: url)
+        }
+
+        func clear() {
+            try? FileManager.default.removeItem(at: directory)
         }
     }
 

@@ -1,0 +1,124 @@
+//
+//  MirrorCoordinator+Lifecycle.swift
+//  Pelagica
+//
+//  Start, stop, delete and cache clear share one serial lifecycle queue.
+//
+
+import Foundation
+import JellyfinAPI
+
+@MainActor
+extension MirrorCoordinator {
+    // MARK: - Lifecycle
+
+    func start(profile: Profile, client: JellyfinClient, user: UserDto) {
+        stop()
+        activeProfile = profile
+        activeClient = client
+        activeUser = user
+        let generation = lifecycleGeneration
+        // Open after the previous stop finishes closing its tasks and files.
+        let previousCleanup = lifecycleTask
+        syncTask = Task {
+            await openAndSync(
+                profile: profile,
+                client: client,
+                user: user,
+                generation: generation,
+                previousCleanup: previousCleanup
+            )
+        }
+    }
+
+    /// Cancels the active sync and drops the current database handle.
+    func stop() {
+        lifecycleGeneration += 1
+        let running = [
+            syncTask, nextUpTask, changeTask, coldContinuationTask, viewsRefreshTask, changeFlushTask
+        ].compactMap { $0 } + Array(eventTasks.values)
+        syncTask?.cancel()
+        syncTask = nil
+        nextUpTask?.cancel()
+        nextUpTask = nil
+        changeTask?.cancel()
+        changeTask = nil
+        coldContinuationTask?.cancel()
+        coldContinuationTask = nil
+        viewsRefreshTask?.cancel()
+        viewsRefreshTask = nil
+        changeFlushTask?.cancel()
+        changeFlushTask = nil
+        pendingChangeKind = nil
+        eventTasks.removeAll()
+        running.forEach { $0.cancel() }
+        finishOpening()
+        database = nil
+        setSyncing(false)
+        // Cancelled tasks can still hold a database handle. Wait for them before any file removal.
+        enqueueLifecycle {
+            for task in running {
+                await task.value
+            }
+        }
+    }
+
+    /// Removes one profile's mirror from disk, stopping it first if it is active.
+    func delete(profileID: UUID) {
+        if activeProfile?.id == profileID {
+            stop()
+            activeProfile = nil
+            activeClient = nil
+            activeUser = nil
+        }
+        enqueueLifecycle {
+            await Task.detached(priority: .utility) {
+                MirrorDatabase.removeFiles(profileID: profileID)
+            }.value
+        }
+    }
+
+    /// Clears every mirror and starts a fresh sync for the active profile.
+    func clearCache() async {
+        let profile = activeProfile
+        let client = activeClient
+        let user = activeUser
+        stop()
+        activeProfile = nil
+        activeClient = nil
+        activeUser = nil
+        await enqueueLifecycle {
+            await Task.detached(priority: .utility) {
+                MirrorDatabase.removeAllFiles()
+            }.value
+        }.value
+        if let profile, let client, let user {
+            start(profile: profile, client: client, user: user)
+        }
+    }
+
+    // MARK: - Lifecycle serialization
+
+    /// Runs one lifecycle step after the previous one, so stop waits, file removal and open
+    /// never overlap and old work cannot write into files that are already gone.
+    @discardableResult
+    private func enqueueLifecycle(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = lifecycleTask
+        let task = Task {
+            await previous?.value
+            await operation()
+        }
+        lifecycleTask = task
+        return task
+    }
+
+    /// Tracks a task started from a WebSocket event so stop can cancel and wait for it.
+    func launchEventTask(_ operation: @escaping @MainActor () async -> Void) {
+        eventSequence += 1
+        let id = eventSequence
+        eventTasks[id] = Task {
+            await operation()
+            eventTasks[id] = nil
+        }
+    }
+}

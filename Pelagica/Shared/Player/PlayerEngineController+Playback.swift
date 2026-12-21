@@ -161,8 +161,9 @@ extension PlayerEngineController {
 
     func observeEngine() {
         guard let engine else { return }
-        // No `receive(on:)`: the engine and its clock are main-actor, so every publisher below
-        // already arrives here. A hop per tick only delays it by a runloop turn.
+        // No `receive(on:)`: AetherEngine and player.clock are @MainActor (confirmed in its
+        // docs/api.md, "Isolation"), so every publisher below already arrives on the main actor.
+        // A hop per tick only delays it by a runloop turn.
         engine.$state
             .sink { [weak self] in self?.handleStateChange($0) }
             .store(in: &observers)
@@ -228,7 +229,9 @@ extension PlayerEngineController {
             endTime: \.endTime
         )
         // Publishing the same cues again redraws the overlay for nothing.
-        guard result.map(\.id) != subtitleCues.map(\.id) else { return }
+        let changed = result.count != subtitleCues.count
+            || !zip(result, subtitleCues).allSatisfy { pair in pair.0.id == pair.1.id }
+        guard changed else { return }
         subtitleCues = result
     }
 

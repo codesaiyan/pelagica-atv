@@ -22,77 +22,34 @@ final class MirrorCoordinator {
     /// Set by AppState. Low-priority sync waits while the player is open.
     var isPlaying: () -> Bool = { false }
 
-    private var database: MirrorDatabase?
-    private var activeProfile: Profile?
-    private var activeClient: JellyfinClient?
-    private var activeUser: UserDto?
-    private var syncTask: Task<Void, Never>?
-    private var nextUpTask: Task<Void, Never>?
-    private var changeTask: Task<Void, Never>?
-    private var coldContinuationTask: Task<Void, Never>?
-    private var viewsRefreshTask: Task<Void, Never>?
+    // Internal so MirrorCoordinator+Lifecycle.swift can drive them.
+    var database: MirrorDatabase?
+    var activeProfile: Profile?
+    var activeClient: JellyfinClient?
+    var activeUser: UserDto?
+    var syncTask: Task<Void, Never>?
+    var nextUpTask: Task<Void, Never>?
+    var changeTask: Task<Void, Never>?
+    var coldContinuationTask: Task<Void, Never>?
+    var viewsRefreshTask: Task<Void, Never>?
     private var openWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Serializes stop cleanup, file deletion, cache clear and database open.
+    var lifecycleTask: Task<Void, Never>?
+    /// Bumped on every stop, so stopped work cannot write after it.
+    var lifecycleGeneration = 0
+    /// Tasks started from WebSocket events, so stop can cancel and wait for them.
+    var eventTasks: [Int: Task<Void, Never>] = [:]
+    var eventSequence = 0
+    var pendingChangeKind: MirrorChange.Kind?
+    var changeFlushTask: Task<Void, Never>?
 
     private static let rowLimit = 10
     private static let continueLimit = 20
     private static let nextUpCooldown = Duration.milliseconds(1500)
     private static let coldSlicePause = Duration.seconds(10)
 
-    // MARK: - Lifecycle
-
-    func start(profile: Profile, client: JellyfinClient, user: UserDto) {
-        stop()
-        activeProfile = profile
-        activeClient = client
-        activeUser = user
-        syncTask = Task { await openAndSync(profile: profile, client: client, user: user) }
-    }
-
-    /// Cancels the active sync and drops the current database handle.
-    func stop() {
-        syncTask?.cancel()
-        syncTask = nil
-        nextUpTask?.cancel()
-        nextUpTask = nil
-        changeTask?.cancel()
-        changeTask = nil
-        coldContinuationTask?.cancel()
-        coldContinuationTask = nil
-        viewsRefreshTask?.cancel()
-        viewsRefreshTask = nil
-        finishOpening()
-        database = nil
-        isSyncing = false
-    }
-
-    /// Removes one profile's mirror from disk, stopping it first if it is active.
-    func delete(profileID: UUID) {
-        if activeProfile?.id == profileID {
-            stop()
-            activeProfile = nil
-            activeClient = nil
-            activeUser = nil
-        }
-        Task.detached(priority: .utility) {
-            MirrorDatabase.removeFiles(profileID: profileID)
-        }
-    }
-
-    /// Clears every mirror and starts a fresh sync for the active profile.
-    func clearCache() async {
-        let profile = activeProfile
-        let client = activeClient
-        let user = activeUser
-        stop()
-        activeProfile = nil
-        activeClient = nil
-        activeUser = nil
-        await Task.detached(priority: .utility) {
-            MirrorDatabase.removeAllFiles()
-        }.value
-        if let profile, let client, let user {
-            start(profile: profile, client: client, user: user)
-        }
+    func setSyncing(_ value: Bool) {
+        isSyncing = value
     }
 
     func diskUsage() async -> Int {
@@ -110,7 +67,8 @@ final class MirrorCoordinator {
         coldContinuationTask?.cancel()
         coldContinuationTask = nil
         syncTask?.cancel()
-        syncTask = Task { await runSync(profile: profile, client: client, user: user) }
+        let generation = lifecycleGeneration
+        syncTask = Task { await runSync(profile: profile, client: client, user: user, generation: generation) }
     }
 
     /// Refreshes Resume and Next Up after a watch-state change, with Jellybeam's 1.5 s cooldown.
@@ -146,7 +104,7 @@ final class MirrorCoordinator {
             scheduleViewsRefresh()
         }
         guard !added.isEmpty || !updated.isEmpty || !removed.isEmpty else { return }
-        Task { [weak self] in
+        launchEventTask { [weak self] in
             guard let self,
                   let database = self.database,
                   let profile = self.activeProfile,
@@ -176,7 +134,7 @@ final class MirrorCoordinator {
     /// Applies a WebSocket `UserDataChanged` patch and refreshes Next Up for episodes.
     func handleUserDataChanged(_ updates: [UserItemDataDto]) {
         guard let database, !updates.isEmpty else { return }
-        Task { [weak self] in
+        launchEventTask { [weak self] in
             let changed = await database.applyUserData(updates)
             guard let self, !changed.isEmpty else { return }
             if await database.hasEpisode(among: changed) {
@@ -187,7 +145,7 @@ final class MirrorCoordinator {
 
     /// A reconnect may have missed events while offline; recheck views and run warm sync.
     func handleReconnect() {
-        Task { [weak self] in
+        launchEventTask { [weak self] in
             guard let self, let database = self.database else { return }
             await database.clearMeta("last_views_sync")
             self.refresh()
@@ -215,9 +173,20 @@ final class MirrorCoordinator {
         )
     }
 
-    private func openAndSync(profile: Profile, client: JellyfinClient, user: UserDto) async {
+    func openAndSync(
+        profile: Profile,
+        client: JellyfinClient,
+        user: UserDto,
+        generation: Int,
+        previousCleanup: Task<Void, Never>?
+    ) async {
+        await previousCleanup?.value
+        guard !Task.isCancelled, generation == lifecycleGeneration, activeProfile?.id == profile.id else {
+            finishOpening()
+            return
+        }
         isSyncing = true
-        defer { isSyncing = false }
+        defer { if generation == lifecycleGeneration { isSyncing = false } }
         let profileID = profile.id
 
         let opened: MirrorDatabase
@@ -230,7 +199,7 @@ final class MirrorCoordinator {
             finishOpening()
             return
         }
-        guard !Task.isCancelled, activeProfile?.id == profileID else {
+        guard !Task.isCancelled, generation == lifecycleGeneration, activeProfile?.id == profileID else {
             finishOpening()
             return
         }
@@ -238,7 +207,7 @@ final class MirrorCoordinator {
         finishOpening()
         startChangeListener(database: opened)
         bump(.views)
-        await runSync(profile: profile, client: client, user: user)
+        await runSync(profile: profile, client: client, user: user, generation: generation)
     }
 
     private func startChangeListener(database: MirrorDatabase) {
@@ -247,19 +216,32 @@ final class MirrorCoordinator {
             let stream = await database.changes()
             for await kind in stream {
                 guard !Task.isCancelled else { break }
-                self?.bump(kind)
+                self?.receiveChange(kind)
             }
         }
     }
 
-    private func runSync(profile: Profile, client: JellyfinClient, user: UserDto) async {
-        guard let database else { return }
+    /// Coalesces a burst of commits into one revision, so Home refreshes once per burst.
+    private func receiveChange(_ kind: MirrorChange.Kind) {
+        pendingChangeKind = kind
+        changeFlushTask?.cancel()
+        changeFlushTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled, let self, let kind = self.pendingChangeKind else { return }
+            self.pendingChangeKind = nil
+            self.changeFlushTask = nil
+            self.bump(kind)
+        }
+    }
+
+    private func runSync(profile: Profile, client: JellyfinClient, user: UserDto, generation: Int) async {
+        guard generation == lifecycleGeneration, let database else { return }
         isSyncing = true
-        defer { isSyncing = false }
+        defer { if generation == lifecycleGeneration { isSyncing = false } }
         lastError = nil
         let engine = makeEngine(database: database, client: client, userID: profile.userID)
         let hasMoreColdWork = await engine.runSync()
-        guard !Task.isCancelled, hasMoreColdWork else { return }
+        guard !Task.isCancelled, generation == lifecycleGeneration, hasMoreColdWork else { return }
         scheduleColdContinuation()
     }
 
@@ -301,7 +283,7 @@ extension MirrorCoordinator {
         }
     }
 
-    private func finishOpening() {
+    func finishOpening() {
         let waiters = openWaiters
         openWaiters.removeAll()
         for waiter in waiters {

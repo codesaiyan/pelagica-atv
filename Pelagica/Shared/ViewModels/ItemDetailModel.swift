@@ -42,6 +42,9 @@ final class ItemDetailModel {
     var isLoadingMoreBoxSetItems = false
     var lastBoxSetPageWasFull = false
     static let boxSetPageSize = 48
+    /// Sorted playable box-set items, rebuilt when a page loads so reads do not sort.
+    /// Internal so the box-set extension can fill it.
+    @ObservationIgnored var boxSetPlayable: [BaseItemDto]?
 
     // Tracks and versions.
     var versions: [MediaSourceInfo] = []
@@ -162,11 +165,14 @@ final class ItemDetailModel {
 
     /// The item the Play button starts.
     var playTarget: BaseItemDto? {
-        DetailPlaybackPolicy.playTarget(
+        if item.type == .boxSet {
+            return nextBoxSetItem
+        }
+        return DetailPlaybackPolicy.playTarget(
             item: item,
             nextEpisode: nextEpisode,
             episodes: episodes,
-            boxSetItems: boxSetItems
+            boxSetItems: []
         )
     }
 

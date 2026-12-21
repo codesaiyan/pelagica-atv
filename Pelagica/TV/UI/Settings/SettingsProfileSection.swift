@@ -39,7 +39,7 @@ struct SettingsProfileSection: View {
             .frame(maxWidth: 320)
 
             Button {
-                appState.signOut()
+                Task { await appState.signOut() }
             } label: {
                 Text(Strings.Sidebar.logout)
             }

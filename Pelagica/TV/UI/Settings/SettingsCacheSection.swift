@@ -21,7 +21,7 @@ struct SettingsCacheSection: View {
             Button("Clear") {
                 Task {
                     await HTTPCaching.clearAll()
-                    ShelfCache.clear()
+                    await ShelfCache.clear()
                     await appState.mirror.clearCache()
                     cacheBytes = 0
                 }

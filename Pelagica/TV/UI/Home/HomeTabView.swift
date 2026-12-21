@@ -126,7 +126,7 @@ struct HomeTabView: View {
             Task { await model.refreshProgressRows() }
         }
         .onChange(of: appState.mirror.revision) {
-            Task { await model.mirrorDidUpdate() }
+            model.scheduleMirrorRefresh()
         }
         .onChange(of: slides.map(\.id)) { _, ids in
             if currentIndex >= ids.count {

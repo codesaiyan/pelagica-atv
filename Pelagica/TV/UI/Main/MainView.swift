@@ -13,6 +13,7 @@ struct MainView: View {
     @State private var subtitleStyleStore = SubtitleStyleStore()
     @State private var navigationCoordinator = TabNavigationCoordinator()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var scenePhaseTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
@@ -54,19 +55,22 @@ struct MainView: View {
         .environment(subtitleStyleStore)
         .task {
             guard let client = appState.client else { return }
-            Task {
-                // Non-critical: let the first frame draw before the preferences request.
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled else { return }
-                await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
-            }
+            // Non-critical: let the first frame draw before the preferences request.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active, let client = appState.client else { return }
-            Task {
+            scenePhaseTask?.cancel()
+            scenePhaseTask = Task {
                 await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
+                guard !Task.isCancelled else { return }
                 appState.mirror.refresh()
             }
+        }
+        .onDisappear {
+            scenePhaseTask?.cancel()
         }
     }
 

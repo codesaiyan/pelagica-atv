@@ -50,6 +50,8 @@ final class LibraryItemsModel {
     private var inProgressIDs: [String]?
     private var usesMirror = false
     private var localCursor: LibraryCursor?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var loadGeneration = 0
 
     var displayScale: CGFloat = 1
     let prefetchThreshold = 8
@@ -77,6 +79,8 @@ final class LibraryItemsModel {
 
     func reload(force: Bool = false) async {
         guard force || loadedQueryKey != queryKey else { return }
+        cancelLoading()
+        let generation = loadGeneration
         items = []
         inProgressIDs = nil
         errorMessage = nil
@@ -92,37 +96,33 @@ final class LibraryItemsModel {
                locationTypes: locationTypes,
                cursor: nil,
                limit: batchSize
-           ),
-           let page = await mirror.libraryPage(firstQuery) {
-            usesMirror = true
-            await applyLocalPage(page, queryKey: queryKey, client: appState?.client)
-            isLoadingMore = false
-            return
+           ) {
+            let page = await mirror.libraryPage(firstQuery)
+            guard generation == loadGeneration else { return }
+            if let page {
+                usesMirror = true
+                await applyLocalPage(page, queryKey: queryKey, client: appState?.client)
+                isLoadingMore = false
+                return
+            }
         }
+        guard generation == loadGeneration else { return }
         // The page from the last visit draws at once; the server answer replaces it below.
         if !force, let cached = await cachedPage() {
+            guard generation == loadGeneration else { return }
             items = IdentifiedArray(validItems: cached.items)
             totalCount = cached.totalCount
         }
-        await loadMore()
+        guard generation == loadGeneration else { return }
+        await loadMore(generation: generation)
     }
 
-    private func applyLocalPage(
-        _ page: MirrorLibraryPage,
-        queryKey requestedQueryKey: String,
-        client: JellyfinClient?
-    ) async {
-        guard requestedQueryKey == queryKey else { return }
-        let wasEmpty = items.isEmpty
-        items.append(validItems: page.items)
-        let outcome = LibraryItemsPolicy.localPageOutcome(items: items, page: page)
-        lastPageWasFull = outcome.lastPageWasFull
-        loadedQueryKey = requestedQueryKey
-        totalCount = outcome.totalCount
-        localCursor = outcome.cursor
-        if wasEmpty, !items.isEmpty {
-            warmFirstScreen(client: client)
-        }
+    /// Cancels the current load. Called when the query changes or the view goes away.
+    func cancelLoading() {
+        loadGeneration += 1
+        loadTask?.cancel()
+        loadTask = nil
+        isLoadingMore = false
     }
 
     nonisolated private struct CachedPage: Codable {
@@ -167,15 +167,25 @@ final class LibraryItemsModel {
         ) else { return }
 
         isLoadingMore = true
-        Task { await loadMore() }
+        let generation = loadGeneration
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in
+            await self?.loadMore(generation: generation)
+        }
     }
 
-    private func loadMore() async {
+    private func loadMore(generation: Int) async {
         let requestedQueryKey = queryKey
-        defer { isLoadingMore = false }
-        guard let client = appState?.client else { return }
+        defer {
+            if generation == loadGeneration { isLoadingMore = false }
+        }
+        guard generation == loadGeneration, let client = appState?.client else { return }
         if usesMirror {
-            await loadMoreFromMirror(client: client, requestedQueryKey: requestedQueryKey)
+            await loadMoreFromMirror(
+                client: client,
+                requestedQueryKey: requestedQueryKey,
+                generation: generation
+            )
             return
         }
         guard var parameters = LibraryItemsPolicy.requestParameters(
@@ -188,17 +198,23 @@ final class LibraryItemsModel {
             guard try await applyWatchFilter(
                 to: &parameters,
                 client: client,
-                requestedQueryKey: requestedQueryKey
+                requestedQueryKey: requestedQueryKey,
+                generation: generation
             ) else { return }
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
-            guard requestedQueryKey == queryKey else { return }
+            guard generation == loadGeneration, requestedQueryKey == queryKey else { return }
             applyPage(result, startIndex: parameters.startIndex, queryKey: requestedQueryKey, client: client)
         } catch {
+            guard generation == loadGeneration else { return }
             handleLoadError(error)
         }
     }
 
-    private func loadMoreFromMirror(client: JellyfinClient, requestedQueryKey: String) async {
+    private func loadMoreFromMirror(
+        client: JellyfinClient,
+        requestedQueryKey: String,
+        generation: Int
+    ) async {
         guard let mirror = appState?.mirror,
               let mirrorQuery = LibraryItemsPolicy.mirrorQuery(
                   query: query,
@@ -206,8 +222,13 @@ final class LibraryItemsModel {
                   locationTypes: locationTypes,
                   cursor: localCursor,
                   limit: batchSize
-              ),
-              let page = await mirror.libraryPage(mirrorQuery) else {
+              ) else {
+            lastPageWasFull = false
+            return
+        }
+        let page = await mirror.libraryPage(mirrorQuery)
+        guard generation == loadGeneration else { return }
+        guard let page else {
             lastPageWasFull = false
             return
         }
@@ -217,7 +238,8 @@ final class LibraryItemsModel {
     private func applyWatchFilter(
         to parameters: inout Paths.GetItemsParameters,
         client: JellyfinClient,
-        requestedQueryKey: String
+        requestedQueryKey: String,
+        generation: Int
     ) async throws -> Bool {
         switch LibraryItemsPolicy.watchFilterMode(query: query, watchFilter: watchFilter) {
         case .unchanged:
@@ -231,7 +253,7 @@ final class LibraryItemsModel {
                 ids = inProgressIDs
             } else {
                 ids = try await fetchInProgressSeriesIDs(client: client)
-                guard requestedQueryKey == queryKey else { return false }
+                guard generation == loadGeneration, requestedQueryKey == queryKey else { return false }
                 inProgressIDs = ids
             }
             guard !ids.isEmpty else {
@@ -282,6 +304,24 @@ final class LibraryItemsModel {
 
 @MainActor
 extension LibraryItemsModel {
+
+    private func applyLocalPage(
+        _ page: MirrorLibraryPage,
+        queryKey requestedQueryKey: String,
+        client: JellyfinClient?
+    ) async {
+        guard requestedQueryKey == queryKey else { return }
+        let wasEmpty = items.isEmpty
+        items.append(validItems: page.items)
+        let outcome = LibraryItemsPolicy.localPageOutcome(items: items, page: page)
+        lastPageWasFull = outcome.lastPageWasFull
+        loadedQueryKey = requestedQueryKey
+        totalCount = outcome.totalCount
+        localCursor = outcome.cursor
+        if wasEmpty, !items.isEmpty {
+            warmFirstScreen(client: client)
+        }
+    }
 
     private func warmFirstScreen(client: JellyfinClient?) {
         guard let client, appState?.remoteControl.isPlaying != true else { return }

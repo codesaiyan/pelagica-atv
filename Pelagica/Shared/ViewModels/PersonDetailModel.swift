@@ -29,8 +29,9 @@ final class PersonDetailModel {
     }
 
     func load() async {
-        await loadPerson()
-        await loadFilmography()
+        async let person: Void = loadPerson()
+        async let filmography: Void = loadFilmography()
+        _ = await (person, filmography)
     }
 
     // MARK: - Derived state

@@ -79,6 +79,9 @@ struct LibraryItemsView: View {
             model.displayScale = displayScale
             await model.reload()
         }
+        .onDisappear {
+            model.cancelLoading()
+        }
     }
 }
 

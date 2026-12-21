@@ -50,10 +50,19 @@ nonisolated enum DetailPlaybackPolicy {
         }
     }
 
-    static func nextBoxSetItem(from items: some Collection<BaseItemDto>) -> BaseItemDto? {
-        guard !items.isEmpty else { return nil }
-        let playable = CollectionSorting.sort(Array(items), by: .premiereDateAsc)
+    /// Box-set items sorted for playback, with folders removed. Cache this per page load.
+    static func playableBoxSetItems(from items: some Collection<BaseItemDto>) -> [BaseItemDto] {
+        CollectionSorting.sort(items, by: .premiereDateAsc)
             .filter { $0.isFolder != true }
+    }
+
+    static func nextBoxSetItem(from items: some Collection<BaseItemDto>) -> BaseItemDto? {
+        nextBoxSetItem(fromPlayable: playableBoxSetItems(from: items))
+    }
+
+    /// Picks the next box-set item from an already sorted and folder-free list.
+    static func nextBoxSetItem(fromPlayable playable: [BaseItemDto]) -> BaseItemDto? {
+        guard !playable.isEmpty else { return nil }
         let inProgress = playable.first {
             ($0.userData?.playbackPositionTicks ?? 0) > 0 && $0.userData?.isPlayed != true
         }

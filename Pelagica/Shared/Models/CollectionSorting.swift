@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 nonisolated enum CollectionSorting {
-    static func sort(_ items: [BaseItemDto], by option: CollectionSortOption) -> [BaseItemDto] {
+    static func sort(_ items: some Collection<BaseItemDto>, by option: CollectionSortOption) -> [BaseItemDto] {
         if option == .random {
             return items.shuffled()
         }

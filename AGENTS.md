@@ -55,7 +55,7 @@ Your code must always adhere to Apple's Human Interface Guidelines and App Revie
 
 - Use typography tokens in `Pelagica/TV/UI/Style/PelagicaTypography.swift`. Never call `.font(.system(size:))` in views. tvOS 26 has no user text-size setting and its text styles are coarse, so these tokens hold the 10-foot design scale. To change font sizes, edit only that file.
 - Use `LayoutSpacing` tokens in `Pelagica/TV/UI/Style/LayoutSpacing.swift` for padding and stack spacing. Do not add numeric padding or spacing values in views. The only allowed computed inset is the dynamic `lineWidth / 2` border inset.
-- Do not break views up using computed properties; place them into new `View` structs in their own files instead.
+- Do not break views up using computed properties. Place them into new `View` structs in their own files instead. Keep each `body` small. Keep state and data reads in the child view that uses them. Splitting a view does not stop work in the parent `body`.
 - Always use `foregroundStyle()` instead of `foregroundColor()`.
 - Always use `clipShape(.rect(cornerRadius:))` instead of `cornerRadius()`.
 - Always use the `Tab` API instead of `tabItem()`.
@@ -79,6 +79,16 @@ Your code must always adhere to Apple's Human Interface Guidelines and App Revie
 - Avoid `AnyView` unless it is absolutely required.
 - Avoid using UIKit colors in SwiftUI code.
 - Keep visible text in `Strings` (`Pelagica/Shared/Services/Strings.swift`) and `DetailStrings`. The repo has no `Localizable.xcstrings` yet.
+
+## SwiftUI performance
+
+- Measure before optimizing. Use Instruments (SwiftUI, Time Profiler, and Allocations) to find body rebuilds, layout passes, image decode, and main-thread work. Do not add caches or split views based on a guess.
+- Use `let` for values that never change. Use `@State` only for state the view owns. Do not use `@State` for derived values or caches.
+- Use stable, unique model IDs for `ForEach`, `List`, lazy stacks, focus restoration, and diffing. Do not use `UUID()`, random values, or array indices as IDs for changing data. Do not add `.id(...)` unless you intend to reset view identity and state.
+- Use lazy containers for long or data-driven scroll content. Use plain stacks only for small groups. On tvOS, test focus movement, focus restoration, and row state when rows leave the visible area.
+- Keep tvOS focus changes cheap. Do not start network loads or rebuild a whole screen on every focus move. Debounce and cancel stale work.
+- Do not do expensive work in `body`. Move sorting, filtering, disk access, network calls, and image work to a view model, task, or lifecycle hook. Do not leave debug `print` calls in `body`.
+- Load remote artwork with NukeUI `LazyImage` and `ArtworkImage.request(for:)`. Do not use `AsyncImage`. Request the size drawn by the view, and use the shared `ImagePipeline`. Do not add another image cache.
 
 ## Architecture and data
 

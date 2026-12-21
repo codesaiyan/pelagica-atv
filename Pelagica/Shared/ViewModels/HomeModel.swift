@@ -25,6 +25,9 @@ final class HomeModel {
     /// The tab keeps this model alive, so a return to Home refreshes the progress rows only.
     var hasLoaded = false
 
+    @ObservationIgnored private var mirrorRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var mirrorRefreshGeneration = 0
+
     func bind(appState: AppState) {
         self.appState = appState
     }
@@ -122,12 +125,26 @@ final class HomeModel {
         return true
     }
 
+    /// Coalesces mirror changes into one pending home refresh.
+    func scheduleMirrorRefresh() {
+        mirrorRefreshTask?.cancel()
+        mirrorRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await self?.mirrorDidUpdate()
+        }
+    }
+
     /// Called when a background mirror sync commits new rows.
     func mirrorDidUpdate() async {
+        mirrorRefreshGeneration += 1
+        let generation = mirrorRefreshGeneration
         guard let mirror = appState?.mirror, await mirror.isReady(),
               let snapshot = await mirror.homeSnapshot(
                   continueLimit: HomeSectionPolicy.continueLimit(in: HomeLayout.sections)
               ) else { return }
+        // A newer refresh already started; this snapshot is stale.
+        guard generation == mirrorRefreshGeneration else { return }
         applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
     }
 

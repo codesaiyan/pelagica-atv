@@ -202,7 +202,8 @@ extension ItemDetailModel {
     // MARK: - Box sets
 
     var nextBoxSetItem: BaseItemDto? {
-        DetailPlaybackPolicy.nextBoxSetItem(from: Array(boxSetItems))
+        let playable = boxSetPlayable ?? DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
+        return DetailPlaybackPolicy.nextBoxSetItem(fromPlayable: playable)
     }
 
     var hasMoreBoxSetItems: Bool {
@@ -211,6 +212,7 @@ extension ItemDetailModel {
 
     func loadBoxSetItems() async {
         boxSetItems = []
+        boxSetPlayable = []
         await loadBoxSetPage()
     }
 
@@ -224,6 +226,7 @@ extension ItemDetailModel {
             limit: Self.boxSetPageSize
         ) {
             boxSetItems.append(validItems: page.items)
+            boxSetPlayable = DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
             lastBoxSetPageWasFull = page.hasMore
             return
         }
@@ -242,6 +245,7 @@ extension ItemDetailModel {
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             let page = result.items ?? []
             boxSetItems.append(validItems: page)
+            boxSetPlayable = DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
             lastBoxSetPageWasFull = page.count >= Self.boxSetPageSize
         } catch {
             // The box set row just won't show if its items fail to load.

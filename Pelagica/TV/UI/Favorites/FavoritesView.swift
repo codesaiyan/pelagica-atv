@@ -51,11 +51,12 @@ struct FavoritesView: View {
             .pelagicaDestinations()
         }
         .onDisappear { navigationCoordinator.favoritesPath = NavigationPath() }
-        // One load per visit: the tab is built before it is shown, so `.task` would fetch twice.
-        .onChange(of: navigationCoordinator.selectedTab, initial: true) { _, tab in
-            guard tab == .favorites else { return }
+        // One load per visit: `.task(id:)` reruns only when Favorites becomes the selected tab,
+        // and the task is cancelled when the tab changes or the view goes away.
+        .task(id: navigationCoordinator.selectedTab) {
+            guard navigationCoordinator.selectedTab == .favorites else { return }
             model.bind(appState: appState)
-            Task { await model.load() }
+            await model.load()
         }
     }
 

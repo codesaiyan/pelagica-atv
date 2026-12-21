@@ -10,6 +10,11 @@ import JellyfinAPI
 
 /// Off-main-actor sync worker. Network fetches, DTO parsing, JSON encoding and
 /// change callbacks for each page run here, not on the MainActor.
+///
+/// Entry points called from the MainActor (`runSync`, `refreshProgress`,
+/// `applyLibraryChanged`, `refreshUserState`) are `@concurrent`. Internal async helpers inherit
+/// off-main execution from them. Mark any new entry point `@concurrent`, or a call from the
+/// MainActor will run it on the MainActor.
 nonisolated final class MirrorSyncEngine: Sendable {
     let database: MirrorDatabase
     let client: JellyfinClient

@@ -52,6 +52,29 @@ final class PlaybackSession {
 
     var appState: AppState?
 
+    /// One report waiting for the serial reporter.
+    enum PendingReport {
+        case started(client: JellyfinClient, state: PlaybackStateInfo)
+        case progress(
+            client: JellyfinClient,
+            appState: AppState?,
+            state: PlaybackStateInfo,
+            itemID: String,
+            positionTicks: Int
+        )
+        case stopped(
+            client: JellyfinClient,
+            appState: AppState?,
+            info: PlaybackStopInfo,
+            itemID: String,
+            positionTicks: Int
+        )
+    }
+
+    /// Internal so the reporting extension can drive the queue.
+    @ObservationIgnored var pendingReports: [PendingReport] = []
+    @ObservationIgnored var reportTask: Task<Void, Never>?
+
     init(
         item: BaseItemDto,
         startTicks: Int = 0,

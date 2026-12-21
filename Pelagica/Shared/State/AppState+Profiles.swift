@@ -97,19 +97,16 @@ extension AppState {
     }
 
     /// Signs the current profile out of its server and forgets it.
-    func signOut() {
+    func signOut() async {
         guard let profile = activeProfile else { return }
         // The stored answers and rows carry this user's watched state, so they go with the sign-in.
-        Task { await HTTPCaching.clearAll() }
-        ShelfCache.clear()
         let signedOutClient = client
         switchProfile()
         mirror.delete(profileID: profile.id)
         forget(profile)
-
-        Task {
-            try? await signedOutClient?.signOut()
-        }
+        await ShelfCache.clear()
+        await HTTPCaching.clearAll()
+        try? await signedOutClient?.signOut()
     }
 
     /// Forgets a profile without needing it to be active. The server session is revoked best-effort.

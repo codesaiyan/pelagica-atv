@@ -27,9 +27,7 @@ extension PlaybackSession {
             positionTicks: positionTicks,
             subtitleStreamIndex: selectedSubtitleStreamIndex
         )
-        Task {
-            _ = try? await client.send(Paths.reportPlaybackStart(state))
-        }
+        enqueueReport(.started(client: client, state: state))
     }
 
     func reportProgress(seconds: TimeInterval, isPaused: Bool) {
@@ -50,11 +48,13 @@ extension PlaybackSession {
             subtitleStreamIndex: selectedSubtitleStreamIndex
         )
         let positionTicks = Int(seconds * 10_000_000)
-        let appState = appState
-        Task {
-            await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
-            _ = try? await client.send(Paths.reportPlaybackProgress(state))
-        }
+        enqueueReport(.progress(
+            client: client,
+            appState: appState,
+            state: state,
+            itemID: itemID,
+            positionTicks: positionTicks
+        ))
     }
 
     /// Asks for the next episode's PlaybackInfo while this one still plays, so the change costs no
@@ -118,9 +118,56 @@ extension PlaybackSession {
             playSessionID: currentPlaySessionID,
             positionTicks: Int(position * 10_000_000)
         )
-        let appState = appState
         let positionTicks = Int(position * 10_000_000)
-        Task {
+        enqueueReport(.stopped(
+            client: client,
+            appState: appState,
+            info: info,
+            itemID: itemID,
+            positionTicks: positionTicks
+        ))
+    }
+
+    // MARK: - Serial reporter
+
+    /// One reporter sends reports in order. While one is in flight, a newer progress replaces
+    /// the waiting progress so only the latest position is sent next.
+    private func enqueueReport(_ report: PendingReport) {
+        if case .progress = report,
+           let last = pendingReports.indices.last,
+           case .progress = pendingReports[last] {
+            pendingReports[last] = report
+        } else {
+            if case .stopped = report {
+                pendingReports.removeAll {
+                    if case .progress = $0 { return true }
+                    return false
+                }
+            }
+            pendingReports.append(report)
+        }
+        guard reportTask == nil else { return }
+        reportTask = Task { [weak self] in
+            await self?.drainReports()
+        }
+    }
+
+    private func drainReports() async {
+        while !pendingReports.isEmpty {
+            let report = pendingReports.removeFirst()
+            await send(report)
+        }
+        reportTask = nil
+    }
+
+    private func send(_ report: PendingReport) async {
+        switch report {
+        case let .started(client, state):
+            _ = try? await client.send(Paths.reportPlaybackStart(state))
+        case let .progress(client, appState, state, itemID, positionTicks):
+            await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
+            _ = try? await client.send(Paths.reportPlaybackProgress(state))
+        case let .stopped(client, appState, info, itemID, positionTicks):
             _ = try? await client.send(Paths.reportPlaybackStopped(info))
             await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
             appState?.notifyWatchStateChanged()
