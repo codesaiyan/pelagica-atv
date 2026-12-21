@@ -8,6 +8,30 @@ import JellyfinAPI
 
 /// Pure playback and action decisions for the item detail page.
 enum DetailPlaybackPolicy {
+    struct WatchActionState: Equatable {
+        let isPlayed: Bool
+        let hasProgress: Bool
+        let showsBothActions: Bool
+        let toggleSetsPlayed: Bool
+        let icon: String
+        let title: String
+    }
+
+    static func watchActionState(isPlayed: Bool, hasProgress: Bool) -> WatchActionState {
+        WatchActionState(
+            isPlayed: isPlayed,
+            hasProgress: hasProgress,
+            showsBothActions: hasProgress,
+            toggleSetsPlayed: hasProgress ? true : !isPlayed,
+            icon: isPlayed ? "checkmark.circle.fill" : "checkmark.circle",
+            title: isPlayed ? DetailStrings.markUnwatched : DetailStrings.markWatched
+        )
+    }
+
+    static func toggledPlayedTarget(currentlyPlayed: Bool) -> Bool {
+        !currentlyPlayed
+    }
+
     static func playTarget(
         item: BaseItemDto,
         nextEpisode: BaseItemDto?,

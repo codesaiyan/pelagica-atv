@@ -8,7 +8,7 @@ import GRDB
 import JellyfinAPI
 
 nonisolated struct MirrorLibraryPageQuery: Sendable {
-    enum Scope: Sendable {
+    enum Scope: Equatable, Sendable {
         case library(id: String, collectionType: String?)
         case favorites(type: String)
     }

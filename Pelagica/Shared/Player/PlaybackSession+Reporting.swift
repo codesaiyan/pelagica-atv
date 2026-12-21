@@ -60,11 +60,13 @@ extension PlaybackSession {
     /// Asks for the next episode's PlaybackInfo while this one still plays, so the change costs no
     /// request and no wait. Episodes only, in the last 90 seconds.
     func warmNextEpisodeIfNeeded(at seconds: TimeInterval) {
-        guard !isWarmingNextEpisode, warmedNextEpisode == nil, currentItem.type == .episode,
-              let client,
-              let runtime = currentItem.runTimeTicks.map({ Double($0) / 10_000_000 }), runtime > 0,
-              runtime - seconds <= 90
-        else { return }
+        guard PlaybackQueuePolicy.shouldWarmNextEpisode(
+            isWarming: isWarmingNextEpisode,
+            hasWarmed: warmedNextEpisode != nil,
+            isEpisode: currentItem.type == .episode,
+            runtime: currentItem.runTimeTicks.map { Double($0) / 10_000_000 },
+            seconds: seconds
+        ), let client else { return }
         isWarmingNextEpisode = true
         Task { [weak self] in
             guard let self else { return }

@@ -8,6 +8,19 @@ import JellyfinAPI
 
 /// Pure queue lookup for the next playable item.
 nonisolated enum PlaybackQueuePolicy {
+    static let nextEpisodeWarmWindow: TimeInterval = 90
+
+    static func shouldWarmNextEpisode(
+        isWarming: Bool,
+        hasWarmed: Bool,
+        isEpisode: Bool,
+        runtime: TimeInterval?,
+        seconds: TimeInterval
+    ) -> Bool {
+        guard !isWarming, !hasWarmed, isEpisode, let runtime, runtime > 0 else { return false }
+        return runtime - seconds <= nextEpisodeWarmWindow
+    }
+
     static func nextIndex(
         queue: [BaseItemDto],
         after queueIndex: Int,

@@ -184,24 +184,31 @@ final class ItemDetailModel {
         playTarget?.detailHasProgress == true
     }
 
+    private var watchActionState: DetailPlaybackPolicy.WatchActionState {
+        DetailPlaybackPolicy.watchActionState(
+            isPlayed: item.detailIsPlayed,
+            hasProgress: item.detailHasProgress
+        )
+    }
+
     var isPlayed: Bool {
-        item.detailIsPlayed
+        watchActionState.isPlayed
     }
 
     var hasProgress: Bool {
-        item.detailHasProgress
+        watchActionState.hasProgress
     }
 
     var shouldShowBothWatchActions: Bool {
-        hasProgress
+        watchActionState.showsBothActions
     }
 
     var watchActionIcon: String {
-        isPlayed ? "checkmark.circle.fill" : "checkmark.circle"
+        watchActionState.icon
     }
 
     var watchActionTitle: String {
-        isPlayed ? DetailStrings.markUnwatched : DetailStrings.markWatched
+        watchActionState.title
     }
 
     var shouldShowFavoriteButton: Bool {
@@ -291,7 +298,8 @@ extension ItemDetailModel {
     // MARK: - Watched and favorite actions
 
     func toggleWatchStatus() {
-        Task { await setPlayed(item, played: shouldShowBothWatchActions ? true : !isPlayed) }
+        let played = watchActionState.toggleSetsPlayed
+        Task { await setPlayed(item, played: played) }
     }
 
     func markWatched() {
@@ -334,7 +342,10 @@ extension ItemDetailModel {
     }
 
     func togglePlayed(_ episode: BaseItemDto) {
-        Task { await setPlayed(episode, played: !episode.detailIsPlayed) }
+        Task { await setPlayed(
+            episode,
+            played: DetailPlaybackPolicy.toggledPlayedTarget(currentlyPlayed: episode.detailIsPlayed)
+        ) }
     }
 
     func reloadEpisodesAfterWatchChange() async {

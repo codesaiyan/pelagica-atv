@@ -49,7 +49,7 @@ final class LibraryItemsModel {
     private var loadedQueryKey: String?
     private var inProgressIDs: [String]?
     private var usesMirror = false
-    private var localCursor: (sortName: String, id: String)?
+    private var localCursor: LibraryCursor?
 
     var displayScale: CGFloat = 1
     let prefetchThreshold = 8
@@ -85,7 +85,14 @@ final class LibraryItemsModel {
         usesMirror = false
         isLoadingMore = true
         // The mirror answers at once when this library is synced.
-        if let mirror = appState?.mirror, let firstQuery = mirrorQuery(cursor: nil),
+        if let mirror = appState?.mirror,
+           let firstQuery = LibraryItemsPolicy.mirrorQuery(
+               query: query,
+               watchFilter: watchFilter,
+               locationTypes: locationTypes,
+               cursor: nil,
+               limit: batchSize
+           ),
            let page = await mirror.libraryPage(firstQuery) {
             usesMirror = true
             await applyLocalPage(page, queryKey: queryKey, client: appState?.client)
@@ -108,12 +115,11 @@ final class LibraryItemsModel {
         guard requestedQueryKey == queryKey else { return }
         let wasEmpty = items.isEmpty
         items.append(validItems: page.items)
-        lastPageWasFull = page.hasMore
+        let outcome = LibraryItemsPolicy.localPageOutcome(items: Array(items), page: page)
+        lastPageWasFull = outcome.lastPageWasFull
         loadedQueryKey = requestedQueryKey
-        totalCount = page.totalCount ?? (page.hasMore ? nil : items.count)
-        if let last = page.items.last, let id = last.id {
-            localCursor = (last.sortName ?? last.name ?? "", id)
-        }
+        totalCount = outcome.totalCount
+        localCursor = outcome.cursor
         if wasEmpty, !items.isEmpty {
             warmFirstScreen(client: client)
         }
@@ -152,8 +158,13 @@ final class LibraryItemsModel {
     }
 
     func loadMoreIfNeeded(at index: Int) {
-        guard hasMore, !isLoadingMore, items.indices.contains(index) else { return }
-        guard index >= items.count - prefetchThreshold else { return }
+        guard LibraryItemsPolicy.shouldLoadMore(
+            at: index,
+            itemCount: items.count,
+            hasMore: hasMore,
+            isLoadingMore: isLoadingMore,
+            threshold: prefetchThreshold
+        ) else { return }
 
         isLoadingMore = true
         Task { await loadMore() }
@@ -167,7 +178,12 @@ final class LibraryItemsModel {
             await loadMoreFromMirror(client: client, requestedQueryKey: requestedQueryKey)
             return
         }
-        guard var parameters = requestParameters() else { return }
+        guard var parameters = LibraryItemsPolicy.requestParameters(
+            for: .init(query: query, watchFilter: watchFilter, locationTypes: locationTypes),
+            startIndex: items.count,
+            userID: appState?.currentUser?.id,
+            limit: batchSize
+        ) else { return }
         do {
             guard try await applyWatchFilter(
                 to: &parameters,
@@ -183,48 +199,19 @@ final class LibraryItemsModel {
     }
 
     private func loadMoreFromMirror(client: JellyfinClient, requestedQueryKey: String) async {
-        guard let mirror = appState?.mirror, let query = mirrorQuery(cursor: localCursor),
-              let page = await mirror.libraryPage(query) else {
+        guard let mirror = appState?.mirror,
+              let mirrorQuery = LibraryItemsPolicy.mirrorQuery(
+                  query: query,
+                  watchFilter: watchFilter,
+                  locationTypes: locationTypes,
+                  cursor: localCursor,
+                  limit: batchSize
+              ),
+              let page = await mirror.libraryPage(mirrorQuery) else {
             lastPageWasFull = false
             return
         }
         await applyLocalPage(page, queryKey: requestedQueryKey, client: client)
-    }
-
-    private func requestParameters() -> Paths.GetItemsParameters? {
-        var parameters = Paths.GetItemsParameters(
-            userID: appState?.currentUser?.id,
-            locationTypes: locationTypes,
-            startIndex: items.count,
-            limit: batchSize
-        )
-        parameters.enableTotalRecordCount = false
-        // The cards show the poster only.
-        parameters.imageTypeLimit = 1
-        parameters.enableImageTypes = [.primary]
-        if let itemFilter = watchFilter.itemFilter {
-            parameters.filters = [itemFilter]
-        }
-        switch query {
-        case .library(let id, let collectionType):
-            guard let id else { return nil }
-            parameters.parentID = id
-            switch collectionType {
-            case .movies:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.movie]
-            case .tvshows:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.series]
-            default:
-                parameters.isRecursive = false
-            }
-        case .favorites(let type):
-            parameters.isRecursive = true
-            parameters.includeItemTypes = [type]
-            parameters.filters = (parameters.filters ?? []) + [.isFavorite]
-        }
-        return parameters
     }
 
     private func applyWatchFilter(
@@ -232,11 +219,13 @@ final class LibraryItemsModel {
         client: JellyfinClient,
         requestedQueryKey: String
     ) async throws -> Bool {
-        guard watchFilter == .inProgress else { return true }
-        switch query {
-        case .library(_, let collectionType) where collectionType == .movies:
-            parameters.filters = [.isResumable]
-        case .library(_, let collectionType) where collectionType == .tvshows:
+        switch LibraryItemsPolicy.watchFilterMode(query: query, watchFilter: watchFilter) {
+        case .unchanged:
+            return true
+        case .replaceFilters(let filters):
+            parameters.filters = filters
+            return true
+        case .tvSeriesInProgress:
             let ids: [String]
             if let inProgressIDs {
                 ids = inProgressIDs
@@ -252,10 +241,8 @@ final class LibraryItemsModel {
                 return false
             }
             parameters.ids = ids
-        default:
-            parameters.filters = [.isResumable]
+            return true
         }
-        return true
     }
 
     private func applyPage(
@@ -266,9 +253,15 @@ final class LibraryItemsModel {
     ) {
         let page = result.items ?? []
         items.append(validItems: page)
-        lastPageWasFull = page.count >= batchSize
+        let outcome = LibraryItemsPolicy.serverPageOutcome(
+            items: Array(items),
+            pageCount: page.count,
+            totalRecordCount: result.totalRecordCount,
+            batchSize: batchSize
+        )
+        lastPageWasFull = outcome.lastPageWasFull
         loadedQueryKey = requestedQueryKey
-        totalCount = result.totalRecordCount ?? items.count
+        totalCount = outcome.totalCount
         if startIndex == 0 {
             savePage()
             warmFirstScreen(client: client)
@@ -289,37 +282,6 @@ final class LibraryItemsModel {
 
 @MainActor
 extension LibraryItemsModel {
-
-    private func mirrorQuery(cursor: (sortName: String, id: String)?) -> MirrorLibraryPageQuery? {
-        let filter: MirrorWatchFilter = switch watchFilter {
-        case .all: .all
-        case .unwatched: .unwatched
-        case .inProgress: .inProgress
-        case .watched: .watched
-        }
-        switch query {
-        case .library(let id, let collectionType):
-            guard let id, let collectionType,
-                  [.movies, .tvshows, .boxsets].contains(collectionType) else { return nil }
-            return MirrorLibraryPageQuery(
-                scope: .library(id: id, collectionType: collectionType.rawValue),
-                watchFilter: filter,
-                locationTypes: locationTypes?.map(\.rawValue),
-                cursorSortName: cursor?.sortName,
-                cursorID: cursor?.id,
-                limit: batchSize
-            )
-        case .favorites(let type):
-            return MirrorLibraryPageQuery(
-                scope: .favorites(type: type.rawValue),
-                watchFilter: filter,
-                locationTypes: locationTypes?.map(\.rawValue),
-                cursorSortName: cursor?.sortName,
-                cursorID: cursor?.id,
-                limit: batchSize
-            )
-        }
-    }
 
     private func warmFirstScreen(client: JellyfinClient?) {
         guard let client, appState?.remoteControl.isPlaying != true else { return }

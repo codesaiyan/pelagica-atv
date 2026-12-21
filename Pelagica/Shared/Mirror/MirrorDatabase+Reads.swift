@@ -7,12 +7,6 @@ import Foundation
 import GRDB
 import JellyfinAPI
 
-nonisolated private struct LibraryQueryFilter {
-    let conditions: [String]
-    let bindings: [(any DatabaseValueConvertible)?]
-    let isTVShowsInProgress: Bool
-}
-
 extension MirrorDatabase {
     func homeSnapshot(continueLimit: Int, hiddenLibraryIDs: Set<String>) async -> MirrorHomeSnapshot? {
         await read({ database in
@@ -73,17 +67,12 @@ extension MirrorDatabase {
     }
 
     func libraryPage(_ query: MirrorLibraryPageQuery) async -> MirrorLibraryPage? {
-        guard let scope = await libraryScopeFilter(for: query),
-              let extra = locationAndCursorFilter(for: query) else { return nil }
-        var conditions = scope.conditions
-        var bindings = scope.bindings
-        conditions.append(contentsOf: watchFilterConditions(for: query, tvShowsInProgress: scope.isTVShowsInProgress))
-        conditions.append(contentsOf: extra.conditions)
-        bindings.append(contentsOf: extra.bindings)
-        let whereClause = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
-        bindings.append(query.limit + 1)
-        let sql = "\(MirrorSQL.itemSelect) \(whereClause) ORDER BY sort_name COLLATE NOCASE ASC, id ASC LIMIT ?"
-        let items = await queryItemSQL(sql, StatementArguments(bindings))
+        guard let plan = await libraryPagePlan(for: query) else { return nil }
+        var arguments: [(any DatabaseValueConvertible)?] = plan.bindings.map {
+            $0 as (any DatabaseValueConvertible)?
+        }
+        arguments.append(query.limit + 1)
+        let items = await queryItemSQL(plan.sql, StatementArguments(arguments))
         let hasMore = items.count > query.limit
         return MirrorLibraryPage(
             items: Array(items.prefix(query.limit)),
@@ -92,80 +81,35 @@ extension MirrorDatabase {
         )
     }
 
-    private func libraryScopeFilter(for query: MirrorLibraryPageQuery) async -> LibraryQueryFilter? {
+    private func libraryPagePlan(for query: MirrorLibraryPageQuery) async -> MirrorLibraryPagePlan? {
         switch query.scope {
         case .library(let id, let collectionType):
-            return await libraryFilter(for: query, id: id, collectionType: collectionType)
-        case .favorites(let type):
-            guard await meta("last_favorites_sync") != nil else { return nil }
-            let conditions = ["is_favorite = 1", "item_type = ?"]
-            let bindings: [(any DatabaseValueConvertible)?] = [type]
-            return LibraryQueryFilter(conditions: conditions, bindings: bindings, isTVShowsInProgress: false)
-        }
-    }
-
-    private func libraryFilter(
-        for query: MirrorLibraryPageQuery,
-        id: String,
-        collectionType: String?
-    ) async -> LibraryQueryFilter? {
-        guard let collectionType, let collection = CollectionType(rawValue: collectionType) else { return nil }
-        guard await meta("library_synced_\(id)") != nil else { return nil }
-        let types = MirrorSQL.itemTypes(for: collection)
-        guard !types.isEmpty else { return nil }
-        var conditions = ["library_id = ?"]
-        var bindings: [(any DatabaseValueConvertible)?] = [id]
-        conditions.append("item_type IN (\(types.map { _ in "?" }.joined(separator: ", ")))")
-        bindings.append(contentsOf: types)
-        let tvShowsInProgress = collection == .tvshows && query.watchFilter == .inProgress
-        if tvShowsInProgress {
-            let detailSynced = await meta("library_detail_synced_\(id)") != nil
-            let alreadyWarm = await meta("last_full_sync") != nil
-            guard detailSynced || alreadyWarm else { return nil }
-        }
-        return LibraryQueryFilter(conditions: conditions, bindings: bindings, isTVShowsInProgress: tvShowsInProgress)
-    }
-
-    private func watchFilterConditions(for query: MirrorLibraryPageQuery, tvShowsInProgress: Bool) -> [String] {
-        switch query.watchFilter {
-        case .all:
-            return []
-        case .unwatched:
-            return ["played = 0"]
-        case .watched:
-            return ["played = 1"]
-        case .inProgress:
-            if tvShowsInProgress {
-                return [
-                    "EXISTS (SELECT 1 FROM items ep WHERE ep.series_id = items.id " +
-                        "AND ep.item_type = 'Episode' AND ep.played = 0 " +
-                        "AND ep.playback_position_ticks > 0)"
-                ]
-            }
-            return ["played = 0 AND playback_position_ticks > 0"]
-        }
-    }
-
-    private func locationAndCursorFilter(
-        for query: MirrorLibraryPageQuery
-    ) -> (conditions: [String], bindings: [(any DatabaseValueConvertible)?])? {
-        var conditions: [String] = []
-        var bindings: [(any DatabaseValueConvertible)?] = []
-        if let locationTypes = query.locationTypes {
-            guard locationTypes.allSatisfy({ $0 == LocationType.fileSystem.rawValue }) else { return nil }
-            conditions.append("location_type = ?")
-            bindings.append(LocationType.fileSystem.rawValue)
-        }
-        if let cursorSortName = query.cursorSortName, let cursorID = query.cursorID {
-            conditions.append(
-                "(sort_name COLLATE NOCASE > ? COLLATE NOCASE " +
-                    "OR (sort_name = ? COLLATE NOCASE AND id > ?))"
+            let librarySynced = await meta("library_synced_\(id)") != nil
+            let tvShowsInProgress = collectionType == CollectionType.tvshows.rawValue
+                && query.watchFilter == .inProgress
+            let detailSynced = tvShowsInProgress
+                ? await meta("library_detail_synced_\(id)") != nil
+                : false
+            let fullSynced = tvShowsInProgress
+                ? await meta("last_full_sync") != nil
+                : false
+            return MirrorLibraryPagePlan.make(
+                query: query,
+                librarySynced: librarySynced,
+                favoritesSynced: false,
+                detailSynced: detailSynced,
+                fullSynced: fullSynced
             )
-            bindings.append(cursorSortName)
-            bindings.append(cursorSortName)
-            bindings.append(cursorID)
+        case .favorites:
+            let favoritesSynced = await meta("last_favorites_sync") != nil
+            return MirrorLibraryPagePlan.make(
+                query: query,
+                librarySynced: false,
+                favoritesSynced: favoritesSynced,
+                detailSynced: false,
+                fullSynced: false
+            )
         }
-        return (conditions, bindings)
     }
 
     func favorites(type: String, limit: Int) async -> [BaseItemDto]? {

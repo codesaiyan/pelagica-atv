@@ -213,29 +213,20 @@ extension PlayerEngineController {
             return
         }
         if maxCueSpan == 0 {
-            maxCueSpan = all.reduce(0) { max($0, $1.endTime - $1.startTime) }
+            maxCueSpan = SubtitleCuePolicy.maxSpan(
+                in: all,
+                startTime: \.startTime,
+                endTime: \.endTime
+            )
         }
 
-        let time = sourceSeconds
-        var low = 0
-        var high = all.count
-        while low < high {
-            let middle = (low + high) / 2
-            if all[middle].startTime > time {
-                high = middle
-            } else {
-                low = middle + 1
-            }
-        }
-        var active: [SubtitleCue] = []
-        var index = low - 1
-        while index >= 0, all[index].startTime >= time - maxCueSpan {
-            if all[index].endTime >= time {
-                active.append(all[index])
-            }
-            index -= 1
-        }
-        let result = Array(active.reversed())
+        let result = SubtitleCuePolicy.activeCues(
+            in: all,
+            at: sourceSeconds,
+            maxSpan: maxCueSpan,
+            startTime: \.startTime,
+            endTime: \.endTime
+        )
         // Publishing the same cues again redraws the overlay for nothing.
         guard result.map(\.id) != subtitleCues.map(\.id) else { return }
         subtitleCues = result
@@ -308,9 +299,10 @@ extension PlayerEngineController {
         }
         // The first report comes two seconds in, so a short look still reaches the server. After
         // that it is every ten seconds. A pause reports on its own, from the state change.
-        let isDue = lastProgressReport == 0
-            ? currentSeconds >= 2
-            : currentSeconds - lastProgressReport >= 10
+        let isDue = PlaybackProgressPolicy.isReportDue(
+            currentSeconds: currentSeconds,
+            lastReported: lastProgressReport
+        )
         if isDue {
             lastProgressReport = currentSeconds
             onProgress?(currentSeconds, !isPlaying)
