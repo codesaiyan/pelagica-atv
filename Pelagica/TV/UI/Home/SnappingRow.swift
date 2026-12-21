@@ -18,6 +18,5 @@ struct SnappingRow: ViewModifier {
                 snapping.rowTops[id] = $0
             }
             .onAppear { snapping.rowTops[id] = top }
-            .onDisappear { snapping.rowTops[id] = nil }
     }
 }

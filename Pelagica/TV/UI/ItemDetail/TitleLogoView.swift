@@ -20,6 +20,7 @@ struct TitleLogoView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loaded: (key: String, image: Image)?
+    @State private var failedKey: String?
 
     var body: some View {
         ZStack(alignment: alignment) {
@@ -27,6 +28,10 @@ struct TitleLogoView: View {
                 logo(image)
                     .shadow(color: .black.opacity(0.4), radius: 8)
                     .transition(.opacity)
+            } else if let cacheKey, failedKey != cacheKey {
+                // Do not flash the plain title while a known logo is loading.
+                Color.clear
+                    .frame(width: maxSize.width, height: maxSize.height)
             } else {
                 Text(title)
                     .font(.heroTitle)
@@ -64,6 +69,11 @@ struct TitleLogoView: View {
         if let loaded, loaded.key == cacheKey {
             return loaded.image
         }
+        if let logoURL, let request = ArtworkImage.request(for: logoURL),
+           let container = ImagePipeline.shared.cache[request],
+           let cgImage = container.image.cgImage {
+            return Image(decorative: cgImage, scale: 1)
+        }
         return Self.cache[cacheKey]
     }
 
@@ -76,18 +86,30 @@ struct TitleLogoView: View {
     }
 
     private func load() async {
-        guard let cacheKey, let logoURL, currentImage == nil,
-              let request = ArtworkImage.request(for: logoURL),
-              let platformImage = try? await ImagePipeline.shared.image(for: request),
-              let cgImage = platformImage.cgImage,
-              !Task.isCancelled else { return }
-        let image = Image(decorative: cgImage, scale: 1)
-        if Self.cache.count >= 64 {
-            Self.cache.removeAll()
+        guard let cacheKey, let logoURL else { return }
+        if currentImage != nil {
+            failedKey = nil
+            return
         }
-        Self.cache[cacheKey] = image
-        withAnimation(reduceMotion ? nil : Motion.crossfade) {
-            loaded = (cacheKey, image)
+        guard let request = ArtworkImage.request(for: logoURL) else {
+            failedKey = cacheKey
+            return
+        }
+        do {
+            let platformImage = try await ImagePipeline.shared.image(for: request)
+            guard !Task.isCancelled, let cgImage = platformImage.cgImage else { return }
+            let image = Image(decorative: cgImage, scale: 1)
+            if Self.cache.count >= 64 {
+                Self.cache.removeAll()
+            }
+            Self.cache[cacheKey] = image
+            failedKey = nil
+            withAnimation(reduceMotion ? nil : Motion.crossfade) {
+                loaded = (cacheKey, image)
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            failedKey = cacheKey
         }
     }
 

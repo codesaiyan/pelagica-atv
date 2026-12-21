@@ -8,6 +8,11 @@ import JellyfinAPI
 import SwiftUI
 
 struct HomeHeroLayout: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayedItem: BaseItemDto?
+    @State private var displayedKey: String?
+
     let heroMode: HomeHeroMode
     let currentSlide: BaseItemDto?
     let browsingItem: BaseItemDto?
@@ -33,7 +38,7 @@ struct HomeHeroLayout: View {
     var body: some View {
         GeometryReader { proxy in
             let isShowcase = heroMode == .showcase && currentSlide != nil
-            let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
+            let shownItem = displayedItem
             let top = rowsTop(in: proxy, isShowcase: isShowcase)
             let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
@@ -41,6 +46,8 @@ struct HomeHeroLayout: View {
             ZStack(alignment: .topLeading) {
                 if let shownItem {
                     HomeBackdropView(item: shownItem)
+                        .id(displayedKey)
+                        .transition(.opacity)
                         .frame(width: screenWidth, height: screenHeight)
                         .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                     HomeHeroScrim()
@@ -49,7 +56,9 @@ struct HomeHeroLayout: View {
                 }
 
                 if let shownItem {
-                    HomeHeroDetailsView(item: shownItem, showsProgress: isShowcase)
+                    HomeHeroDetailsView(item: shownItem)
+                        .id(displayedKey)
+                        .transition(.opacity)
                         .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
                         .frame(
                             maxHeight: top - (isShowcase ? Self.actionsHeight + LayoutSpacing.large : 24),
@@ -86,8 +95,38 @@ struct HomeHeroLayout: View {
             }
         }
         .defaultFocus(focusedHeroButton, .details)
+        .task(id: targetKey) {
+            await updateDisplayedItem()
+        }
         .task(id: autoAdvanceKey) {
             await onAutoAdvance()
+        }
+    }
+
+    private var targetItem: BaseItemDto? {
+        let isShowcase = heroMode == .showcase && currentSlide != nil
+        return isShowcase ? currentSlide : browsingItem ?? currentSlide
+    }
+
+    private var targetKey: String? {
+        guard let item = targetItem else { return nil }
+        let backdrop = HomeHeroArtwork.backdropURL(for: item, client: appState.client)?.absoluteString ?? "none"
+        let logo = HomeHeroArtwork.logoURL(for: item, client: appState.client)?.absoluteString ?? "none"
+        return "\(item.id ?? item.detailPrimaryLabel)|\(backdrop)|\(logo)"
+    }
+
+    private func updateDisplayedItem() async {
+        guard let item = targetItem, let key = targetKey else {
+            displayedItem = nil
+            displayedKey = nil
+            return
+        }
+        guard displayedKey != key else { return }
+        await HomeHeroArtwork.preload(for: item, client: appState.client)
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+            displayedItem = item
+            displayedKey = key
         }
     }
 

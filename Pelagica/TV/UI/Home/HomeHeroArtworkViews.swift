@@ -59,6 +59,21 @@ enum HomeHeroArtwork {
             .compactMap { ArtworkImage.request(for: $0) }
         }
     }
+
+    /// Loads the hero backdrop and logo into the image cache before the hero
+    /// shows the item, so both images render in the same frame.
+    static func preload(for item: BaseItemDto, client: JellyfinClient?) async {
+        let requests = prefetchRequests(for: [item], client: client)
+        await withTaskGroup(of: Void.self) { group in
+            for request in requests {
+                group.addTask {
+                    var request = request
+                    request.priority = .high
+                    _ = try? await ImagePipeline.shared.image(for: request)
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Backdrop

@@ -13,9 +13,6 @@ struct HomeHeroDetailsView: View {
     @Environment(AppState.self) private var appState
     let item: BaseItemDto
 
-    /// Showcase slides show the resume bar; the browsing hero does not.
-    var showsProgress = false
-
     @State private var seriesItem: BaseItemDto?
 
     private var detailsItem: BaseItemDto {
@@ -43,13 +40,7 @@ struct HomeHeroDetailsView: View {
                 HomeHeroRatingsLine(detailsItem: detailsItem)
             }
 
-            HomeHeroSummary(item: item)
-
-            if showsProgress, let progress {
-                HeroResumeProgress(progress: progress)
-                    .frame(width: 360, height: 8)
-                    .padding(.top, LayoutSpacing.snug)
-            }
+            HomeHeroSummary(item: detailsItem)
         }
         .task(id: item.seriesID ?? item.id) {
             await loadSeriesIfNeeded()
@@ -62,14 +53,6 @@ struct HomeHeroDetailsView: View {
             result.tokens.insert(episode, at: 0)
         }
         return result
-    }
-
-    private var progress: Double? {
-        guard item.userData?.isPlayed != true,
-              let position = item.userData?.playbackPositionTicks, position > 0,
-              let runtime = item.runTimeTicks, runtime > 0
-        else { return nil }
-        return min(max(Double(position) / Double(runtime), 0), 1)
     }
 
     private var logoURL: URL? {

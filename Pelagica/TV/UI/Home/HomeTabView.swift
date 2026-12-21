@@ -32,7 +32,7 @@ struct HomeTabView: View {
     @State private var autoAdvanceStartedAt: Date?
     @State private var isOnScreen = false
     @State private var safeLeading: CGFloat = 0
-    @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache)
+    @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache, maxConcurrentRequestCount: 8)
 
     private static let autoAdvanceInterval: Duration = .seconds(8)
 
@@ -46,7 +46,7 @@ struct HomeTabView: View {
                     ProgressView()
                         .tint(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if !rows.isEmpty, model.mediaBarItems.isEmpty {
+                } else if !rows.isEmpty, slides.isEmpty {
                     HomeRowsView(
                         rows: rows,
                         leadingInset: contentLeading,
@@ -66,7 +66,7 @@ struct HomeTabView: View {
                         rowSnapping: rowSnapping,
                         mediaBarModel: mediaBarModel,
                         showFavoriteButton: model.mediaBarShowFavoriteButton,
-                        itemCount: model.mediaBarItems.count,
+                        itemCount: slides.count,
                         currentIndex: currentIndex,
                         focusedHeroButton: $focusedHeroButton,
                         autoAdvanceStartedAt: autoAdvanceStartedAt,
@@ -120,9 +120,9 @@ struct HomeTabView: View {
         .onChange(of: appState.mirror.revision) {
             Task { await model.mirrorDidUpdate() }
         }
-        .onChange(of: model.mediaBarItems.count) { _, count in
-            if currentIndex >= count {
-                currentIndex = max(0, count - 1)
+        .onChange(of: slides.map(\.id)) { _, ids in
+            if currentIndex >= ids.count {
+                currentIndex = max(0, ids.count - 1)
             }
             prefetchShowcaseArtwork()
         }
@@ -139,7 +139,7 @@ struct HomeTabView: View {
             case .rightGuard:
                 guard previous != .rightGuard else { return }
                 showSlide(at: currentIndex + 1)
-                focusedHeroButton = model.mediaBarItems.count > 1 ? .next : .details
+                focusedHeroButton = slides.count > 1 ? .next : .details
             case .some:
                 autoAdvanceRestart += 1
                 setHeroMode(.showcase)
@@ -156,7 +156,24 @@ struct HomeTabView: View {
     }
 
     private var slides: [BaseItemDto] {
-        model.mediaBarItems
+        let excluded = continueWatchingIDs
+        return model.mediaBarItems.filter { item in
+            guard let id = item.id else { return true }
+            return !excluded.contains(id)
+        }
+    }
+
+    /// Titles that already show in the Continue Watching row stay out of the home hero.
+    private var continueWatchingIDs: Set<String> {
+        var ids: Set<String> = []
+        for row in rows {
+            guard case .continueStyle = row.kind else { continue }
+            for item in row.items {
+                if let id = item.id { ids.insert(id) }
+                if let seriesID = item.seriesID, !seriesID.isEmpty { ids.insert(seriesID) }
+            }
+        }
+        return ids
     }
 
     private var currentSlide: BaseItemDto? {
@@ -171,7 +188,7 @@ struct HomeTabView: View {
         let requests = HomeHeroArtwork.prefetchRequests(for: slides, client: appState.client)
         showcasePrefetcher.stopPrefetching()
         guard !requests.isEmpty else { return }
-        showcasePrefetcher.priority = .normal
+        showcasePrefetcher.priority = .high
         showcasePrefetcher.startPrefetching(with: requests)
     }
 
