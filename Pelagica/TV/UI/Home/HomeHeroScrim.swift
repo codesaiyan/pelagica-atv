@@ -23,7 +23,6 @@ struct HomeHeroScrim: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
-        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 

@@ -32,7 +32,6 @@ struct HomeBackdropView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
-        .ignoresSafeArea()
         .allowsHitTesting(false)
         .transaction { $0.disablesAnimations = true }
     }

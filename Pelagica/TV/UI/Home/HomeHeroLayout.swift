@@ -28,18 +28,24 @@ struct HomeHeroLayout: View {
     let onAutoAdvance: @MainActor () async -> Void
 
     private static let actionsHeight: CGFloat = 150
-    private static let showcaseRowsTop: CGFloat = 0.85
+    private static let showcaseRowsTop: CGFloat = 1.0
 
     var body: some View {
         GeometryReader { proxy in
             let isShowcase = heroMode == .showcase && currentSlide != nil
             let shownItem = isShowcase ? currentSlide : browsingItem ?? currentSlide
             let top = rowsTop(in: proxy, isShowcase: isShowcase)
+            let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
+            let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
 
             ZStack(alignment: .topLeading) {
                 if let shownItem {
                     HomeBackdropView(item: shownItem)
+                        .frame(width: screenWidth, height: screenHeight)
+                        .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                     HomeHeroScrim()
+                        .frame(width: screenWidth, height: screenHeight)
+                        .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                 }
 
                 if let shownItem {
@@ -66,7 +72,17 @@ struct HomeHeroLayout: View {
                 )
                 .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
                 .focusSection()
-                .padding(.top, top)
+                .padding(.top, top + (isShowcase ? proxy.safeAreaInsets.bottom : 0))
+
+                if isShowcase, currentSlide != nil, !rows.isEmpty {
+                    ScrollHintChevron(isVisible: true)
+                        .padding(.bottom, LayoutSpacing.xLarge)
+                        .frame(
+                            width: proxy.size.width,
+                            height: proxy.size.height + proxy.safeAreaInsets.bottom,
+                            alignment: .bottom
+                        )
+                }
             }
         }
         .defaultFocus(focusedHeroButton, .details)
