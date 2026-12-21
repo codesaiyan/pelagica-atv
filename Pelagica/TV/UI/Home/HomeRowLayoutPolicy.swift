@@ -1,0 +1,44 @@
+//
+//  HomeRowLayoutPolicy.swift
+//  Pelagica
+//
+//  Pure layout rules for home row margins and the leading focus guard.
+//
+
+import CoreGraphics
+
+nonisolated enum HomeRowLayoutPolicy {
+    /// Poster rows keep left swipes inside the row. Continue Watching stays the
+    /// only row that can reveal the sidebar from its first card.
+    static func usesLeadingFocusGuard(for kind: HomeRowKind) -> Bool {
+        switch kind {
+        case .poster:
+            true
+        case .continueStyle:
+            false
+        }
+    }
+
+    /// Places the invisible guard one rail spacing left of the first card, so
+    /// the card positions do not move.
+    static func guardLeadingInset(leadingInset: CGFloat, spacing: CGFloat, guardWidth: CGFloat) -> CGFloat {
+        max(0, leadingInset - spacing - guardWidth)
+    }
+
+    /// Matches the trailing focus room to the row's leading screen position.
+    static func rowEdgeInset(screenOrigin: CGFloat, leadingInset: CGFloat) -> CGFloat {
+        screenOrigin + leadingInset
+    }
+
+    /// The last poster gets the extra trailing room only when there is no See All card.
+    static func posterEndInset(index: Int, shownCount: Int, hasSeeAll: Bool, edgeInset: CGFloat) -> CGFloat {
+        guard !hasSeeAll, shownCount > 0, index == shownCount - 1 else { return 0 }
+        return edgeInset
+    }
+
+    /// The last landscape card in a Continue Watching row gets the extra trailing room.
+    static func continueEndInset(index: Int, itemCount: Int, edgeInset: CGFloat) -> CGFloat {
+        guard itemCount > 0, index == itemCount - 1 else { return 0 }
+        return edgeInset
+    }
+}

@@ -21,6 +21,7 @@ struct HomeRowsView: View {
     @State private var focusPrefetcher = ImagePrefetcher(destination: .memoryCache, maxConcurrentRequestCount: 8)
     @State private var focusPrefetchedRequests: [String: ImageRequest] = [:]
     @FocusState private var focusedCard: HomeCardFocus?
+    @FocusState private var guardFocusedRow: String?
     @State private var lastFocusedCard: HomeCardFocus?
     @State private var cardCenters = HomeCardCenters()
     @State private var rowScrollPosition = ScrollPosition(edge: .top)
@@ -52,6 +53,12 @@ struct HomeRowsView: View {
         .snapsToRows(rowSnapping)
         .onChange(of: focusedCard) { _, newCard in
             handleFocusedCardChange(to: newCard)
+        }
+        .onChange(of: guardFocusedRow) { _, rowID in
+            guard let rowID else { return }
+            let target = HomeCardFocus(rowID: rowID, index: 0)
+            lastFocusedCard = target
+            focusedCard = target
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
             screenOrigin = $0
@@ -85,7 +92,7 @@ struct HomeRowsView: View {
     private func posterRow(_ row: HomeRow) -> some View {
         let route = seeAllRoute(for: row)
         let shownCount = min(row.items.count, rowDisplayLimit)
-        return rail {
+        return rail(guardRowID: HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil) {
             ForEach(row.items.prefix(rowDisplayLimit).enumerated(), id: \.element.id) { index, item in
                 let focusID = HomeCardFocus(rowID: row.id, index: index)
                 PosterCard(
@@ -97,7 +104,12 @@ struct HomeRowsView: View {
                     homeFocus: $focusedCard,
                     homeFocusID: focusID,
                     focusInset: LayoutSpacing.snug,
-                    focusEndInset: route == nil && index == shownCount - 1 ? rowEdgeInset : 0
+                    focusEndInset: HomeRowLayoutPolicy.posterEndInset(
+                        index: index,
+                        shownCount: shownCount,
+                        hasSeeAll: route != nil,
+                        edgeInset: rowEdgeInset
+                    )
                 )
                 .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
             }
@@ -116,7 +128,7 @@ struct HomeRowsView: View {
     }
 
     private func continueRow(_ row: HomeRow) -> some View {
-        rail {
+        rail(guardRowID: nil) {
             ForEach(row.items.enumerated(), id: \.element.id) { index, item in
                 let focusID = HomeCardFocus(rowID: row.id, index: index)
                 HomeLandscapeCard(
@@ -128,7 +140,11 @@ struct HomeRowsView: View {
                     homeFocus: $focusedCard,
                     homeFocusID: focusID,
                     focusInset: LayoutSpacing.snug,
-                    focusEndInset: index == row.items.count - 1 ? rowEdgeInset : 0
+                    focusEndInset: HomeRowLayoutPolicy.continueEndInset(
+                        index: index,
+                        itemCount: row.items.count,
+                        edgeInset: rowEdgeInset
+                    )
                 )
                 .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
             }
@@ -137,7 +153,9 @@ struct HomeRowsView: View {
 
     private func handleFocusedCardChange(to newCard: HomeCardFocus?) {
         guard let newCard else {
-            lastFocusedCard = nil
+            if guardFocusedRow == nil {
+                lastFocusedCard = nil
+            }
             return
         }
         prefetchHeroNeighborhood(around: newCard)
@@ -206,12 +224,12 @@ struct HomeRowsView: View {
     /// The last card needs this extra trailing room in its focus frame so its
     /// right edge keeps the same screen margin as the first card on the left.
     private var rowEdgeInset: CGFloat {
-        screenOrigin + leadingInset
+        HomeRowLayoutPolicy.rowEdgeInset(screenOrigin: screenOrigin, leadingInset: leadingInset)
     }
 
-    private func rail<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func rail<Content: View>(guardRowID: String?, @ViewBuilder content: () -> Content) -> some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug) {
+            HStack(alignment: .top, spacing: railSpacing) {
                 content()
             }
             .padding(.leading, leadingInset)
@@ -220,7 +238,35 @@ struct HomeRowsView: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .overlay(alignment: .topLeading) {
+            if let guardRowID {
+                Button {} label: {
+                    Color.clear
+                        .frame(
+                            width: LayoutSpacing.hairline,
+                            height: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+                        )
+                }
+                .buttonStyle(PlainActionButtonStyle())
+                .focused($guardFocusedRow, equals: guardRowID)
+                .focusEffectDisabled()
+                .accessibilityHidden(true)
+                .padding(
+                    .leading,
+                    HomeRowLayoutPolicy.guardLeadingInset(
+                        leadingInset: leadingInset,
+                        spacing: railSpacing,
+                        guardWidth: LayoutSpacing.hairline
+                    )
+                )
+                .padding(.top, LayoutSpacing.medium)
+            }
+        }
         .focusSection()
+    }
+
+    private var railSpacing: CGFloat {
+        PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug
     }
 
     private func seeAllRoute(for row: HomeRow) -> HomeSeeAllRoute? {
