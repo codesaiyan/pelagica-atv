@@ -15,13 +15,21 @@ nonisolated enum PersonFacts {
 
     static func facts(
         for person: BaseItemDto,
-        now: Date = .now,
-        calendar: Calendar = .current
+        now: Date,
+        calendar: Calendar,
+        locale: Locale
     ) -> [Fact] {
         var facts: [Fact] = []
+        let dateStyle = Date.FormatStyle(
+            date: .long,
+            time: .omitted,
+            locale: locale,
+            calendar: calendar,
+            timeZone: calendar.timeZone
+        )
 
         if let birth = person.premiereDate {
-            var value = birth.formatted(date: .long, time: .omitted)
+            var value = birth.formatted(dateStyle)
             if person.endDate == nil, let age = years(from: birth, to: now, calendar: calendar) {
                 value += " (\(age))"
             }
@@ -29,7 +37,7 @@ nonisolated enum PersonFacts {
         }
 
         if let death = person.endDate {
-            var value = death.formatted(date: .long, time: .omitted)
+            var value = death.formatted(dateStyle)
             if let birth = person.premiereDate,
                let age = years(from: birth, to: death, calendar: calendar) {
                 value += " (\(age))"

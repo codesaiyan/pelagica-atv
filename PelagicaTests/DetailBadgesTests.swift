@@ -5,18 +5,64 @@ import Testing
 
 @Suite("Detail badges")
 struct DetailBadgesTests {
+    private let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+    private let fixedLocale = Locale(identifier: "en_US_POSIX")
+
     private var utcCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
         return calendar
     }
 
+    private var utcDateStyle: Date.FormatStyle {
+        Date.FormatStyle(
+            date: .omitted,
+            time: .omitted,
+            locale: fixedLocale,
+            calendar: utcCalendar,
+            timeZone: utcCalendar.timeZone
+        )
+    }
+
+    private var utcTimeStyle: Date.FormatStyle {
+        Date.FormatStyle(
+            date: .omitted,
+            time: .shortened,
+            locale: fixedLocale,
+            calendar: utcCalendar,
+            timeZone: utcCalendar.timeZone
+        )
+    }
+
+    private func badge(
+        for item: BaseItemDto,
+        type: DetailBadge,
+        now: Date? = nil,
+        calendar: Calendar? = nil,
+        locale: Locale? = nil
+    ) -> DetailBadgeValue? {
+        DetailBadges.value(
+            for: item,
+            type: type,
+            now: now ?? fixedNow,
+            calendar: calendar ?? utcCalendar,
+            locale: locale ?? fixedLocale
+        )
+    }
+
     @Test func releaseYearUsesThePassedCalendar() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.premiereDate = Date(timeIntervalSince1970: 1_577_836_800)
-        #expect(
-            DetailBadges.value(for: item, type: .releaseYear, calendar: utcCalendar)?.text == "2020"
-        )
+        #expect(badge(for: item, type: .releaseYear)?.text == "2020")
+    }
+
+    @Test func releaseYearUsesPassedCalendarTimezone() {
+        var item = BaseItemDto(id: "movie", type: .movie)
+        item.premiereDate = Date(timeIntervalSince1970: 1_609_444_800)
+        var plus14 = Calendar(identifier: .gregorian)
+        plus14.timeZone = TimeZone(secondsFromGMT: 14 * 3600) ?? .current
+        #expect(badge(for: item, type: .releaseYear)?.text == "2020")
+        #expect(badge(for: item, type: .releaseYear, calendar: plus14)?.text == "2021")
     }
 
     @Test func releaseDateBadgesUseItemDate() {
@@ -25,46 +71,43 @@ struct DetailBadgesTests {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.premiereDate = date
         #expect(
-            DetailBadges.value(for: item, type: .releaseYearAndMonth, calendar: utcCalendar)?.text
-                == date.formatted(.dateTime.month(.wide).year())
+            badge(for: item, type: .releaseYearAndMonth)?.text
+                == date.formatted(utcDateStyle.month(.wide).year())
         )
         #expect(
-            DetailBadges.value(for: item, type: .releaseDate, calendar: utcCalendar)?.text
-                == date.formatted(.dateTime.month(.wide).day().year())
+            badge(for: item, type: .releaseDate)?.text
+                == date.formatted(utcDateStyle.month(.wide).day().year())
         )
     }
 
     @Test func durationBadgesFormatFromTicks() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.runTimeTicks = 73_800_000_000
-        #expect(DetailBadges.value(for: item, type: .duration)?.text == "2h 3m")
-        #expect(DetailBadges.value(for: item, type: .playDuration)?.text == "2h 3m")
+        #expect(badge(for: item, type: .duration)?.text == "2h 3m")
+        #expect(badge(for: item, type: .playDuration)?.text == "2h 3m")
 
         item.runTimeTicks = 0
-        #expect(DetailBadges.value(for: item, type: .duration)?.text == "0m")
+        #expect(badge(for: item, type: .duration)?.text == "0m")
         item.runTimeTicks = 590_000_000
-        #expect(DetailBadges.value(for: item, type: .duration)?.text == "0m")
+        #expect(badge(for: item, type: .duration)?.text == "0m")
         item.runTimeTicks = 36_000_000_000
-        #expect(DetailBadges.value(for: item, type: .duration)?.text == "1h")
+        #expect(badge(for: item, type: .duration)?.text == "1h")
     }
 
     @Test func playEndUsesPassedNowAndHandlesMissingRuntime() {
         var item = BaseItemDto(id: "movie", type: .movie)
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
         item.runTimeTicks = 73_800_000_000
         let expected = Strings.Common.endsAt(
-            now.addingTimeInterval(7380).formatted(date: .omitted, time: .shortened)
+            fixedNow.addingTimeInterval(7380).formatted(utcTimeStyle)
         )
-        #expect(DetailBadges.value(for: item, type: .playEnd, now: now)?.text == expected)
+        #expect(badge(for: item, type: .playEnd, now: fixedNow)?.text == expected)
 
         item.runTimeTicks = nil
-        #expect(DetailBadges.value(for: item, type: .playEnd, now: now) == nil)
+        #expect(badge(for: item, type: .playEnd, now: fixedNow) == nil)
 
         item.runTimeTicks = 0
-        let expectedNow = Strings.Common.endsAt(
-            now.formatted(date: .omitted, time: .shortened)
-        )
-        #expect(DetailBadges.value(for: item, type: .playEnd, now: now)?.text == expectedNow)
+        let expectedNow = Strings.Common.endsAt(fixedNow.formatted(utcTimeStyle))
+        #expect(badge(for: item, type: .playEnd, now: fixedNow)?.text == expectedNow)
     }
 
     @Test func missingFieldsReturnNoBadgeForEveryType() {
@@ -76,48 +119,48 @@ struct DetailBadgesTests {
             .ageRating, .episodeNumber, .duration, .videoQuality
         ]
         for type in types {
-            #expect(DetailBadges.value(for: item, type: type) == nil)
+            #expect(badge(for: item, type: type) == nil)
         }
     }
 
     @Test func ratingsUseExpectedIconsAndRounding() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.communityRating = 8.45
-        let community = DetailBadges.value(for: item, type: .communityRating)
+        let community = badge(for: item, type: .communityRating)
         #expect(community?.text == 8.45.formatted(.number.precision(.fractionLength(1))))
         #expect(community?.icon == .star)
 
         item.criticRating = 84.6
-        let critics = DetailBadges.value(for: item, type: .criticsRating)
+        let critics = badge(for: item, type: .criticsRating)
         #expect(critics?.text == "85%")
         #expect(critics?.icon == .award)
 
         item.criticRating = 0
-        #expect(DetailBadges.value(for: item, type: .criticsRating)?.text == "0%")
+        #expect(badge(for: item, type: .criticsRating)?.text == "0%")
     }
 
     @Test func countsAndEpisodeNumberUseExistingLabels() {
         var series = BaseItemDto(id: "series", type: .series)
         series.childCount = 3
         series.recursiveItemCount = 12
-        #expect(DetailBadges.value(for: series, type: .seasonCount)?.text == Strings.Common.seasonCount(3))
-        #expect(DetailBadges.value(for: series, type: .episodeCount)?.text == Strings.Common.episodeCount(12))
+        #expect(badge(for: series, type: .seasonCount)?.text == Strings.Common.seasonCount(3))
+        #expect(badge(for: series, type: .episodeCount)?.text == Strings.Common.episodeCount(12))
 
         series.childCount = 1
         series.recursiveItemCount = 1
-        #expect(DetailBadges.value(for: series, type: .seasonCount)?.text == Strings.Common.seasonCount(1))
-        #expect(DetailBadges.value(for: series, type: .episodeCount)?.text == Strings.Common.episodeCount(1))
+        #expect(badge(for: series, type: .seasonCount)?.text == Strings.Common.seasonCount(1))
+        #expect(badge(for: series, type: .episodeCount)?.text == Strings.Common.episodeCount(1))
 
         let episode = BaseItemDto(id: "episode", indexNumber: 4, parentIndexNumber: 2, type: .episode)
-        #expect(DetailBadges.value(for: episode, type: .episodeNumber)?.text == Strings.Item.seasonEpisode(2, 4))
-        #expect(DetailBadges.value(for: BaseItemDto(indexNumber: 4, type: .episode), type: .episodeNumber) == nil)
-        #expect(DetailBadges.value(for: BaseItemDto(parentIndexNumber: 2, type: .episode), type: .episodeNumber) == nil)
+        #expect(badge(for: episode, type: .episodeNumber)?.text == Strings.Item.seasonEpisode(2, 4))
+        #expect(badge(for: BaseItemDto(indexNumber: 4, type: .episode), type: .episodeNumber) == nil)
+        #expect(badge(for: BaseItemDto(parentIndexNumber: 2, type: .episode), type: .episodeNumber) == nil)
     }
 
     @Test func ageRatingUsesOfficialRatingString() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.officialRating = "PG-13"
-        let value = DetailBadges.value(for: item, type: .ageRating)
+        let value = badge(for: item, type: .ageRating)
         #expect(value?.text == "PG-13")
         #expect(value?.icon == nil)
     }
@@ -125,7 +168,7 @@ struct DetailBadgesTests {
     @Test func videoQualityUsesHighestVideoStream() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.mediaStreams = []
-        #expect(DetailBadges.value(for: item, type: .videoQuality)?.text == Strings.Player.unknown)
+        #expect(badge(for: item, type: .videoQuality)?.text == Strings.Player.unknown)
 
         var standard = MediaStream(index: 1, type: .video)
         standard.height = 480
@@ -134,7 +177,7 @@ struct DetailBadgesTests {
         var audio = MediaStream(index: 3, type: .audio)
         audio.height = 4320
         item.mediaStreams = [standard, full, audio]
-        #expect(DetailBadges.value(for: item, type: .videoQuality)?.text == "Full HD")
+        #expect(badge(for: item, type: .videoQuality)?.text == "Full HD")
     }
 
     @Test func videoQualityThresholds() {
@@ -159,6 +202,6 @@ struct DetailBadgesTests {
         stream.height = height
         var item = BaseItemDto(id: "movie", type: .movie)
         item.mediaStreams = [stream]
-        return DetailBadges.value(for: item, type: .videoQuality)?.text
+        return badge(for: item, type: .videoQuality)?.text
     }
 }

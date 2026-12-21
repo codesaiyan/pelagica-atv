@@ -12,16 +12,17 @@ nonisolated enum DetailBadges {
     static func value(
         for item: BaseItemDto,
         type: DetailBadge,
-        now: Date = Date(),
-        calendar: Calendar = .current
+        now: Date,
+        calendar: Calendar,
+        locale: Locale
     ) -> DetailBadgeValue? {
         switch type {
         case .releaseYear, .releaseYearAndMonth, .releaseDate:
-            return releaseDateValue(for: item, type: type, calendar: calendar)
+            return releaseDateValue(for: item, type: type, calendar: calendar, locale: locale)
         case .communityRating, .criticsRating:
             return ratingValue(for: item, type: type)
         case .playDuration, .playEnd, .duration:
-            return durationValue(for: item, type: type, now: now)
+            return durationValue(for: item, type: type, now: now, calendar: calendar, locale: locale)
         case .seasonCount, .episodeCount:
             return countValue(for: item, type: type)
         case .ageRating:
@@ -36,16 +37,24 @@ nonisolated enum DetailBadges {
     private static func releaseDateValue(
         for item: BaseItemDto,
         type: DetailBadge,
-        calendar: Calendar
+        calendar: Calendar,
+        locale: Locale
     ) -> DetailBadgeValue? {
         guard let date = item.premiereDate else { return nil }
+        let style = Date.FormatStyle(
+            date: .omitted,
+            time: .omitted,
+            locale: locale,
+            calendar: calendar,
+            timeZone: calendar.timeZone
+        )
         switch type {
         case .releaseYear:
             return DetailBadgeValue(text: String(calendar.component(.year, from: date)))
         case .releaseYearAndMonth:
-            return DetailBadgeValue(text: date.formatted(.dateTime.month(.wide).year()))
+            return DetailBadgeValue(text: date.formatted(style.month(.wide).year()))
         case .releaseDate:
-            return DetailBadgeValue(text: date.formatted(.dateTime.month(.wide).day().year()))
+            return DetailBadgeValue(text: date.formatted(style.month(.wide).day().year()))
         default:
             return nil
         }
@@ -67,7 +76,9 @@ nonisolated enum DetailBadges {
     private static func durationValue(
         for item: BaseItemDto,
         type: DetailBadge,
-        now: Date
+        now: Date,
+        calendar: Calendar,
+        locale: Locale
     ) -> DetailBadgeValue? {
         guard let ticks = item.runTimeTicks else { return nil }
         switch type {
@@ -75,7 +86,14 @@ nonisolated enum DetailBadges {
             return DetailBadgeValue(text: readableTime(ticks: ticks))
         case .playEnd:
             let endsAt = now.addingTimeInterval(Double(ticks) / 10_000_000)
-            return DetailBadgeValue(text: Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened)))
+            let style = Date.FormatStyle(
+                date: .omitted,
+                time: .shortened,
+                locale: locale,
+                calendar: calendar,
+                timeZone: calendar.timeZone
+            )
+            return DetailBadgeValue(text: Strings.Common.endsAt(endsAt.formatted(style)))
         default:
             return nil
         }

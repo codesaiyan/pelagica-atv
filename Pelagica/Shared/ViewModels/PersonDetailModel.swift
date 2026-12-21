@@ -49,7 +49,12 @@ final class PersonDetailModel {
 
     var facts: [PersonFacts.Fact] {
         guard let person else { return [] }
-        return PersonFacts.facts(for: person)
+        return PersonFacts.facts(
+            for: person,
+            now: Date(),
+            calendar: .current,
+            locale: .current
+        )
     }
 
     func portraitURL(width: Int, height: Int) -> URL? {
