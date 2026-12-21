@@ -31,10 +31,16 @@ struct SeeAllCard: View {
         Button(action: action) {
             ZStack {
                 RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
-                Image(systemName: "chevron.right.2")
-                    .font(.iconExtraLarge)
-                    .foregroundStyle(.white)
+                    .fill(Color.white.opacity(isFocused ? 0.12 : 0.06))
+                VStack(spacing: LayoutSpacing.medium) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.iconDisplay)
+                    Text(Strings.Home.seeAll)
+                        .font(.tileTitle)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, LayoutSpacing.medium)
+                }
+                .foregroundStyle(Color.white.opacity(isFocused ? 1 : 0.7))
             }
             .frame(width: width, height: height)
             .overlay {
@@ -51,6 +57,6 @@ struct SeeAllCard: View {
         .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
-        .accessibilityLabel(Text("See All"))
+        .accessibilityLabel(Text(Strings.Home.seeAll))
     }
 }

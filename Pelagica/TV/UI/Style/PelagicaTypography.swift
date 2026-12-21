@@ -60,6 +60,7 @@ extension Font {
 
     // MARK: - Icons
 
+    static var iconDisplay: Font { .system(size: 80, weight: .semibold) }
     static var iconLarge: Font { .system(size: 64) }
     static var iconLargeSemibold: Font { .system(size: 64, weight: .semibold) }
     static var iconExtraLarge: Font { .system(size: 56, weight: .semibold) }
