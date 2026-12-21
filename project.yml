@@ -15,19 +15,19 @@ configs:
 packages:
   JellyfinSDK:
     url: https://github.com/jellyfin/jellyfin-sdk-swift
-    from: 3.3.0
+    from: 3.4.0
   AetherEngine:
     url: https://github.com/superuser404notfound/AetherEngine
-    from: 7.82.0
+    from: 7.84.0
   Nuke:
     url: https://github.com/kean/Nuke
-    from: 14.0.0
+    from: 14.0.2
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: 7.12.1
   Collections:
     url: https://github.com/apple/swift-collections
-    from: 1.6.0
+    from: 1.7.8
   IdentifiedCollections:
     url: https://github.com/pointfreeco/swift-identified-collections
     from: 1.1.1
