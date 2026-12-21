@@ -29,6 +29,10 @@ final class PlaybackSession: ObservableObject {
     @Published private(set) var trickplay: TrickplayProvider?
     @Published private(set) var currentMediaSourceID: String?
     @Published private(set) var versions: [MediaSourceInfo] = []
+    /// Every channel in the user's sort order, loaded while a live channel plays
+    @Published private(set) var liveChannels: [BaseItemDto] = []
+    /// What the live channel is airing right now
+    @Published private(set) var currentProgram: BaseItemDto?
 
     private let initialItemID: String?
     private let queue: [BaseItemDto]
@@ -41,6 +45,9 @@ final class PlaybackSession: ObservableObject {
     private var currentPlaySessionID: String?
     private var didFallBackToTranscode = false
     private var currentMediaSource: MediaSourceInfo?
+    private var liveStreamID: String?
+    private var liveRefreshTask: Task<Void, Never>?
+    private var videoTrackProbeTask: Task<Void, Never>?
 
     private var appState: AppState?
     private var subtitleStyleStore: SubtitleStyleStore?
@@ -79,6 +86,10 @@ final class PlaybackSession: ObservableObject {
         burnedInSubtitleStreamIndex = nil
         versions = []
         controller.setNowPlayingArtwork(nil)
+        if isLive {
+            await loadLiveChannel()
+            return
+        }
         let ticks = currentItem.id == initialItemID && queueIndex == initialQueueIndex ? startTicks : 0
         async let playback: Void = resolvePlayback(atTicks: ticks, applyServerDefaults: true)
         async let segments: Void = fetchSkippableSegments()
@@ -90,6 +101,9 @@ final class PlaybackSession: ObservableObject {
     func end() {
         appState?.remoteControl.unregister(self)
         reportStopped(seconds: controller.currentSeconds)
+        liveRefreshTask?.cancel()
+        videoTrackProbeTask?.cancel()
+        closeLiveStream()
         controller.stop()
     }
 
@@ -100,7 +114,12 @@ final class PlaybackSession: ObservableObject {
 
     // MARK: - Display
 
+    var isLive: Bool { currentItem.isLiveChannel }
+
     var title: String {
+        if isLive {
+            return [currentItem.channelDisplayNumber, currentItem.name].compactMap { $0 }.joined(separator: "  ")
+        }
         if currentItem.type == .episode, let seriesName = currentItem.seriesName {
             return seriesName
         }
@@ -108,6 +127,7 @@ final class PlaybackSession: ObservableObject {
     }
 
     var subtitle: String? {
+        if isLive { return currentProgram?.name }
         guard currentItem.type == .episode else { return nil }
         let season = currentItem.parentIndexNumber ?? 1
         let episode = currentItem.indexNumber ?? 1
@@ -134,6 +154,7 @@ final class PlaybackSession: ObservableObject {
 
     private func handlePlaybackEnded() {
         reportStopped(seconds: controller.currentSeconds)
+        closeLiveStream()
         activeItemID = nil
         Task {
             if let next = await fetchNextItem() {
@@ -153,7 +174,7 @@ final class PlaybackSession: ObservableObject {
         }
         print("Pelagica playback: direct play failed, retrying with a server transcode")
         didFallBackToTranscode = true
-        let ticks = Int(controller.currentSeconds * 10_000_000)
+        let ticks = isLive ? 0 : Int(controller.currentSeconds * 10_000_000)
         Task {
             await resolvePlayback(
                 atTicks: ticks,
@@ -360,10 +381,42 @@ final class PlaybackSession: ObservableObject {
                     userID: userID
                 )
             )).value
-            if mediaSourceID == nil, let sources = info.mediaSources {
+            if mediaSourceID == nil, !isLive, let sources = info.mediaSources {
                 versions = sources.count > 1 ? sources : []
             }
-            guard let mediaSource = info.mediaSources?.first, let mediaSourceID = mediaSource.id else {
+            var source = info.mediaSources?.first
+            // A channel's source is a placeholder until the server opens the tuner stream behind it
+            if isLive {
+                closeLiveStream()
+                if let placeholder = source, placeholder.requiresOpening == true {
+                    let opened = try await client.send(Paths.openLiveStream(
+                        parameters: .init(
+                            openToken: placeholder.openToken,
+                            userID: userID,
+                            playSessionID: info.playSessionID,
+                            maxStreamingBitrate: Self.maxStreamingBitrate,
+                            audioStreamIndex: audioStreamIndex,
+                            itemID: itemID,
+                            enableDirectPlay: allowDirect,
+                            enableDirectStream: allowDirect
+                        ),
+                        OpenLiveStreamDto(
+                            audioStreamIndex: audioStreamIndex,
+                            deviceProfile: Self.deviceProfile,
+                            enableDirectPlay: allowDirect,
+                            enableDirectStream: allowDirect,
+                            itemID: itemID,
+                            maxStreamingBitrate: Self.maxStreamingBitrate,
+                            openToken: placeholder.openToken,
+                            playSessionID: info.playSessionID,
+                            userID: userID
+                        )
+                    )).value
+                    if let openedSource = opened.mediaSource { source = openedSource }
+                }
+                liveStreamID = source?.liveStreamID
+            }
+            guard let mediaSource = source, let mediaSourceID = mediaSource.id else {
                 print("Pelagica playback: no media source in PlaybackInfo response for item \(itemID)")
                 didFailToResolve = true
                 return
@@ -376,7 +429,8 @@ final class PlaybackSession: ObservableObject {
                     container: mediaSource.container,
                     isStatic: true,
                     playSessionID: info.playSessionID,
-                    mediaSourceID: mediaSourceID
+                    mediaSourceID: mediaSourceID,
+                    liveStreamID: liveStreamID
                 ))
                 url = client.url(with: request, queryAPIKey: true)
                 method = mediaSource.isSupportsDirectPlay == true ? .directPlay : .directStream
@@ -454,9 +508,11 @@ final class PlaybackSession: ObservableObject {
                 mediaStreams: method == .transcode ? [] : mediaStreams,
                 audioStream: method == .transcode ? nil : audioStreams.first { $0.index == selectedAudioStreamIndex },
                 subtitle: subtitleSelection(for: selectedSubtitle),
-                subtitleStyle: subtitleStyleStore?.style ?? .default
+                subtitleStyle: subtitleStyleStore?.style ?? .default,
+                prefersLargestVideoTrack: isLive && method != .transcode
             )
-            controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentItem.overview)
+            controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: isLive ? currentProgram?.overview : currentItem.overview)
+            probeLiveVideoTracks(url: url, method: method, container: mediaSource.container)
             isLoaded = true
             reportPlaybackStarted(positionTicks: ticks)
         } catch {
@@ -502,7 +558,7 @@ final class PlaybackSession: ObservableObject {
     /// Call from `.task(id: currentMediaSourceID)`.
     func loadTrickplay() async {
         trickplay = nil
-        guard let client, let itemID = currentItem.id, let mediaSourceID = currentMediaSourceID else { return }
+        guard !isLive, let client, let itemID = currentItem.id, let mediaSourceID = currentMediaSourceID else { return }
         var source = currentItem
         if source.trickplay == nil {
             guard let fetched = try? await client.send(Paths.getItem(itemID: itemID, userID: userID)).value else { return }
@@ -536,15 +592,101 @@ final class PlaybackSession: ObservableObject {
         return components.url(relativeTo: client.configuration.url)?.absoluteURL
     }
 
+    // MARK: - Live TV
+
+    private func loadLiveChannel() async {
+        currentProgram = currentItem.currentProgram
+            ?? liveChannels.first { $0.id == currentItem.id }?.currentProgram
+        if let id = currentItem.id {
+            RecentChannels.add(id, userID: userID)
+        }
+        async let playback: Void = resolvePlayback(atTicks: 0, applyServerDefaults: true)
+        async let channels: Void = refreshLiveChannels()
+        async let artwork: Void = loadNowPlayingArtwork()
+        _ = await (playback, channels, artwork)
+    }
+
+    /// Tunes to another channel; the player view's `.task(id:)` picks up the change and loads it.
+    func switchChannel(to channel: BaseItemDto) {
+        guard isLive, channel.id != nil, channel.id != currentItem.id else { return }
+        reportStopped(seconds: controller.currentSeconds)
+        videoTrackProbeTask?.cancel()
+        closeLiveStream()
+        activeItemID = nil
+        liveRefreshTask?.cancel()
+        currentProgram = channel.currentProgram
+        currentItem = channel
+    }
+
+    /// Steps through the channel list, wrapping around at either end.
+    func switchChannel(by offset: Int) {
+        let count = liveChannels.count
+        guard count > 1, let index = liveChannels.firstIndex(where: { $0.id == currentItem.id }) else { return }
+        switchChannel(to: liveChannels[((index + offset) % count + count) % count])
+    }
+
+    private func refreshLiveChannels() async {
+        guard let client, isLive else { return }
+        if let channels = try? await LiveTVAPI.channels(client: client, userID: userID) {
+            liveChannels = LiveTVChannelOrder.sorted(channels, by: .stored)
+        }
+        guard isLive else { return }
+        let now = Date()
+        let program = liveChannels.first { $0.id == currentItem.id }?.currentProgram ?? currentProgram
+        currentProgram = program.flatMap { $0.hasEnded(at: now) ? nil : $0 }
+        if isLoaded {
+            controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentProgram?.overview)
+        }
+        scheduleLiveRefresh()
+    }
+
+    /// Refreshes the guide shortly after the current program ends, or every few minutes without one.
+    private func scheduleLiveRefresh() {
+        liveRefreshTask?.cancel()
+        let untilEnd = currentProgram?.endDate.map { $0.timeIntervalSinceNow + 5 } ?? 300
+        let delay = min(max(untilEnd, 30), 900)
+        liveRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.refreshLiveChannels()
+        }
+    }
+
+    /// Some tuners pass every rendition of a channel through as its own video track, and VLC doesn't reliably start on the best.
+    /// Read their sizes from the stream so the player can switch to the largest.
+    private func probeLiveVideoTracks(url: URL, method: PlayMethod, container: String?) {
+        videoTrackProbeTask?.cancel()
+        guard isLive, method != .transcode, container?.lowercased().contains("ts") == true else { return }
+        let streamID = liveStreamID
+        videoTrackProbeTask = Task { [weak self] in
+            let tracks = await TransportStreamVideoProbe.probe(url: url)
+            guard let self, !Task.isCancelled, self.liveStreamID == streamID else { return }
+            let sizes = tracks.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.width)x\($0.value.height)" }
+            print("Pelagica playback: video tracks in stream \(sizes)")
+            if tracks.count > 1 {
+                self.controller.setProbedVideoTracks(tracks)
+            }
+        }
+    }
+
+    private func closeLiveStream() {
+        guard let id = liveStreamID, let client else { return }
+        liveStreamID = nil
+        Task {
+            _ = try? await client.send(Paths.closeLiveStream(liveStreamID: id))
+        }
+    }
+
     // MARK: - Playback reporting
 
     private func reportPlaybackStarted(positionTicks: Int) {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         let state = PlaybackStateInfo(
             audioStreamIndex: selectedAudioStreamIndex,
-            canSeek: true,
+            canSeek: !isLive,
             isPaused: false,
             itemID: itemID,
+            liveStreamID: liveStreamID,
             mediaSourceID: mediaSourceID,
             playMethod: playMethod,
             playSessionID: currentPlaySessionID,
@@ -560,9 +702,10 @@ final class PlaybackSession: ObservableObject {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         let state = PlaybackStateInfo(
             audioStreamIndex: selectedAudioStreamIndex,
-            canSeek: true,
+            canSeek: !isLive,
             isPaused: isPaused,
             itemID: itemID,
+            liveStreamID: liveStreamID,
             mediaSourceID: mediaSourceID,
             playMethod: playMethod,
             playSessionID: currentPlaySessionID,
@@ -578,6 +721,7 @@ final class PlaybackSession: ObservableObject {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         let info = PlaybackStopInfo(
             itemID: itemID,
+            liveStreamID: liveStreamID,
             mediaSourceID: mediaSourceID,
             playSessionID: currentPlaySessionID,
             positionTicks: Int(seconds * 10_000_000)

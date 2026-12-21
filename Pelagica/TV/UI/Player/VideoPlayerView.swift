@@ -50,7 +50,14 @@ struct VideoPlayerView: View {
                     onSelectVersion: session.selectVersion,
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
-                    onClose: { dismiss() }
+                    onClose: { dismiss() },
+                    live: session.isLive ? LiveChannelControls(
+                        currentProgram: session.currentProgram,
+                        channels: session.liveChannels,
+                        currentChannelID: session.currentItem.id,
+                        onSelectChannel: session.switchChannel(to:),
+                        onStepChannel: session.switchChannel(by:)
+                    ) : nil
                 )
             } else {
                 ProgressView()

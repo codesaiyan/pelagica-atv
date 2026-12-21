@@ -30,6 +30,8 @@ enum DeepLink: Hashable {
             self = .tab(.home)
         case ("library", 0), ("libraries", 0):
             self = .tab(.library)
+        case ("live", 0), ("livetv", 0):
+            self = .tab(.liveTV)
         case ("settings", 0):
             self = .tab(.settings)
         case ("search", 0):

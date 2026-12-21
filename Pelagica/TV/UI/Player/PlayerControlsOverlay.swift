@@ -18,6 +18,14 @@ enum SkipSegmentKind {
     }
 }
 
+struct LiveChannelControls {
+    let currentProgram: BaseItemDto?
+    let channels: [BaseItemDto]
+    let currentChannelID: String?
+    let onSelectChannel: (BaseItemDto) -> Void
+    let onStepChannel: (Int) -> Void
+}
+
 struct PlayerControlsOverlay: View {
     @ObservedObject var controller: VLCPlayerController
 
@@ -38,9 +46,13 @@ struct PlayerControlsOverlay: View {
     let onSelectAudio: (MediaStream) -> Void
     let onSelectSubtitle: (MediaStream?) -> Void
     let onClose: () -> Void
+    var live: LiveChannelControls?
 
     private enum Field: Hashable {
         case scrubber
+        case channels
+        case previousChannel
+        case nextChannel
         case versions
         case audio
         case subtitles
@@ -51,6 +63,7 @@ struct PlayerControlsOverlay: View {
     }
 
     private enum TrackPanel {
+        case channels
         case versions
         case audio
         case subtitles
@@ -202,10 +215,10 @@ struct PlayerControlsOverlay: View {
             controlsVisible = false
         }
         .background {
-            DirectionalHoldDetector(isEnabled: focusedField == .scrubber) { holdDirection = $0 }
+            DirectionalHoldDetector(isEnabled: focusedField == .scrubber && live == nil) { holdDirection = $0 }
         }
         .background {
-            TouchpadScrubDetector(isEnabled: focusedField == .scrubber, onEvent: handleTouchScrub)
+            TouchpadScrubDetector(isEnabled: focusedField == .scrubber && live == nil, onEvent: handleTouchScrub)
         }
         .task(id: holdDirection) {
             guard let holdDirection else { return }
@@ -277,12 +290,27 @@ struct PlayerControlsOverlay: View {
                 }
                 showControls()
             } label: {
-                ScrubberBar(clock: controller.clock, trickplay: trickplay)
-                    .opacity(controlsVisible ? 1 : 0)
+                Group {
+                    if let live {
+                        LiveTimelineBar(program: live.currentProgram)
+                    } else {
+                        ScrubberBar(clock: controller.clock, trickplay: trickplay)
+                    }
+                }
+                .opacity(controlsVisible ? 1 : 0)
             }
             .buttonStyle(ScrubberButtonStyle())
             .focused($focusedField, equals: .scrubber)
             .onMoveCommand { direction in
+                if let live {
+                    switch direction {
+                    case .left: live.onStepChannel(-1)
+                    case .right: live.onStepChannel(1)
+                    default: break
+                    }
+                    showControls()
+                    return
+                }
                 guard !isSwipeMoveCommand else { return }
                 switch direction {
                 case .left:
@@ -325,6 +353,29 @@ struct PlayerControlsOverlay: View {
 
     private var trackMenus: some View {
         HStack(spacing: 24) {
+            if let live, live.channels.count > 1 {
+                Button {
+                    togglePanel(.channels)
+                } label: {
+                    Label(i18n.t("live:tab_channels"), systemImage: "list.bullet")
+                }
+                .focused($focusedField, equals: .channels)
+
+                Button {
+                    live.onStepChannel(-1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .focused($focusedField, equals: .previousChannel)
+
+                Button {
+                    live.onStepChannel(1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                }
+                .focused($focusedField, equals: .nextChannel)
+            }
+
             if !versions.isEmpty {
                 Button {
                     togglePanel(.versions)
@@ -405,6 +456,9 @@ struct PlayerControlsOverlay: View {
 
     private func trackOptions(for panel: TrackPanel) -> [TrackOption] {
         switch panel {
+        case .channels:
+            let channels = live?.channels ?? []
+            return channels.indices.map { TrackOption(streamIndex: $0, title: channelTitle(for: channels[$0])) }
         case .versions:
             return versions.indices.map { TrackOption(streamIndex: $0, title: versions[$0].versionTitle) }
         case .audio:
@@ -417,6 +471,7 @@ struct PlayerControlsOverlay: View {
 
     private func selectedIndex(for panel: TrackPanel) -> Int? {
         switch panel {
+        case .channels: return live?.channels.firstIndex { $0.id == live?.currentChannelID }
         case .versions: return versions.firstIndex { $0.id == selectedVersionID }
         case .audio: return selectedAudioIndex
         case .subtitles: return selectedSubtitleIndex
@@ -446,6 +501,7 @@ struct PlayerControlsOverlay: View {
         openPanel = nil
         Task { @MainActor in
             switch panel {
+            case .channels: focusedField = .channels
             case .versions: focusedField = .versions
             case .audio: focusedField = .audio
             case .subtitles: focusedField = .subtitles
@@ -455,6 +511,10 @@ struct PlayerControlsOverlay: View {
 
     private func select(_ option: TrackOption, in panel: TrackPanel) {
         switch panel {
+        case .channels:
+            if let live, let index = option.streamIndex, live.channels.indices.contains(index) {
+                live.onSelectChannel(live.channels[index])
+            }
         case .versions:
             if let index = option.streamIndex, versions.indices.contains(index) {
                 onSelectVersion(versions[index])
@@ -471,6 +531,12 @@ struct PlayerControlsOverlay: View {
 
     private var selectedVersion: MediaSourceInfo? {
         versions.first { $0.id == selectedVersionID }
+    }
+
+    private func channelTitle(for channel: BaseItemDto) -> String {
+        let name = [channel.channelDisplayNumber, channel.name].compactMap { $0 }.joined(separator: "  ")
+        guard let program = channel.currentProgram?.name else { return name }
+        return "\(name) · \(program)"
     }
 
     private func audioTitle(for stream: MediaStream) -> String {
@@ -498,6 +564,37 @@ struct PlayerControlsOverlay: View {
 
     private func scheduleAutoHide() {
         hideGeneration += 1
+    }
+}
+
+// MARK: - Live timeline
+
+private struct LiveTimelineBar: View {
+    let program: BaseItemDto?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            VStack(spacing: 14) {
+                LiveProgressBar(value: program?.airingProgress(at: context.date) ?? 1, height: 10)
+                HStack(spacing: 16) {
+                    LiveBadge()
+                    if let program, let startDate = program.startDate, let endDate = program.endDate {
+                        Text(LiveTVFormat.time(startDate))
+                        Spacer()
+                        if let minutes = program.minutesLeft(at: context.date) {
+                            Text(i18n.t("live:minutes_left", count: minutes, ["count": minutes]))
+                                .foregroundStyle(.white.opacity(0.6))
+                            Spacer()
+                        }
+                        Text(LiveTVFormat.time(endDate))
+                    } else {
+                        Spacer()
+                    }
+                }
+                .font(.system(size: 22, weight: .medium).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.85))
+            }
+        }
     }
 }
 

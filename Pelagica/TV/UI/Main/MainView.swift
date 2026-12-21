@@ -29,6 +29,12 @@ struct MainView: View {
                         .tabItem { Label(i18n.t("library:title"), systemImage: "books.vertical.fill") }
                         .tag(MainTab.library)
 
+                    if navigationCoordinator.isLiveTVAvailable {
+                        LiveTVView()
+                            .tabItem { Label(i18n.t("live:title"), systemImage: "tv.fill") }
+                            .tag(MainTab.liveTV)
+                    }
+
                     SearchTabView()
                         .tabItem { Label(i18n.t("search"), systemImage: "magnifyingglass") }
                         .tag(MainTab.search)
@@ -57,6 +63,7 @@ struct MainView: View {
         .task {
             guard let client = appState.client else { return }
             Task { await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id) }
+            Task { await navigationCoordinator.refreshLiveTVAvailability(appState: appState) }
             await configStore.load(client: client)
             await configureSeerr()
         }

@@ -12,6 +12,7 @@ import SwiftUI
 enum MainTab: Hashable {
     case home
     case library
+    case liveTV
     case search
     case settings
 }
@@ -28,6 +29,20 @@ final class TabNavigationCoordinator: ObservableObject {
     @Published var pendingSearchQuery: String?
     @Published var playbackTarget: PlaybackTarget?
     @Published var isShowingSettings = false
+    @Published private(set) var isLiveTVAvailable = false
+    private var pendingLiveTVSelection = false
+
+    func refreshLiveTVAvailability(appState: AppState) async {
+        guard let client = appState.client else { return }
+        let available = await LiveTVAPI.isAvailable(client: client, userID: appState.currentUser?.id)
+        isLiveTVAvailable = available
+        if available, pendingLiveTVSelection {
+            selectedTab = .liveTV
+        } else if !available, selectedTab == .liveTV {
+            selectedTab = .home
+        }
+        pendingLiveTVSelection = false
+    }
 
     func openLibrary(_ library: BaseItemDto) {
         selectedTab = .library
@@ -84,6 +99,11 @@ final class TabNavigationCoordinator: ObservableObject {
     }
 
     private func select(_ tab: MainTab) {
+        if tab == .liveTV, !isLiveTVAvailable {
+            // The availability check may still be running on a cold launch
+            pendingLiveTVSelection = true
+            return
+        }
         #if os(tvOS)
         selectedTab = tab
         #else

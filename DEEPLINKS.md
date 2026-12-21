@@ -8,11 +8,12 @@ If you aren't signed in yet, the link opens once you are.
 | `pelagica://home` | Home tab |
 | `pelagica://library` | Library tab |
 | `pelagica://library/{libraryId}` | A library's items |
+| `pelagica://live` | Live TV tab, when the server has Live TV |
 | `pelagica://search` | Search tab |
 | `pelagica://search?q={query}` | Search with the query filled in |
 | `pelagica://settings` | Settings (a sheet on iOS, a tab on tvOS) |
 | `pelagica://item/{itemId}` | Detail page of a movie, series, season, episode, … |
-| `pelagica://play/{itemId}` | Starts playback, resuming where you left off. Folders such as series open their detail page instead |
+| `pelagica://play/{itemId}` | Starts playback, resuming where you left off. Folders such as series open their detail page instead. A Live TV channel ID tunes to that channel |
 | `pelagica://person/{personId}` | Detail page of an actor, director, … |
 | `pelagica://seerr/movie/{tmdbId}` | Seerr page of a movie |
 | `pelagica://seerr/tv/{tmdbId}` | Seerr page of a TV show |

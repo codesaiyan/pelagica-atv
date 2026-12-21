@@ -50,6 +50,15 @@ final class VLCPlayerController: NSObject, ObservableObject {
     private var pendingAudioStream: MediaStream?
     private var pendingSubtitle: SubtitleSelection = .unchanged
     private var didApplyInitialTracks = false
+    /// Set for live streams, which can carry several renditions of one channel as separate video tracks
+    private var prefersLargestVideoTrack = false
+    /// Sizes the server probed for each video track, in stream order
+    private var knownVideoTrackAreas: [Int] = []
+    private var didPickVideoTrack = false
+    private var videoTrackPickDeadline = Date.distantFuture
+    /// Sizes read from the stream itself, keyed by the track ID VLC uses
+    private var probedVideoTrackAreas: [Int32: Int] = [:]
+    private var lastVideoTrackSummary: String?
     private var didReachEnd = false
     private var lastProgressReport: TimeInterval = -.infinity
     /// VLC keeps reporting the pre-seek time for a moment after a seek. Those updates are ignored until it lands near the target (or the deadline passes) so the scrubber doesn't snap back
@@ -141,7 +150,8 @@ final class VLCPlayerController: NSObject, ObservableObject {
         mediaStreams: [MediaStream],
         audioStream: MediaStream?,
         subtitle: SubtitleSelection,
-        subtitleStyle: SubtitleStyle
+        subtitleStyle: SubtitleStyle,
+        prefersLargestVideoTrack: Bool = false
     ) {
         applySubtitleStyle(subtitleStyle)
         embeddedAudioStreams = mediaStreams.filter { $0.type == .audio && $0.isExternal != true }
@@ -149,6 +159,14 @@ final class VLCPlayerController: NSObject, ObservableObject {
         pendingAudioStream = audioStream
         pendingSubtitle = subtitle
         didApplyInitialTracks = false
+        self.prefersLargestVideoTrack = prefersLargestVideoTrack
+        knownVideoTrackAreas = mediaStreams
+            .filter { $0.type == .video }
+            .map { ($0.width ?? 0) * ($0.height ?? 0) }
+        didPickVideoTrack = false
+        videoTrackPickDeadline = Date().addingTimeInterval(15)
+        probedVideoTrackAreas = [:]
+        lastVideoTrackSummary = nil
         didReachEnd = false
         externalSubtitleTrackIDs = [:]
         awaitingExternalSubtitle = nil
@@ -369,6 +387,73 @@ final class VLCPlayerController: NSObject, ObservableObject {
         }
     }
 
+    /// VLC doesn't reliably start on the best of several video tracks, and only learns a track's size once it decodes it.
+    /// The server's probe knows every track's size, so use that. Without it, take the largest size VLC knows,
+    /// or else the first track, which is often the top rendition in streams remuxed from an HLS playlist.
+    /// Hands over the resolution of each video track, keyed by PID, which is the track ID VLC uses for transport streams.
+    func setProbedVideoTracks(_ tracks: [Int: TransportStreamVideoProbe.Track]) {
+        guard prefersLargestVideoTrack else { return }
+        probedVideoTrackAreas = Dictionary(uniqueKeysWithValues: tracks.map { (Int32($0.key), $0.value.area) })
+        didPickVideoTrack = false
+        videoTrackPickDeadline = max(videoTrackPickDeadline, Date().addingTimeInterval(10))
+        pickLargestVideoTrackIfNeeded()
+    }
+
+    private func pickLargestVideoTrackIfNeeded() {
+        guard prefersLargestVideoTrack, !didPickVideoTrack else { return }
+        let ids = trackIDs(player.videoTrackIndexes).sorted()
+        let serverKnowsSizes = knownVideoTrackAreas.count > 1 && knownVideoTrackAreas.contains { $0 > 0 }
+        let streamKnowsSizes = probedVideoTrackAreas.count > 1
+        // A stream joined midway can reveal its tracks one at a time, so wait until VLC has them all
+        let hasAllTracks: Bool
+        if streamKnowsSizes {
+            hasAllTracks = probedVideoTrackAreas.keys.allSatisfy(ids.contains)
+        } else if serverKnowsSizes {
+            hasAllTracks = ids.count >= knownVideoTrackAreas.count
+        } else {
+            hasAllTracks = ids.count > 1
+        }
+        let isOutOfTime = Date() >= videoTrackPickDeadline
+        if isOutOfTime { didPickVideoTrack = true }
+        guard ids.count > 1, hasAllTracks || isOutOfTime else { return }
+
+        let videoInfo = (player.media?.tracksInformation ?? [])
+            .compactMap { $0 as? [String: Any] }
+            .filter { $0[VLCMediaTracksInformationType] as? String == VLCMediaTracksInformationTypeVideo }
+            .sorted { (($0[VLCMediaTracksInformationId] as? NSNumber)?.intValue ?? 0) < (($1[VLCMediaTracksInformationId] as? NSNumber)?.intValue ?? 0) }
+        var area: [Int32: Int] = [:]
+        let source: String
+        if streamKnowsSizes, probedVideoTrackAreas.keys.contains(where: ids.contains) {
+            area = probedVideoTrackAreas
+            source = "stream"
+        } else if serverKnowsSizes, knownVideoTrackAreas.count == ids.count {
+            for (id, trackArea) in zip(ids, knownVideoTrackAreas) { area[id] = trackArea }
+            source = "server"
+        } else if videoInfo.count == ids.count {
+            for (id, info) in zip(ids, videoInfo) {
+                let width = (info[VLCMediaTracksInformationVideoWidth] as? NSNumber)?.intValue ?? 0
+                let height = (info[VLCMediaTracksInformationVideoHeight] as? NSNumber)?.intValue ?? 0
+                area[id] = width * height
+            }
+            source = "vlc"
+        } else {
+            source = "none"
+        }
+        let largest = ids.max { (area[$0] ?? 0, -$0) < (area[$1] ?? 0, -$1) } ?? ids[0]
+        let best = (area[largest] ?? 0) > (area[ids[0]] ?? 0) ? largest : ids[0]
+        if source == "server" || source == "stream" { didPickVideoTrack = true }
+
+        let summary = "ids \(ids), server areas \(knownVideoTrackAreas), sizes from \(source): \(ids.map { area[$0] ?? 0 }), current \(player.currentVideoTrackIndex), best \(best)"
+        if summary != lastVideoTrackSummary {
+            lastVideoTrackSummary = summary
+            print("Pelagica playback: video tracks \(summary)")
+        }
+        if player.currentVideoTrackIndex != best {
+            print("Pelagica playback: switching to video track \(best)")
+            player.currentVideoTrackIndex = best
+        }
+    }
+
     /// VLC lists a "Disable" pseudo-track with ID -1 first. Strip it so positions line up with Jellyfin's streams.
     private func trackIDs(_ raw: [Any]?) -> [Int32] {
         (raw ?? []).compactMap { ($0 as? NSNumber)?.int32Value }.filter { $0 != -1 }
@@ -405,13 +490,27 @@ final class VLCPlayerController: NSObject, ObservableObject {
         let lostAudioBuffers: Int
     }
 
+    private var currentVideoTrackSize: CGSize? {
+        let ids = trackIDs(player.videoTrackIndexes).sorted()
+        guard ids.count > 1, let position = ids.firstIndex(of: player.currentVideoTrackIndex) else { return nil }
+        let videoInfo = (player.media?.tracksInformation ?? [])
+            .compactMap { $0 as? [String: Any] }
+            .filter { $0[VLCMediaTracksInformationType] as? String == VLCMediaTracksInformationTypeVideo }
+            .sorted { (($0[VLCMediaTracksInformationId] as? NSNumber)?.intValue ?? 0) < (($1[VLCMediaTracksInformationId] as? NSNumber)?.intValue ?? 0) }
+        guard videoInfo.count == ids.count else { return nil }
+        let info = videoInfo[position]
+        let width = (info[VLCMediaTracksInformationVideoWidth] as? NSNumber)?.doubleValue ?? 0
+        let height = (info[VLCMediaTracksInformationVideoHeight] as? NSNumber)?.doubleValue ?? 0
+        return width > 0 && height > 0 ? CGSize(width: width, height: height) : nil
+    }
+
     func diagnostics() -> Diagnostics {
         let stats = player.media?.statistics
         return Diagnostics(
             date: Date(),
             state: VLCMediaPlayerStateToString(player.state),
             rate: player.rate,
-            videoSize: player.videoSize,
+            videoSize: currentVideoTrackSize ?? player.videoSize,
             hasVideoOut: player.hasVideoOut,
             audioTrackID: player.currentAudioTrackIndex,
             subtitleTrackID: player.currentVideoSubTitleIndex,
@@ -459,6 +558,7 @@ final class VLCPlayerController: NSObject, ObservableObject {
                 pendingAudioStream = nil
                 pendingSubtitle = .unchanged
             }
+            pickLargestVideoTrackIfNeeded()
         case .paused:
             setBuffering(false)
             setPlaying(false)
@@ -474,6 +574,7 @@ final class VLCPlayerController: NSObject, ObservableObject {
             }
         case .esAdded:
             resolveAwaitingExternalSubtitle()
+            pickLargestVideoTrackIfNeeded()
         case .error:
             setPlaying(false)
             print("Pelagica playback: VLC reported an error for \(player.media?.url?.absoluteString ?? "nil")")
@@ -485,6 +586,7 @@ final class VLCPlayerController: NSObject, ObservableObject {
 
     private func handleTimeChange() {
         setBuffering(false)
+        pickLargestVideoTrackIfNeeded()
         let seconds = Double(player.time.intValue) / 1000
         if let pendingSeek {
             if abs(seconds - pendingSeek.target) <= Self.seekSettleTolerance || Date() >= pendingSeek.deadline {

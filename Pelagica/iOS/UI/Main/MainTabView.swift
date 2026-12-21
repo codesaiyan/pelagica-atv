@@ -29,6 +29,11 @@ struct MainTabView: View {
                     Tab(i18n.t("library:title"), systemImage: "books.vertical.fill", value: MainTab.library) {
                         LibrariesView()
                     }
+                    if navigationCoordinator.isLiveTVAvailable {
+                        Tab(i18n.t("live:title"), systemImage: "tv.fill", value: MainTab.liveTV) {
+                            LiveTVView()
+                        }
+                    }
                     Tab(i18n.t("search"), systemImage: "magnifyingglass", value: MainTab.search, role: .search) {
                         SearchView()
                     }
@@ -79,6 +84,7 @@ struct MainTabView: View {
     private func reload() async {
         guard let client = appState.client else { return }
         Task { await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id) }
+        Task { await navigationCoordinator.refreshLiveTVAvailability(appState: appState) }
         await configStore.load(client: client)
         await seerrStore.configure(
             seerrURL: configStore.config.seerrURL,

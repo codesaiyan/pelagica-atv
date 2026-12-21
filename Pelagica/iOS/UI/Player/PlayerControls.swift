@@ -17,7 +17,7 @@ struct PlayerControls: View {
     @State private var doubleTapJumps = 0
 
     private enum TrackMenu {
-        case versions, audio, subtitles
+        case channels, versions, audio, subtitles
     }
 
     private var isShowingTracks: Bool { presentedTrackMenu != nil }
@@ -40,14 +40,18 @@ struct PlayerControls: View {
                     Spacer()
                     transportButtons
                     Spacer()
-                    PlayerTimeline(
-                        clock: controller.clock,
-                        controller: controller,
-                        trickplay: session.trickplay,
-                        onEditingChanged: { isEditing in
-                            if isEditing { show(autoHide: false) } else { scheduleHide() }
-                        }
-                    )
+                    if session.isLive {
+                        LivePlayerTimeline(program: session.currentProgram)
+                    } else {
+                        PlayerTimeline(
+                            clock: controller.clock,
+                            controller: controller,
+                            trickplay: session.trickplay,
+                            onEditingChanged: { isEditing in
+                                if isEditing { show(autoHide: false) } else { scheduleHide() }
+                            }
+                        )
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -92,6 +96,7 @@ struct PlayerControls: View {
         Color.clear
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
+                guard !session.isLive else { return }
                 controller.jump(by: seconds)
                 doubleTapJumps += 1
                 show()
@@ -124,6 +129,10 @@ struct PlayerControls: View {
             }
 
             Spacer()
+
+            if session.isLive, session.liveChannels.count > 1 {
+                trackMenuButton(.channels, systemImage: "list.bullet")
+            }
 
             if !session.versions.isEmpty {
                 trackMenuButton(.versions, systemImage: "film.stack")
@@ -160,6 +169,18 @@ struct PlayerControls: View {
     @ViewBuilder
     private func trackList(for menu: TrackMenu) -> some View {
         switch menu {
+        case .channels:
+            ScrollViewReader { proxy in
+                List {
+                    Section(i18n.t("live:tab_channels")) {
+                        ForEach(session.liveChannels, id: \.id) { channel in
+                            channelRow(channel)
+                                .id(channel.id)
+                        }
+                    }
+                }
+                .onAppear { proxy.scrollTo(session.currentItem.id, anchor: .center) }
+            }
         case .versions:
             List {
                 Section(i18n.t("item:video")) {
@@ -214,6 +235,36 @@ struct PlayerControls: View {
         }
     }
 
+    private func channelRow(_ channel: BaseItemDto) -> some View {
+        Button {
+            session.switchChannel(to: channel)
+            presentedTrackMenu = nil
+        } label: {
+            HStack(spacing: 10) {
+                Text(channel.channelDisplayNumber ?? "")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 36, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name ?? "")
+                        .foregroundStyle(.primary)
+                    if let program = channel.currentProgram?.name {
+                        Text(program)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                Spacer()
+                if channel.id == session.currentItem.id {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
     private func audioTitle(for stream: MediaStream) -> String {
         stream.displayTitle ?? stream.language ?? "\(i18n.t("item:audio")) \(stream.index ?? 0)"
     }
@@ -225,12 +276,17 @@ struct PlayerControls: View {
     private var transportButtons: some View {
         HStack(spacing: 56) {
             Button {
-                controller.jump(by: -Self.jumpInterval)
+                if session.isLive {
+                    session.switchChannel(by: -1)
+                } else {
+                    controller.jump(by: -Self.jumpInterval)
+                }
                 scheduleHide()
             } label: {
-                Image(systemName: "gobackward.10")
+                Image(systemName: session.isLive ? "chevron.backward" : "gobackward.10")
                     .font(.system(size: 30, weight: .semibold))
             }
+            .disabled(session.isLive && session.liveChannels.count < 2)
 
             Button {
                 controller.togglePlayPause()
@@ -242,12 +298,17 @@ struct PlayerControls: View {
             }
 
             Button {
-                controller.jump(by: Self.jumpInterval)
+                if session.isLive {
+                    session.switchChannel(by: 1)
+                } else {
+                    controller.jump(by: Self.jumpInterval)
+                }
                 scheduleHide()
             } label: {
-                Image(systemName: "goforward.10")
+                Image(systemName: session.isLive ? "chevron.forward" : "goforward.10")
                     .font(.system(size: 30, weight: .semibold))
             }
+            .disabled(session.isLive && session.liveChannels.count < 2)
         }
         .opacity(controller.isBuffering ? 0 : 1)
     }
@@ -270,6 +331,36 @@ struct PlayerControls: View {
             try? await Task.sleep(for: Self.autoHideDelay)
             guard !Task.isCancelled, controller.isPlaying, !controller.isScrubbing, !isShowingTracks else { return }
             isVisible = false
+        }
+    }
+}
+
+/// Where the current program stands instead of a seekable timeline.
+private struct LivePlayerTimeline: View {
+    let program: BaseItemDto?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            VStack(spacing: 6) {
+                LiveProgressBar(value: program?.airingProgress(at: context.date) ?? 1, height: 4)
+                    .frame(minHeight: 32)
+                HStack(spacing: 8) {
+                    LiveBadge()
+                    if let program, let startDate = program.startDate, let endDate = program.endDate {
+                        Text(LiveTVFormat.time(startDate))
+                        Spacer()
+                        if let minutes = program.minutesLeft(at: context.date) {
+                            Text(i18n.t("live:minutes_left", count: minutes, ["count": minutes]))
+                            Spacer()
+                        }
+                        Text(LiveTVFormat.time(endDate))
+                    } else {
+                        Spacer()
+                    }
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.white.opacity(0.8))
+            }
         }
     }
 }
