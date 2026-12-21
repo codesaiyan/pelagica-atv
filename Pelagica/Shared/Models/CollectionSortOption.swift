@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum CollectionSortOption {
+nonisolated enum CollectionSortOption {
     case premiereDateAsc
     case premiereDateDesc
     case random

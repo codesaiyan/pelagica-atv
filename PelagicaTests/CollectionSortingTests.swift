@@ -3,7 +3,6 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
 struct CollectionSortingTests {
     @Test func testAscendingSortsByDateWithMissingDatesLast() {
         let items = [
@@ -35,6 +34,25 @@ struct CollectionSortingTests {
         #expect(sorted.compactMap(\.id) == ["dated", "year-only"])
     }
 
+    @Test func testAscendingSortsByProductionYear() {
+        let items = [
+            BaseItemDto(id: "new", productionYear: 2020),
+            BaseItemDto(id: "old", productionYear: 2010),
+            BaseItemDto(id: "middle", productionYear: 2015)
+        ]
+        #expect(CollectionSorting.sort(items, by: .premiereDateAsc).compactMap(\.id) == ["old", "middle", "new"])
+        #expect(CollectionSorting.sort(items, by: .premiereDateDesc).compactMap(\.id) == ["new", "middle", "old"])
+    }
+
+    @Test func testEmptyAndSingleInputsStayIntact() {
+        #expect(CollectionSorting.sort([], by: .premiereDateAsc).isEmpty)
+        #expect(CollectionSorting.sort([], by: .premiereDateDesc).isEmpty)
+        #expect(CollectionSorting.sort([], by: .random).isEmpty)
+        let single = [BaseItemDto(id: "only")]
+        #expect(CollectionSorting.sort(single, by: .premiereDateAsc).compactMap(\.id) == ["only"])
+        #expect(CollectionSorting.sort(single, by: .random).compactMap(\.id) == ["only"])
+    }
+
     @Test func testRandomKeepsEveryItem() {
         let items = [
             BaseItemDto(id: "a"),
@@ -44,5 +62,16 @@ struct CollectionSortingTests {
         let sorted = CollectionSorting.sort(items, by: .random)
         #expect(Set(sorted.compactMap(\.id)) == ["a", "b", "c"])
         #expect(sorted.count == items.count)
+    }
+
+    @Test func testSortingKeepsDuplicateItems() {
+        let items = [
+            BaseItemDto(id: "same", productionYear: 2020),
+            BaseItemDto(id: "same", productionYear: 2020),
+            BaseItemDto(id: "older", productionYear: 2010)
+        ]
+        let sorted = CollectionSorting.sort(items, by: .premiereDateAsc)
+        #expect(sorted.count == 3)
+        #expect(sorted.first?.id == "older")
     }
 }

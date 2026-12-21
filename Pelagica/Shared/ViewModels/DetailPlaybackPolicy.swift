@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// Pure playback and action decisions for the item detail page.
-enum DetailPlaybackPolicy {
+nonisolated enum DetailPlaybackPolicy {
     struct WatchActionState: Equatable {
         let isPlayed: Bool
         let hasProgress: Bool

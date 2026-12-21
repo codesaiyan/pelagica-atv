@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum DetailBadgeIcon {
+nonisolated enum DetailBadgeIcon: Equatable {
     case star
     case award
 }

@@ -12,7 +12,7 @@ import JellyfinAPI
 
 // MARK: - Facts
 
-enum DetailFactsFormatter {
+nonisolated enum DetailFactsFormatter {
     static func facts(for item: BaseItemDto) -> DetailMediaFacts {
         var tokens: [String] = []
 
@@ -36,7 +36,7 @@ enum DetailFactsFormatter {
     }
 }
 
-extension TimeInterval {
+nonisolated extension TimeInterval {
     /// "2h 3m" or "45m".
     var detailDurationText: String {
         let minutes = Int(self / 60)
@@ -49,7 +49,7 @@ extension TimeInterval {
     }
 }
 
-extension BaseItemDto {
+nonisolated extension BaseItemDto {
     var detailPrimaryLabel: String {
         if let seriesName, !seriesName.isEmpty {
             return seriesName

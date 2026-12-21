@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-struct DetailBadgeValue {
+nonisolated struct DetailBadgeValue {
     let text: String
     let icon: DetailBadgeIcon?
 

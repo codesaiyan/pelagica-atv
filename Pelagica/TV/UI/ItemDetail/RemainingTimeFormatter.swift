@@ -7,7 +7,7 @@ import Foundation
 import Get
 import JellyfinAPI
 
-enum RemainingTimeFormatter {
+nonisolated enum RemainingTimeFormatter {
     /// "23 min" without the label.
     static func shortText(duration: TimeInterval?, viewOffset: TimeInterval?) -> String? {
         guard let duration, let viewOffset, viewOffset > 0, duration > viewOffset else { return nil }

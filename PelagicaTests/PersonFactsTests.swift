@@ -41,6 +41,38 @@ struct PersonFactsTests {
         #expect(facts[2].value == "London")
     }
 
+    @Test func deathWithoutBirthShowsOnlyDeath() {
+        var person = BaseItemDto(id: "person", name: "Person", type: .person)
+        person.endDate = date(year: 2020)
+        person.productionLocations = ["", "London"]
+        let facts = PersonFacts.facts(for: person, now: date(year: 2026), calendar: utcCalendar)
+        #expect(facts.map(\.label) == [Strings.Item.died])
+        #expect(!facts[0].value.contains(" ("))
+    }
+
+    @Test func missingOrEmptyBirthPlaceIsSkipped() {
+        var person = BaseItemDto(id: "person", name: "Person", type: .person)
+        person.premiereDate = date(year: 2000)
+        person.productionLocations = []
+        #expect(PersonFacts.facts(for: person, now: date(year: 2026), calendar: utcCalendar).count == 1)
+
+        person.productionLocations = ["", "London"]
+        #expect(PersonFacts.facts(for: person, now: date(year: 2026), calendar: utcCalendar).count == 1)
+
+        person.productionLocations = ["London", "Paris"]
+        let facts = PersonFacts.facts(for: person, now: date(year: 2026), calendar: utcCalendar)
+        #expect(facts.count == 2)
+        #expect(facts[1].value == "London")
+    }
+
+    @Test func birthPlaceOnlyStillShowsPlace() {
+        var person = BaseItemDto(id: "person", name: "Person", type: .person)
+        person.productionLocations = ["Paris"]
+        let facts = PersonFacts.facts(for: person)
+        #expect(facts.map(\.label) == [Strings.Item.birthPlace])
+        #expect(facts.first?.value == "Paris")
+    }
+
     @Test func personWithoutDetailsHasNoFacts() {
         let person = BaseItemDto(id: "person", name: "Person", type: .person)
         #expect(PersonFacts.facts(for: person).isEmpty)

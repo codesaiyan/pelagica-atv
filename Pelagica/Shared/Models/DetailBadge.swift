@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum DetailBadge {
+nonisolated enum DetailBadge: Equatable {
     case releaseYear
     case releaseYearAndMonth
     case releaseDate

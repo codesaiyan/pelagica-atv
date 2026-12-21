@@ -6,7 +6,7 @@
 import Foundation
 import JellyfinAPI
 
-enum DetailBadges {
+nonisolated enum DetailBadges {
     static let defaultBadges: [DetailBadge] = [.releaseYear, .communityRating, .episodeNumber]
 
     static func value(
