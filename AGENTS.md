@@ -123,6 +123,7 @@ xcrun simctl launch booted app.pelagica.atv.Pelagica
 ```
 
 - Run `xcrun simctl list devices booted` to confirm a tvOS simulator is booted.
+- Do not take screenshots or videos of the tvOS simulator screen unless the user explicitly asks.
 - The arm64-only build avoids a link error from the arm64-only `libdovi.a` in the dependencies.
 
 ## Git instructions
