@@ -44,6 +44,11 @@ extension PlayerControlsOverlay {
         }
     }
 
+    func skipActiveSegment() {
+        guard let activeSkipSegment else { return }
+        controller.seek(to: activeSkipSegment.endSeconds)
+    }
+
     // MARK: Track panel
 
     func trackOptions(for panel: TrackPanel) -> [TrackOption] {

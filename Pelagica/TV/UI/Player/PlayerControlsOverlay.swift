@@ -6,6 +6,7 @@
 import JellyfinAPI
 import SwiftUI
 
+/// Sodalite-style player chrome over the video: scrims, title, transport, track menu and skip hint.
 struct PlayerControlsOverlay: View {
     let controller: PlayerEngineController
 
@@ -59,9 +60,11 @@ struct PlayerControlsOverlay: View {
     @State var openPanel: TrackPanel?
     @State var scrubGeneration = 0
     @State var holdDirection: MoveCommandDirection?
+    @State var holdStepSeconds: TimeInterval = 0
     @State var showsPlaybackInfo = false
     @State var touchScrubActivity: ContinuousClock.Instant?
     @State var isTouchScrubbing = false
+    @State var contentSize: CGSize = .zero
 
     static let jumpSeconds: TimeInterval = 10
     static let autoHideDelay: Duration = .seconds(3)
@@ -69,7 +72,19 @@ struct PlayerControlsOverlay: View {
     static let scrubCommitDelay: Duration = .seconds(0.8)
     static let holdTickInterval: Duration = .milliseconds(200)
     static let swipeMoveCommandGrace: Duration = .milliseconds(400)
-    private static let controlsBackgroundHeight: CGFloat = 520
+
+    static let controlScrimStops: [Gradient.Stop] = [
+        .init(color: .clear, location: 0.00),
+        .init(color: .black.opacity(0.45), location: 0.45),
+        .init(color: .black.opacity(0.88), location: 1.00)
+    ]
+    static let titleScrimStops: [Gradient.Stop] = [
+        .init(color: .black.opacity(0.75), location: 0.00),
+        .init(color: .black.opacity(0.35), location: 0.55),
+        .init(color: .clear, location: 1.00)
+    ]
+    static let controlScrimHeightFraction: CGFloat = 0.34
+    static let titleScrimHeightFraction: CGFloat = 0.22
 
     /// Seconds to move per tick while an arrow is held, speeding up the longer it's held.
     static func holdStep(after held: Duration) -> TimeInterval {
@@ -82,45 +97,22 @@ struct PlayerControlsOverlay: View {
 
     var body: some View {
         ZStack {
-            // The system player darkens only the lower part of the video, where its controls sit.
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.45), location: 0.55),
-                    .init(color: .black.opacity(0.7), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: Self.controlsBackgroundHeight)
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea()
-            .opacity(controlsVisible ? 1 : 0)
+            PlayerControlScrims(size: contentSize, visible: controlsVisible)
 
             if controller.isBuffering {
-                VStack(spacing: LayoutSpacing.none) {
-                    Spacer(minLength: 0)
-                    HStack(spacing: LayoutSpacing.snug) {
-                        ProgressView()
-                            .tint(.white)
-                        Text(Strings.Player.buffering)
-                            .font(.sectionLabel)
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
-                    }
-                }
-                .padding(.bottom, LayoutSpacing.roomy)
+                PlayerBufferingIndicator()
             }
 
             if showsPlaybackInfo, let playbackInfo {
                 PlaybackInfoPanel(controller: controller, details: playbackInfo)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.horizontal, LayoutSpacing.screenEdge)
-                    .padding(.vertical, LayoutSpacing.page)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.horizontal, LayoutSpacing.xLarge)
+                    .padding(.vertical, LayoutSpacing.xLarge)
                     .allowsHitTesting(false)
-                    .transition(.opacity)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
             }
+
+            PlayerControlsTopBar(title: title, subtitle: subtitle, visible: controlsVisible)
 
             VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 Spacer(minLength: 0)
@@ -138,59 +130,60 @@ struct PlayerControlsOverlay: View {
                     }
                     .padding(.bottom, LayoutSpacing.section)
                 }
-                HStack(alignment: .bottom, spacing: LayoutSpacing.large) {
-                    PlayerControlsHeaderView(title: title, subtitle: subtitle)
-                        .opacity(controlsVisible ? 1 : 0)
-                    Spacer(minLength: 0)
-                    if controlsVisible {
-                        PlayerControlsTrackMenusView(
-                            audioStreams: audioStreams,
-                            subtitleStreams: subtitleStreams,
-                            playbackInfo: playbackInfo,
-                            focusedField: $focusedField,
-                            showsPlaybackInfo: $showsPlaybackInfo,
-                            onTogglePanel: { togglePanel($0) }
-                        )
-                        .disabled(openPanel != nil)
-                        .transition(.opacity)
-                    }
-                }
-                .padding(.bottom, LayoutSpacing.roomy)
-                if let activeSkipSegment {
-                    HStack(spacing: LayoutSpacing.none) {
-                        Spacer(minLength: 0)
-                        Button {
-                            controller.seek(to: activeSkipSegment.endSeconds)
-                        } label: {
-                            Label(activeSkipSegment.kind.title, systemImage: "forward.fill")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .tint(.white)
-                        .foregroundStyle(.black)
-                        .focused($focusedField, equals: .skip)
-                        .disabled(openPanel != nil)
-                    }
-                    .padding(.bottom, LayoutSpacing.section)
-                }
                 PlayerControlsTransportBarView(
                     controller: controller,
                     trickplay: trickplay,
                     controlsVisible: controlsVisible,
                     holdDirection: holdDirection,
+                    holdStepSeconds: holdStepSeconds,
+                    audioStreams: audioStreams,
+                    selectedAudioIndex: selectedAudioIndex,
+                    subtitleStreams: subtitleStreams,
+                    selectedSubtitleIndex: selectedSubtitleIndex,
+                    hasPlaybackInfo: playbackInfo != nil,
+                    showsPlaybackInfo: $showsPlaybackInfo,
+                    activeSkipSegment: activeSkipSegment,
                     focusedField: $focusedField,
                     scrubGeneration: $scrubGeneration,
                     isSwipeMoveCommand: { isSwipeMoveCommand },
-                    showControls: { showControls() }
+                    showControls: { showControls() },
+                    onTogglePanel: { togglePanel($0) },
+                    onSkipSegment: { skipActiveSegment() }
                 )
                 .disabled(openPanel != nil)
             }
             .padding(.horizontal, LayoutSpacing.screenEdge)
-            .padding(.bottom, LayoutSpacing.xxLarge)
+            .padding(.bottom, LayoutSpacing.page)
+
+            if let activeSkipSegment, !controlsVisible {
+                VStack(spacing: LayoutSpacing.none) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: LayoutSpacing.none) {
+                        Spacer(minLength: 0)
+                        Button {
+                            skipActiveSegment()
+                        } label: {
+                            PlayerSkipHintView(title: activeSkipSegment.kind.title)
+                        }
+                        .buttonStyle(PlainActionButtonStyle())
+                        .focusEffectDisabled()
+                        .focused($focusedField, equals: .skip)
+                    }
+                    .padding(.bottom, LayoutSpacing.page)
+                }
+                .padding(.horizontal, LayoutSpacing.screenEdge)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
-        .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            contentSize = newSize
+        }
+        .animation(.easeInOut(duration: 0.3), value: controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: openPanel)
         .animation(.easeInOut(duration: 0.2), value: showsPlaybackInfo)
+        .animation(.easeInOut(duration: 0.25), value: activeSkipSegment)
         .onPlayPauseCommand {
             controller.commitScrub()
             controller.togglePlayPause()
@@ -250,11 +243,16 @@ struct PlayerControlsOverlay: View {
             TouchpadScrubDetector(isEnabled: focusedField == .scrubber, onEvent: handleTouchScrub)
         }
         .task(id: holdDirection) {
-            guard let holdDirection else { return }
+            guard let holdDirection else {
+                holdStepSeconds = 0
+                return
+            }
             let sign: TimeInterval = holdDirection == .left ? -1 : 1
             let start = ContinuousClock.now
             while !Task.isCancelled {
-                controller.scrub(by: sign * Self.holdStep(after: .now - start))
+                let step = Self.holdStep(after: .now - start)
+                controller.scrub(by: sign * step)
+                holdStepSeconds = step
                 scrubGeneration += 1
                 showControls()
                 try? await Task.sleep(for: Self.holdTickInterval)
@@ -272,7 +270,4 @@ struct PlayerControlsOverlay: View {
         let kind: SkipSegmentKind
         let endSeconds: TimeInterval
     }
-
 }
-
-// MARK: - Scrubber

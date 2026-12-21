@@ -119,6 +119,13 @@ nonisolated enum Strings {
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"
         static let unknown = "Unknown"
+        static func chipAudio(_ track: Any) -> String {
+            "Audio: \(track)"
+        }
+        static func chipSubtitles(_ track: Any) -> String {
+            "Subtitles: \(track)"
+        }
+        static let chipSubtitlesOff = "Subtitles: Off"
     }
 
     enum Profiles {

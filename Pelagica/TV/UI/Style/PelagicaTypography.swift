@@ -58,6 +58,25 @@ extension Font {
     static var code: Font { .system(size: 20).monospaced() }
     static var codeLarge: Font { .system(size: 64, weight: .bold).monospaced() }
 
+    // MARK: - Player chrome
+
+    /// Player title header in the top-left corner.
+    static var playerTitleHeader: Font { .system(size: 30, weight: .semibold) }
+    /// Second line under the player title header.
+    static var playerTitleSubtitle: Font { .system(size: 26, weight: .regular) }
+    /// Transport chip glyph and revealed label.
+    static var playerChipLabel: Font { .system(size: 22, weight: .regular) }
+    /// Elapsed and remaining clocks in the transport time row.
+    static var playerTimeRow: Font { .system(size: 22, weight: .medium).monospacedDigit() }
+    /// Seek readout beside the timeline.
+    static var playerReadout: Font { .system(size: 22, weight: .regular) }
+    /// Clock shown when no scrub preview frame is available.
+    static var playerScrubClockLarge: Font { .system(size: 56, weight: .medium).monospacedDigit() }
+    /// Clock under the scrub preview card.
+    static var playerScrubClockCard: Font { .system(size: 22, weight: .semibold).monospacedDigit() }
+    /// Device clock in the player's top-right corner.
+    static var playerClock: Font { .system(size: 24, weight: .semibold).monospacedDigit() }
+
     // MARK: - Icons
 
     static var iconDisplay: Font { .system(size: 80, weight: .semibold) }

@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Anchored menu panel in the tvOS system player style, shown above the track buttons.
+/// Track menu in the Sodalite player skin, shown above the transport chips.
 /// An in-overlay replacement for `Menu`: a system menu takes focus out of this view tree and
 /// doesn't reliably hand it back, which leaves the remote's commands with nowhere to go.
 struct PlayerTrackPanelView: View {
@@ -15,29 +15,20 @@ struct PlayerTrackPanelView: View {
     var focusedField: FocusState<PlayerControlsOverlay.Field?>.Binding
     let onSelect: (PlayerControlsOverlay.TrackOption) -> Void
 
-    private static let panelWidth: CGFloat = 520
-    private static let panelMaxHeight: CGFloat = 620
-    private static let panelCornerRadius: CGFloat = 36
-    private static let rowCornerRadius: CGFloat = 22
+    private static let panelWidth: CGFloat = 560
+    private static let panelCornerRadius: CGFloat = 12
+    private static let maxVisibleRows = 6
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
-                Text(title)
-                    .font(.facts)
-                    .foregroundStyle(.textSecondary)
-                    .padding(EdgeInsets(
-                        top: LayoutSpacing.close, leading: LayoutSpacing.roomy,
-                        bottom: LayoutSpacing.tight, trailing: LayoutSpacing.roomy
-                    ))
-                    .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 ForEach(options) { option in
                     Button {
                         onSelect(option)
                     } label: {
-                        HStack(spacing: LayoutSpacing.regular) {
+                        HStack(spacing: LayoutSpacing.medium) {
                             Image(systemName: "checkmark")
-                                .bold()
+                                .font(.badge)
                                 .opacity(option.streamIndex == selected ? 1 : 0)
                                 .frame(width: LayoutSpacing.section)
                                 .accessibilityHidden(true)
@@ -52,12 +43,12 @@ struct PlayerTrackPanelView: View {
                     .accessibilityAddTraits(option.streamIndex == selected ? .isSelected : [])
                 }
             }
-            .padding(LayoutSpacing.medium)
+            .padding(LayoutSpacing.snug)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .frame(width: Self.panelWidth)
-        .frame(maxHeight: Self.panelMaxHeight)
+        .frame(maxHeight: TrackOptionButtonStyle.rowHeight * CGFloat(Self.maxVisibleRows) + LayoutSpacing.regular)
         .fixedSize(horizontal: false, vertical: true)
         .background {
             if DeviceCapabilities.usesSolidEffects {
@@ -66,11 +57,17 @@ struct PlayerTrackPanelView: View {
             } else {
                 RoundedRectangle(cornerRadius: Self.panelCornerRadius)
                     .fill(.ultraThinMaterial)
+                    .environment(\.colorScheme, .dark)
             }
         }
         .clipShape(.rect(cornerRadius: Self.panelCornerRadius))
+        .overlay(
+            RoundedRectangle(cornerRadius: Self.panelCornerRadius)
+                .strokeBorder(.white.opacity(0.15), lineWidth: 1)
+        )
         .focusEffectDisabled()
         .focusSection()
         .environment(\.colorScheme, .dark)
+        .accessibilityLabel(title)
     }
 }

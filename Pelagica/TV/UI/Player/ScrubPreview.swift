@@ -15,6 +15,7 @@ struct ScrubPreview: View {
 
     private static let previewHeight: CGFloat = 200
     private static let maxWidth: CGFloat = 420
+    private static let cornerRadius: CGFloat = 10
 
     var body: some View {
         Group {
@@ -31,12 +32,12 @@ struct ScrubPreview: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: LayoutMetrics.overlayCornerRadius, style: .continuous))
+                .clipShape(.rect(cornerRadius: Self.cornerRadius))
                 .overlay {
-                    RoundedRectangle(cornerRadius: LayoutMetrics.overlayCornerRadius, style: .continuous)
-                        .stroke(.strokeSubtle, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Self.cornerRadius)
+                        .strokeBorder(.white.opacity(0.12), lineWidth: 1)
                 }
-                .shadow(color: .black.opacity(DeviceCapabilities.usesSolidEffects ? 0.2 : 0.45), radius: 12, y: 6)
+                .shadow(color: .black.opacity(DeviceCapabilities.usesSolidEffects ? 0.2 : 0.5), radius: 12, y: 4)
             }
         }
         .task(id: trickplay?.thumbnailIndex(at: seconds)) {

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import JellyfinAPI
+import SwiftUI
 import Testing
 @testable import Pelagica
 
@@ -57,27 +58,44 @@ struct PlayerControlsTests {
         #expect(ScrubberBar.fraction(of: 25, duration: -10) == 0)
     }
 
-    @Test func testElapsedLabelWidthExpandsWhilePausedOrScrubbing() {
-        #expect(ScrubberBar.elapsedLabelWidth(isPaused: false, isScrubbing: false) == 110)
-        #expect(ScrubberBar.elapsedLabelWidth(isPaused: true, isScrubbing: false) == 150)
-        #expect(ScrubberBar.elapsedLabelWidth(isPaused: false, isScrubbing: true) == 150)
+    // MARK: Seek readout and chips
+
+    @Test func testSkipGlyphUsesNumberedSymbols() {
+        #expect(SkipGlyph.name(seconds: 10, direction: -1) == "gobackward.10")
+        #expect(SkipGlyph.name(seconds: 30, direction: 1) == "goforward.30")
+        #expect(SkipGlyph.name(seconds: 7, direction: 1) == "goforward")
+        #expect(SkipGlyph.name(seconds: 7, direction: -1) == "gobackward")
     }
 
-    @Test func testElapsedLabelStaysInsideTimeline() {
-        #expect(ScrubberBar.elapsedLabelX(playheadX: 10, elapsedWidth: 110, trackWidth: 1000) == 0)
-        #expect(ScrubberBar.elapsedLabelX(playheadX: 500, elapsedWidth: 110, trackWidth: 1000) == 445)
-        #expect(ScrubberBar.elapsedLabelX(playheadX: 990, elapsedWidth: 110, trackWidth: 1000) == 890)
+    @Test func testSeekReadoutReportsDirection() {
+        #expect(SeekReadout.press(seconds: 10, count: 2, direction: -1).direction == -1)
+        #expect(SeekReadout.hold(rate: 32, direction: 1).direction == 1)
     }
 
-    @Test func testRemainingLabelHidesNearTheEnd() {
-        #expect(!ScrubberBar.isRemainingLabelHidden(
-            elapsedX: 445, elapsedWidth: 110, elapsedContentWidth: 60,
-            trackWidth: 1000, remainingWidth: 55
-        ))
-        #expect(ScrubberBar.isRemainingLabelHidden(
-            elapsedX: 890, elapsedWidth: 110, elapsedContentWidth: 60,
-            trackWidth: 1000, remainingWidth: 55
-        ))
+    @Test func testChipFacesShowTrackNameAndNotedState() {
+        #expect(PlayerChipFace.audio(trackName: "English").label == "Audio: English")
+        #expect(PlayerChipFace.audio(trackName: nil).label == Strings.Item.audio)
+        #expect(PlayerChipFace.subtitles(trackName: nil).label == Strings.Player.chipSubtitlesOff)
+        #expect(!PlayerChipFace.subtitles(trackName: nil).isNoted)
+        #expect(PlayerChipFace.subtitles(trackName: "English").isNoted)
+        #expect(PlayerChipFace.playbackInfo(isOpen: true).isNoted)
+        #expect(!PlayerChipFace.playbackInfo(isOpen: false).isNoted)
+    }
+
+    @Test func testTransportReadoutPrefersHoldThenBurst() {
+        let burst = PlayerTransportReadout.PressBurst(direction: 1, count: 1).adding(direction: 1)
+        #expect(burst.count == 2)
+        #expect(PlayerTransportReadout.readout(
+            holdDirection: nil, holdStepSeconds: 0, burst: burst, jumpSeconds: 10
+        ) == .press(seconds: 10, count: 2, direction: 1))
+        #expect(PlayerTransportReadout.readout(
+            holdDirection: .left, holdStepSeconds: 30, burst: burst, jumpSeconds: 10
+        ) == .press(seconds: 30, count: 1, direction: -1))
+        #expect(PlayerTransportReadout.readout(
+            holdDirection: nil, holdStepSeconds: 0, burst: nil, jumpSeconds: 10
+        ) == nil)
+        #expect(PlayerTransportReadout.PressBurst(direction: 1, count: 3).adding(direction: -1)
+            == PlayerTransportReadout.PressBurst(direction: -1, count: 1))
     }
 
     // MARK: Scrub preview

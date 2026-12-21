@@ -6,6 +6,7 @@
 import JellyfinAPI
 import SwiftUI
 
+/// Right-anchored playback info panel in the Sodalite stats panel style.
 struct PlaybackInfoPanel: View {
     let controller: PlayerEngineController
     let details: PlaybackInfoDetails
@@ -13,55 +14,48 @@ struct PlaybackInfoPanel: View {
     @State private var current: PlayerEngineController.Diagnostics?
 
     private static let refreshInterval: Duration = .seconds(1)
+    private static let panelWidth: CGFloat = 560
+    private static let panelCornerRadius: CGFloat = 18
 
-    private struct Row: Identifiable {
+    struct Row: Identifiable {
         let label: String
         let value: String
         var id: String { label }
     }
 
-    private struct Section: Identifiable {
+    struct Section: Identifiable {
         let title: String
         let rows: [Row]
         var id: String { title }
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: LayoutSpacing.xLarge) {
-            column(serverSections)
-            column(playerSections)
+        ScrollView {
+            VStack(alignment: .leading, spacing: LayoutSpacing.section) {
+                ForEach(serverSections + playerSections) { section in
+                    SectionView(section: section)
+                }
+            }
+            .padding(LayoutSpacing.large)
+            .frame(width: Self.panelWidth, alignment: .leading)
         }
-        .padding(LayoutSpacing.section)
-        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 24))
-        .fixedSize()
+        .scrollIndicators(.hidden)
+        .frame(maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: Self.panelCornerRadius)
+                .fill(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+        )
+        .environment(\.colorScheme, .dark)
+        .overlay(
+            RoundedRectangle(cornerRadius: Self.panelCornerRadius)
+                .strokeBorder(.white.opacity(0.15), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.4), radius: 18, y: 6)
         .task {
             while !Task.isCancelled {
                 current = controller.diagnostics()
                 try? await Task.sleep(for: Self.refreshInterval)
-            }
-        }
-    }
-
-    private func column(_ sections: [Section]) -> some View {
-        VStack(alignment: .leading, spacing: LayoutSpacing.roomy) {
-            ForEach(sections) { section in
-                VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
-                    Text(section.title.uppercased())
-                        .font(.microBadge)
-                        .foregroundStyle(.white.opacity(0.55))
-                    ForEach(section.rows) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.regular) {
-                            Text(row.label)
-                                .foregroundStyle(.white.opacity(0.65))
-                                .frame(width: 150, alignment: .leading)
-                            Text(row.value)
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .frame(width: 330, alignment: .leading)
-                        }
-                        .font(.metricValue)
-                    }
-                }
             }
         }
     }
@@ -234,6 +228,32 @@ struct PlaybackInfoPanel: View {
     private static func join(_ parts: String?...) -> String {
         let joined = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return joined.isEmpty ? "–" : joined
+    }
+
+    private struct SectionView: View {
+        let section: Section
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
+                Text(section.title.uppercased())
+                    .font(.eyebrow)
+                    .foregroundStyle(.tint)
+                ForEach(section.rows) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.medium) {
+                        Text(row.label)
+                            .font(.bodySmall)
+                            .foregroundStyle(.white.opacity(0.55))
+                            .frame(width: 180, alignment: .leading)
+                            .lineLimit(2)
+                        Text(row.value)
+                            .font(.bodySmall)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .lineLimit(3)
+                    }
+                }
+            }
+        }
     }
 }
 
