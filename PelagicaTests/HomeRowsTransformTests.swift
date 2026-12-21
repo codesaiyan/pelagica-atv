@@ -6,6 +6,12 @@ import Testing
 
 @Suite("Home row transforms")
 struct HomeRowsTransformTests {
+    private var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+
     private func row(title: String, ids: [String] = []) -> HomeRow {
         HomeRow(
             title: title,
@@ -47,7 +53,11 @@ struct HomeRowsTransformTests {
 
     @Test func snapshotWithEmptyLibraryStillClearsTheSlot() {
         let snapshot = MirrorHomeSnapshot(continueWatching: [], libraryRows: [])
-        let rows = HomeSnapshotRows.snapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+        let rows = HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: HomeSectionPolicy.contentSections,
+            calendar: utcCalendar
+        )
         #expect(rows[1]?.isEmpty == true)
     }
 
@@ -65,7 +75,11 @@ struct HomeRowsTransformTests {
             continueWatching: [movie],
             libraryRows: [MirrorLibraryRow(view: view, items: [movie])]
         )
-        let rows = HomeSnapshotRows.snapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+        let rows = HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: HomeSectionPolicy.contentSections,
+            calendar: utcCalendar
+        )
 
         #expect(rows[0]?.first?.items.first?.id == "movie-1")
         #expect(rows[1]?.first?.title == "Films")
@@ -109,11 +123,16 @@ struct HomeRowsTransformTests {
         let snapshot = MirrorHomeSnapshot(continueWatching: [], libraryRows: [])
         let rows = HomeSnapshotRows.snapshot(
             snapshot,
-            sections: [.mediaBar(MediaBarSection()), .libraryRows]
+            sections: [.mediaBar(MediaBarSection()), .libraryRows],
+            calendar: utcCalendar
         )
         #expect(rows[0] == nil)
         #expect(rows[1]?.isEmpty == true)
-        #expect(HomeSnapshotRows.snapshot(snapshot, sections: []).isEmpty)
+        #expect(HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: [],
+            calendar: utcCalendar
+        ).isEmpty)
     }
 
     @Test func snapshotPreservesLibraryRowOrder() {
@@ -138,13 +157,21 @@ struct HomeRowsTransformTests {
                 MirrorLibraryRow(view: secondView, items: [])
             ]
         )
-        let rows = HomeSnapshotRows.snapshot(snapshot, sections: [.libraryRows])
+        let rows = HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: [.libraryRows],
+            calendar: utcCalendar
+        )
         #expect(rows[0]?.map(\.title) == ["Films", "Shows"])
         #expect(rows[0]?.map(\.libraryID) == ["lib-1", "lib-2"])
     }
 
     @Test func cachedRowsHandleEmptyAndInvalidSections() {
-        #expect(HomeSnapshotRows.cached([], sections: HomeSectionPolicy.contentSections).isEmpty)
+        #expect(HomeSnapshotRows.cached(
+            [],
+            sections: HomeSectionPolicy.contentSections,
+            calendar: utcCalendar
+        ).isEmpty)
         let cached = [
             CachedHomeRow(
                 index: -1,
@@ -169,7 +196,7 @@ struct HomeRowsTransformTests {
             )
         ]
         let sections: [HomeScreenSection] = [.mediaBar(MediaBarSection()), .libraryRows]
-        let rows = HomeSnapshotRows.cached(cached, sections: sections)
+        let rows = HomeSnapshotRows.cached(cached, sections: sections, calendar: utcCalendar)
         #expect(rows.isEmpty)
 
         let valid = CachedHomeRow(
@@ -179,7 +206,11 @@ struct HomeRowsTransformTests {
             libraryID: "lib-1",
             collectionType: .movies
         )
-        let mapped = HomeSnapshotRows.cached([valid, valid], sections: sections)
+        let mapped = HomeSnapshotRows.cached(
+            [valid, valid],
+            sections: sections,
+            calendar: utcCalendar
+        )
         #expect(mapped[1]?.map(\.title) == ["Films", "Films"])
         #expect(mapped[1]?.first?.libraryID == "lib-1")
     }
@@ -201,7 +232,11 @@ struct HomeRowsTransformTests {
                 collectionType: nil
             )
         ]
-        let rows = HomeSnapshotRows.cached(cached, sections: HomeSectionPolicy.contentSections)
+        let rows = HomeSnapshotRows.cached(
+            cached,
+            sections: HomeSectionPolicy.contentSections,
+            calendar: utcCalendar
+        )
         #expect(rows[0]?.first?.title == "Continue")
         #expect(rows[99] == nil)
     }

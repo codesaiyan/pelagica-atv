@@ -8,12 +8,12 @@ import JellyfinAPI
 
 /// Pure text formatting for home row cards and Continue Watching labels.
 nonisolated enum HomeRowText {
-    static func defaultDetailText(_ item: BaseItemDto) -> String {
-        defaultDetailText(item, calendar: .current)
-    }
-
     static func defaultDetailText(_ item: BaseItemDto, calendar: Calendar) -> String {
         item.premiereDate.map { String(calendar.component(.year, from: $0)) } ?? ""
+    }
+
+    static func defaultDetailText(calendar: Calendar) -> @Sendable (BaseItemDto) -> String {
+        { item in defaultDetailText(item, calendar: calendar) }
     }
 
     static func titleLineText(for item: BaseItemDto, titleLine: ContinueWatchingTitleLine?) -> String {
@@ -34,7 +34,9 @@ nonisolated enum HomeRowText {
     static func detailLineText(
         for item: BaseItemDto,
         lines: [ContinueWatchingDetailLine]?,
-        now: Date
+        now: Date,
+        calendar: Calendar,
+        locale: Locale
     ) -> String {
         let resolvedLines = lines.flatMap { $0.isEmpty ? nil : $0 } ?? [.timeRemaining]
         let parts: [String] = resolvedLines.compactMap { line -> String? in
@@ -52,7 +54,14 @@ nonisolated enum HomeRowText {
                 let watched = item.userData?.playbackPositionTicks ?? 0
                 let remainingSeconds = Double(max(runtime - watched, 0)) / 10_000_000
                 let endsAt = now.addingTimeInterval(remainingSeconds)
-                return Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened))
+                let style = Date.FormatStyle(
+                    date: .omitted,
+                    time: .shortened,
+                    locale: locale,
+                    calendar: calendar,
+                    timeZone: calendar.timeZone
+                )
+                return Strings.Common.endsAt(endsAt.formatted(style))
             case .episodeInfo:
                 guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
                 return "S\(season):E\(episode)"

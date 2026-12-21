@@ -5,17 +5,36 @@ import Testing
 
 @Suite("Home row text")
 struct HomeRowTextTests {
+    private let fixedLocale = Locale(identifier: "en_US_POSIX")
+
     private var utcCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
         return calendar
     }
 
+    private var utcTimeStyle: Date.FormatStyle {
+        Date.FormatStyle(
+            date: .omitted,
+            time: .shortened,
+            locale: fixedLocale,
+            calendar: utcCalendar,
+            timeZone: utcCalendar.timeZone
+        )
+    }
+
     @Test func defaultDetailTextUsesPremiereYear() {
         var item = BaseItemDto(id: "movie", type: .movie)
         item.premiereDate = Date(timeIntervalSince1970: 1_577_836_800)
         #expect(HomeRowText.defaultDetailText(item, calendar: utcCalendar) == "2020")
-        #expect(HomeRowText.defaultDetailText(BaseItemDto(id: "empty", type: .movie), calendar: utcCalendar) == "")
+        #expect(
+            HomeRowText.defaultDetailText(
+                BaseItemDto(id: "empty", type: .movie),
+                calendar: utcCalendar
+            ) == ""
+        )
+        let detailText = HomeRowText.defaultDetailText(calendar: utcCalendar)
+        #expect(detailText(item) == "2020")
     }
 
     @Test func titleLineStylesMatchTheirSetting() {
@@ -46,13 +65,19 @@ struct HomeRowTextTests {
         item.runTimeTicks = 10_800_000_000
         let now = Date(timeIntervalSince1970: 1_700_000_000)
 
-        #expect(HomeRowText.detailLineText(for: item, lines: nil, now: now) == "12m left")
-        #expect(HomeRowText.detailLineText(for: item, lines: [], now: now) == "12m left")
+        #expect(HomeRowText.detailLineText(
+            for: item, lines: nil, now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == "12m left")
+        #expect(HomeRowText.detailLineText(
+            for: item, lines: [], now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == "12m left")
         #expect(
             HomeRowText.detailLineText(
                 for: item,
                 lines: [.progressPercentage, .episodeInfo, .parentTitle],
-                now: now
+                now: now,
+                calendar: utcCalendar,
+                locale: fixedLocale
             ) == "33% watched • S2:E4 • Series"
         )
     }
@@ -62,9 +87,11 @@ struct HomeRowTextTests {
         item.runTimeTicks = 36_000_000_000
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let expected = Strings.Common.endsAt(
-            now.addingTimeInterval(3600).formatted(date: .omitted, time: .shortened)
+            now.addingTimeInterval(3600).formatted(utcTimeStyle)
         )
-        #expect(HomeRowText.detailLineText(for: item, lines: [.endsAt], now: now) == expected)
+        #expect(HomeRowText.detailLineText(
+            for: item, lines: [.endsAt], now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == expected)
     }
 
     @Test func titleLineHandlesMissingNamesAndEpisodeFields() {
@@ -93,13 +120,19 @@ struct HomeRowTextTests {
     @Test func detailLinesSkipMissingFieldsAndKeepOrder() {
         let empty = BaseItemDto(id: "movie", type: .movie)
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        #expect(HomeRowText.detailLineText(for: empty, lines: nil, now: now) == "")
+        #expect(HomeRowText.detailLineText(
+            for: empty, lines: nil, now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == "")
         #expect(HomeRowText.detailLineText(
             for: empty,
             lines: [.progressPercentage, .timeRemaining, .endsAt, .episodeInfo, .parentTitle],
-            now: now
+            now: now,
+            calendar: utcCalendar,
+            locale: fixedLocale
         ) == "")
-        #expect(HomeRowText.detailLineText(for: empty, lines: [.none], now: now) == "")
+        #expect(HomeRowText.detailLineText(
+            for: empty, lines: [.none], now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == "")
 
         var item = BaseItemDto(
             id: "episode",
@@ -110,10 +143,21 @@ struct HomeRowTextTests {
         )
         item.runTimeTicks = 10_800_000_000
         #expect(
-            HomeRowText.detailLineText(for: item, lines: [.parentTitle, .episodeInfo, .none], now: now)
-                == "S2:E4"
+            HomeRowText.detailLineText(
+                for: item,
+                lines: [.parentTitle, .episodeInfo, .none],
+                now: now,
+                calendar: utcCalendar,
+                locale: fixedLocale
+            ) == "S2:E4"
         )
-        #expect(HomeRowText.detailLineText(for: item, lines: [.progressPercentage], now: now) == "33% watched")
+        #expect(HomeRowText.detailLineText(
+            for: item,
+            lines: [.progressPercentage],
+            now: now,
+            calendar: utcCalendar,
+            locale: fixedLocale
+        ) == "33% watched")
     }
 
     @Test func remainingTimeClampsWatchedOverRuntimeToZero() {
@@ -124,9 +168,13 @@ struct HomeRowTextTests {
         )
         item.runTimeTicks = 3_600_000_000
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        #expect(HomeRowText.detailLineText(for: item, lines: [.timeRemaining], now: now) == "0m left")
-        let expectedEnd = Strings.Common.endsAt(now.formatted(date: .omitted, time: .shortened))
-        #expect(HomeRowText.detailLineText(for: item, lines: [.endsAt], now: now) == expectedEnd)
+        #expect(HomeRowText.detailLineText(
+            for: item, lines: [.timeRemaining], now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == "0m left")
+        let expectedEnd = Strings.Common.endsAt(now.formatted(utcTimeStyle))
+        #expect(HomeRowText.detailLineText(
+            for: item, lines: [.endsAt], now: now, calendar: utcCalendar, locale: fixedLocale
+        ) == expectedEnd)
     }
 
     @Test func readableTimeFormatsHoursAndMinutes() {

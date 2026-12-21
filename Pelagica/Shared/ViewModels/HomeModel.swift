@@ -132,7 +132,11 @@ final class HomeModel {
     }
 
     func applyMirrorSnapshot(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
-        let updates = HomeSnapshotRows.snapshot(snapshot, sections: sections)
+        let updates = HomeSnapshotRows.snapshot(
+            snapshot,
+            sections: sections,
+            calendar: .current
+        )
         for (index, rows) in updates where index < slots.count {
             mergeRows(into: index, rows: rows)
         }
@@ -145,8 +149,8 @@ final class HomeModel {
         let row = HomeRow(
             title: HomeSectionPolicy.continueWatchingTitle(for: section),
             items: snapshot.continueWatching,
-            kind: HomeSectionPolicy.rowKind(for: section)
-                ?? .poster(detailText: HomeRowText.defaultDetailText)
+            kind: HomeSectionPolicy.rowKind(for: section, calendar: .current)
+                ?? .poster(detailText: HomeRowText.defaultDetailText(calendar: .current))
         )
         mergeRows(into: index, rows: [row])
     }
@@ -170,7 +174,11 @@ final class HomeModel {
     func applyCachedShelf(_ sections: [HomeScreenSection]) async {
         guard let identity = shelfIdentity else { return }
         let cachedRows = await ShelfCache.loadAsync(server: identity.server, user: identity.user)
-        let grouped = HomeSnapshotRows.cached(cachedRows, sections: sections)
+        let grouped = HomeSnapshotRows.cached(
+            cachedRows,
+            sections: sections,
+            calendar: .current
+        )
         for (index, rows) in grouped where index < slots.count && slots[index].rows.isEmpty {
             mergeRows(into: index, rows: rows)
         }

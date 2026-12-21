@@ -39,12 +39,12 @@ nonisolated enum HomeSectionPolicy {
         }
     }
 
-    static func rowKind(for section: HomeScreenSection) -> HomeRowKind? {
+    static func rowKind(for section: HomeScreenSection, calendar: Calendar) -> HomeRowKind? {
         switch section {
         case .continueWatching(let config):
             return .continueStyle(titleLine: config.titleLine, detailLines: config.detailLine)
         case .libraryRows:
-            return .poster(detailText: HomeRowText.defaultDetailText)
+            return .poster(detailText: HomeRowText.defaultDetailText(calendar: calendar))
         case .mediaBar:
             return nil
         }

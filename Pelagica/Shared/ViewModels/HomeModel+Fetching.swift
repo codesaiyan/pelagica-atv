@@ -17,8 +17,10 @@ extension HomeModel {
             return [HomeRow(
                 title: section.title.orDefault(Strings.Home.continueWatching),
                 items: items,
-                kind: HomeSectionPolicy.rowKind(for: .continueWatching(section))
-                    ?? .poster(detailText: HomeRowText.defaultDetailText)
+                kind: HomeSectionPolicy.rowKind(
+                    for: .continueWatching(section),
+                    calendar: .current
+                ) ?? .poster(detailText: HomeRowText.defaultDetailText(calendar: .current))
             )]
 
         case .libraryRows:
@@ -206,7 +208,9 @@ extension HomeModel {
                         return (index, HomeRow(
                             title: name,
                             items: items,
-                            kind: .poster(detailText: HomeRowText.defaultDetailText),
+                            kind: .poster(
+                                detailText: HomeRowText.defaultDetailText(calendar: .current)
+                            ),
                             libraryID: libraryID,
                             collectionType: collectionType
                         ), true)

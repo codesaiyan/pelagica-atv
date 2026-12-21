@@ -10,17 +10,19 @@ import JellyfinAPI
 nonisolated enum HomeSnapshotRows {
     static func snapshot(
         _ snapshot: MirrorHomeSnapshot,
-        sections: [HomeScreenSection]
+        sections: [HomeScreenSection],
+        calendar: Calendar
     ) -> [Int: [HomeRow]] {
-        sections.enumerated().reduce(into: [Int: [HomeRow]]()) { grouped, entry in
+        let detailText = HomeRowText.defaultDetailText(calendar: calendar)
+        return sections.enumerated().reduce(into: [Int: [HomeRow]]()) { grouped, entry in
             let (index, section) = entry
             switch section {
             case .continueWatching:
                 let row = HomeRow(
                     title: HomeSectionPolicy.continueWatchingTitle(for: section),
                     items: snapshot.continueWatching,
-                    kind: HomeSectionPolicy.rowKind(for: section)
-                        ?? .poster(detailText: HomeRowText.defaultDetailText)
+                    kind: HomeSectionPolicy.rowKind(for: section, calendar: calendar)
+                        ?? .poster(detailText: detailText)
                 )
                 grouped[index] = [row]
             case .libraryRows:
@@ -28,7 +30,7 @@ nonisolated enum HomeSnapshotRows {
                     HomeRow(
                         title: row.view.name,
                         items: row.items,
-                        kind: .poster(detailText: HomeRowText.defaultDetailText),
+                        kind: .poster(detailText: detailText),
                         libraryID: row.view.id,
                         collectionType: row.view.collection
                     )
@@ -41,11 +43,15 @@ nonisolated enum HomeSnapshotRows {
 
     static func cached(
         _ cachedRows: [CachedHomeRow],
-        sections: [HomeScreenSection]
+        sections: [HomeScreenSection],
+        calendar: Calendar
     ) -> [Int: [HomeRow]] {
         cachedRows.reduce(into: [Int: [HomeRow]]()) { grouped, cached in
             guard cached.index >= 0, cached.index < sections.count,
-                  let kind = HomeSectionPolicy.rowKind(for: sections[cached.index]) else { return }
+                  let kind = HomeSectionPolicy.rowKind(
+                      for: sections[cached.index],
+                      calendar: calendar
+                  ) else { return }
             grouped[cached.index, default: []].append(HomeRow(
                 title: cached.title,
                 items: cached.items,

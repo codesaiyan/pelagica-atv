@@ -5,6 +5,12 @@ import Testing
 
 @Suite("Home section policy")
 struct HomeSectionPolicyTests {
+    private var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+
     @Test func contentSectionsExcludeTheMediaBarAndKeepOrder() {
         let sections = HomeSectionPolicy.contentSections
         #expect(sections.count == 2)
@@ -41,7 +47,7 @@ struct HomeSectionPolicyTests {
             detailLine: [.progressPercentage],
             limit: 5
         ))
-        let continueKind = HomeSectionPolicy.rowKind(for: continueSection)
+        let continueKind = HomeSectionPolicy.rowKind(for: continueSection, calendar: utcCalendar)
         guard case .continueStyle(let titleLine, let detailLines) = continueKind else {
             Issue.record("Expected continue style")
             return
@@ -49,12 +55,15 @@ struct HomeSectionPolicyTests {
         #expect(titleLine == .parentTitle)
         #expect(detailLines == [.progressPercentage])
 
-        let posterKind = HomeSectionPolicy.rowKind(for: .libraryRows)
+        let posterKind = HomeSectionPolicy.rowKind(for: .libraryRows, calendar: utcCalendar)
         guard case .poster = posterKind else {
             Issue.record("Expected poster style")
             return
         }
-        #expect(HomeSectionPolicy.rowKind(for: .mediaBar(MediaBarSection())) == nil)
+        #expect(HomeSectionPolicy.rowKind(
+            for: .mediaBar(MediaBarSection()),
+            calendar: utcCalendar
+        ) == nil)
     }
 
     @Test func loadingSlotsUseSectionDefaults() {
@@ -108,7 +117,7 @@ struct HomeSectionPolicyTests {
 
     @Test func continueRowKindKeepsNilOptions() {
         let section = HomeScreenSection.continueWatching(ContinueWatchingSection())
-        let kind = HomeSectionPolicy.rowKind(for: section)
+        let kind = HomeSectionPolicy.rowKind(for: section, calendar: utcCalendar)
         guard case .continueStyle(let titleLine, let detailLines) = kind else {
             Issue.record("Expected continue style")
             return
