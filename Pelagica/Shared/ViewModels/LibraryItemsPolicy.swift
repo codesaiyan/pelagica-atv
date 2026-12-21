@@ -19,14 +19,14 @@ nonisolated struct LibraryPageOutcome: Equatable, Sendable {
 }
 
 /// Pure request, mirror and page rules for the library grid.
-enum LibraryItemsPolicy {
-    enum WatchFilterMode: Equatable {
+nonisolated enum LibraryItemsPolicy {
+    nonisolated enum WatchFilterMode: Equatable {
         case unchanged
         case replaceFilters([ItemFilter])
         case tvSeriesInProgress
     }
 
-    struct RequestInput {
+    nonisolated struct RequestInput {
         let query: LibraryItemsModel.Query
         let watchFilter: LibraryItemsModel.WatchFilter
         let locationTypes: [LocationType]?

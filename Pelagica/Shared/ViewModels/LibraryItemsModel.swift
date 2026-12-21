@@ -14,19 +14,19 @@ import Observation
 @MainActor
 @Observable
 final class LibraryItemsModel {
-    enum Query {
+    nonisolated enum Query {
         case library(id: String?, collectionType: CollectionType?)
         /// All favorites of one type, for a "See All" page.
         case favorites(type: BaseItemKind)
     }
 
-    enum WatchFilter: String, CaseIterable {
+    nonisolated enum WatchFilter: String, CaseIterable {
         case all
         case unwatched
         case inProgress
         case watched
 
-        var itemFilter: ItemFilter? {
+        nonisolated var itemFilter: ItemFilter? {
             switch self {
             case .all: nil
             case .unwatched: .isUnplayed

@@ -4,7 +4,6 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
-@MainActor
 struct LibraryItemsPolicyTests {
     @Test func requestParametersForMovieLibrary() {
         let parameters = LibraryItemsPolicy.requestParameters(
