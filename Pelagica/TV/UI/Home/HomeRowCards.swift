@@ -22,6 +22,8 @@ struct PosterCard: View {
     var homeFocusID: HomeCardFocus?
     var focusInset: CGFloat = 0
     var focusEndInset: CGFloat = 0
+    var itemFocus: FocusState<String?>.Binding?
+    var itemFocusID: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var localFocus: Bool
@@ -29,6 +31,9 @@ struct PosterCard: View {
     private var isFocused: Bool {
         if let homeFocus, let homeFocusID {
             return homeFocus.wrappedValue == homeFocusID
+        }
+        if let itemFocus, let itemFocusID {
+            return itemFocus.wrappedValue == itemFocusID
         }
         return localFocus
     }
@@ -59,7 +64,13 @@ struct PosterCard: View {
             .padding(.trailing, focusInset + focusEndInset)
         }
         .buttonStyle(PlainActionButtonStyle())
-        .modifier(HomeCardFocusModifier(sharedFocus: homeFocus, sharedFocusID: homeFocusID, localFocus: $localFocus))
+        .modifier(HomeCardFocusModifier(
+            sharedFocus: homeFocus,
+            sharedFocusID: homeFocusID,
+            localFocus: $localFocus,
+            itemFocus: itemFocus,
+            itemFocusID: itemFocusID
+        ))
         .focusEffectDisabled()
         .zIndex(isFocused ? 1 : 0)
         .onChange(of: isFocused) { _, focused in

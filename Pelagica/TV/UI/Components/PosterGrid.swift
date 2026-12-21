@@ -17,6 +17,9 @@ struct PosterGrid: View {
     let displayScale: CGFloat
     let onSelect: (BaseItemDto) -> Void
     var onDisplay: (BaseItemDto, Int) -> Void = { _, _ in }
+    var focusesFirstCard: Bool = false
+
+    @FocusState private var focusedItemID: String?
 
     var body: some View {
         LazyVGrid(
@@ -40,7 +43,9 @@ struct PosterGrid: View {
                     client: client,
                     displayScale: displayScale,
                     onFocus: { _ in },
-                    onSelect: onSelect
+                    onSelect: onSelect,
+                    itemFocus: $focusedItemID,
+                    itemFocusID: item.id
                 )
                 .onAppear {
                     onDisplay(item, index)
@@ -54,5 +59,15 @@ struct PosterGrid: View {
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .padding(.top, LayoutSpacing.medium)
+        .onChange(of: items.first?.id, initial: true) { _, firstID in
+            guard focusesFirstCard, firstID != nil else { return }
+            guard focusedItemID == nil else { return }
+            Task { @MainActor in
+                await Task.yield()
+                guard focusedItemID == nil, let currentID = items.first?.id else { return }
+                focusedItemID = currentID
+            }
+        }
     }
 }

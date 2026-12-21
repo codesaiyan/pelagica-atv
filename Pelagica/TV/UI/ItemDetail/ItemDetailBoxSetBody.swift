@@ -34,7 +34,8 @@ struct ItemDetailBoxSetBody: View {
                         client: appState.client,
                         displayScale: displayScale,
                         onSelect: { navigationCoordinator.openItem($0) },
-                        onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) }
+                        onDisplay: { _, index in model.loadMoreBoxSetItemsIfNeeded(at: index) },
+                        focusesFirstCard: true
                     )
                     .scrollClipDisabled()
                     .padding(.bottom, LayoutSpacing.page)
