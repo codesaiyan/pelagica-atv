@@ -107,8 +107,7 @@ struct EpisodeArtworkCard: View {
     }
 
     var leadingBadge: String? {
-        guard isOnDeck else { return nil }
-        return progress != nil ? DetailStrings.inProgress : DetailStrings.upNext
+        CardTextPolicy.episodeLeadingBadge(isOnDeck: isOnDeck, hasProgress: progress != nil)
     }
 
     var isBusy: Bool {

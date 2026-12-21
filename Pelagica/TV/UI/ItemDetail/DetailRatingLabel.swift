@@ -29,18 +29,18 @@ struct DetailRatingLabel: View {
     private var formattedValue: String {
         switch kind {
         case let .community(value):
-            value.formatted(.number.precision(.fractionLength(1)))
+            DetailRatingPolicy.communityValue(value)
         case let .critics(value):
-            "\(value.formatted(.number.precision(.fractionLength(0))))%"
+            DetailRatingPolicy.criticsValue(value)
         }
     }
 
     private var accessibilityLabel: String {
         switch kind {
-        case .community:
-            "\(DetailStrings.communityRating), \(formattedValue)"
-        case .critics:
-            "\(DetailStrings.criticsRating), \(formattedValue)"
+        case let .community(value):
+            DetailRatingPolicy.communityAccessibilityLabel(value)
+        case let .critics(value):
+            DetailRatingPolicy.criticsAccessibilityLabel(value)
         }
     }
 }

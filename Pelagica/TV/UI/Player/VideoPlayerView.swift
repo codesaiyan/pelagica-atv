@@ -27,6 +27,10 @@ struct VideoPlayerView: View {
     }
 
     var body: some View {
+        let stage = VideoPlayerStage.stage(
+            didFailToResolve: session.didFailToResolve,
+            isLoaded: session.isLoaded
+        )
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -38,14 +42,15 @@ struct VideoPlayerView: View {
             SubtitleOverlay(controller: session.controller, style: subtitleStyleStore.style)
                 .ignoresSafeArea()
 
-            if session.didFailToResolve {
+            switch stage {
+            case .failed:
                 VStack(spacing: LayoutSpacing.section) {
                     Text(Strings.Player.playbackdecodeerrorfailed)
                         .font(.title2)
                         .foregroundStyle(.white)
                     Button(Strings.Common.close) { dismiss() }
                 }
-            } else if session.isLoaded {
+            case .controls:
                 PlayerControlsOverlay(
                     controller: session.controller,
                     title: session.title,
@@ -63,7 +68,7 @@ struct VideoPlayerView: View {
                     onSelectSubtitle: session.selectSubtitleTrack,
                     onClose: { dismiss() }
                 )
-            } else {
+            case .loading:
                 ProgressView()
                     .tint(.white)
             }

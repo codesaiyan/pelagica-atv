@@ -11,7 +11,7 @@ struct SettingsProfileSection: View {
 
     var body: some View {
         HStack(spacing: LayoutSpacing.regular) {
-            ProfileImageView(url: userProfileImageUrl)
+            ProfileImageView(url: ProfileArtwork.userImageURL(user: appState.currentUser, client: appState.client))
                 .frame(width: 80, height: 80)
 
             VStack(alignment: .leading, spacing: LayoutSpacing.tight) {
@@ -48,15 +48,4 @@ struct SettingsProfileSection: View {
         }
     }
 
-    private var userProfileImageUrl: URL? {
-        guard let id = appState.currentUser?.id,
-            let tag = appState.currentUser?.primaryImageTag,
-            let client = appState.client
-        else { return nil }
-        let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(
-            userID: id,
-            tag: tag
-        ))
-        return client.url(with: request, queryAPIKey: true)
-    }
 }

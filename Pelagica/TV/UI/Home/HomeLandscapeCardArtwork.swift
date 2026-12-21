@@ -48,14 +48,11 @@ struct HomeLandscapeCardArtwork: View {
     }
 
     private var imageURL: URL? {
-        guard let client else { return nil }
-        let pixelWidth = Int((width * displayScale).rounded())
-        let pixelHeight = Int((height * displayScale).rounded())
-        return ItemImages.url(
-            ItemImages.backdropLandscape(item),
+        CardArtworkPolicy.landscapeURL(
+            for: item,
             client: client,
-            width: pixelWidth,
-            height: pixelHeight
+            width: width,
+            displayScale: displayScale
         )
     }
 }

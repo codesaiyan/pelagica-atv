@@ -17,7 +17,7 @@ struct DetailRatingIconView: View {
                 .foregroundStyle(.yellow)
                 .font(.icon(size: iconHeight))
         case let .critics(value):
-            let fresh = value >= 60
+            let fresh = DetailRatingPolicy.isFreshCritics(value)
             Image(fresh ? "RatingTomatoFresh" : "RatingTomatoRotten")
                 .resizable()
                 .scaledToFit()

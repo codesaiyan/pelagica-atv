@@ -14,4 +14,8 @@ nonisolated enum ScrollHintPolicy {
     static func isVisible(scrollOffset: CGFloat, belowFoldHeight: CGFloat, hasSettled: Bool) -> Bool {
         hasSettled && belowFoldHeight > 0 && scrollOffset < hideThreshold
     }
+
+    static func isHomeHintVisible(isShowcase: Bool, hasCurrentSlide: Bool, hasRows: Bool) -> Bool {
+        isShowcase && hasCurrentSlide && hasRows
+    }
 }

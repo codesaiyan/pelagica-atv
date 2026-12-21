@@ -48,11 +48,7 @@ struct HomeHeroDetailsView: View {
     }
 
     private var facts: DetailMediaFacts {
-        var result = DetailFactsFormatter.facts(for: detailsItem)
-        if item.type == .episode, let episode = item.detailEpisodeLabel, !result.tokens.contains(episode) {
-            result.tokens.insert(episode, at: 0)
-        }
-        return result
+        HomeHeroText.facts(for: item, detailsItem: detailsItem)
     }
 
     private var logoURL: URL? {

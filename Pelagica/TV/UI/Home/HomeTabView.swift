@@ -38,15 +38,23 @@ struct HomeTabView: View {
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
+        let stage = HomeStageVisibility.contentStage(
+            isLoadingConfig: model.isLoadingConfig,
+            hasRows: !rows.isEmpty,
+            hasSlides: !slides.isEmpty,
+            hasCurrentSlide: currentSlide != nil,
+            hasBrowsingItem: browsingItem != nil
+        )
         NavigationStack(path: $navigationCoordinator.homePath) {
             ZStack {
                 PelagicaBackground()
 
-                if model.isLoadingConfig {
+                switch stage {
+                case .loading:
                     ProgressView()
                         .tint(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if !rows.isEmpty, slides.isEmpty {
+                case .rows:
                     HomeRowsView(
                         rows: rows,
                         leadingInset: contentLeading,
@@ -55,7 +63,7 @@ struct HomeTabView: View {
                     )
                     .padding(.top, LayoutSpacing.topInset)
                     .padding(.bottom, LayoutSpacing.xLarge)
-                } else if currentSlide != nil || browsingItem != nil {
+                case .hero:
                     HomeHeroLayout(
                         heroMode: heroMode,
                         currentSlide: currentSlide,
@@ -76,7 +84,7 @@ struct HomeTabView: View {
                         onAdvance: { showSlide(at: currentIndex + 1) },
                         onAutoAdvance: { await autoAdvance() }
                     )
-                } else {
+                case .empty:
                     Text("Nothing to show")
                         .font(.heading)
                         .foregroundStyle(.secondary)

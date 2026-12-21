@@ -49,10 +49,14 @@ extension PlayerControlsOverlay {
     func trackOptions(for panel: TrackPanel) -> [TrackOption] {
         switch panel {
         case .audio:
-            return audioStreams.map { TrackOption(streamIndex: $0.index, title: audioTitle(for: $0)) }
+            return audioStreams.map {
+                TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.audioTitle(for: $0))
+            }
         case .subtitles:
             return [TrackOption(streamIndex: nil, title: Strings.Player.off)]
-                + subtitleStreams.map { TrackOption(streamIndex: $0.index, title: subtitleTitle(for: $0)) }
+                + subtitleStreams.map {
+                    TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.subtitleTitle(for: $0))
+                }
         }
     }
 
@@ -102,14 +106,6 @@ extension PlayerControlsOverlay {
             onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
         }
         closePanel(panel)
-    }
-
-    func audioTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(Strings.Item.audio) \(stream.index ?? 0)"
-    }
-
-    func subtitleTitle(for stream: MediaStream) -> String {
-        stream.displayTitle ?? stream.language ?? "\(Strings.Item.subtitle) \(stream.index ?? 0)"
     }
 
     // MARK: Visibility

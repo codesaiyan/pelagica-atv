@@ -9,14 +9,11 @@ import SwiftUI
 struct HomeHeroSummary: View {
     let item: BaseItemDto
 
-    private var taglines: [String] {
-        (item.taglines ?? []).filter { !$0.isEmpty }
-    }
-
     var body: some View {
+        let taglines = HomeHeroText.taglines(for: item)
         VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             // The tagline slot always exists. When empty, it still takes one line.
-            Text(taglines.isEmpty ? " " : taglines.joined(separator: "\n"))
+            Text(HomeHeroText.summary(for: item))
                 .font(.bodyText)
                 .foregroundStyle(.textSecondary)
                 .lineLimit(1, reservesSpace: true)

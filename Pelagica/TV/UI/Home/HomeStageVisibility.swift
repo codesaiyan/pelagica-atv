@@ -6,6 +6,13 @@
 import CoreGraphics
 
 struct HomeStageVisibility: Equatable {
+    enum ContentStage: Equatable {
+        case loading
+        case rows
+        case hero
+        case empty
+    }
+
     let heroAlpha: CGFloat
     let showcaseAlpha: CGFloat
     let heroInteractive: Bool
@@ -18,5 +25,18 @@ struct HomeStageVisibility: Equatable {
             heroInteractive: !rowsActive,
             rowsInteractive: rowsActive
         )
+    }
+
+    static func contentStage(
+        isLoadingConfig: Bool,
+        hasRows: Bool,
+        hasSlides: Bool,
+        hasCurrentSlide: Bool,
+        hasBrowsingItem: Bool
+    ) -> ContentStage {
+        if isLoadingConfig { return .loading }
+        if hasRows, !hasSlides { return .rows }
+        if hasCurrentSlide || hasBrowsingItem { return .hero }
+        return .empty
     }
 }

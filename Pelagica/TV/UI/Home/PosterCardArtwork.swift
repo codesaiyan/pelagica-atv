@@ -48,12 +48,11 @@ struct PosterCardArtwork: View {
     }
 
     private var imageURL: URL? {
-        guard let client else { return nil }
-        return ArtworkURL.card(
+        CardArtworkPolicy.posterURL(
             for: item,
             client: client,
-            pixelWidth: Int((width * displayScale).rounded()),
-            pixelHeight: Int((height * displayScale).rounded())
+            width: width,
+            displayScale: displayScale
         )
     }
 }

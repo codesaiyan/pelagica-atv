@@ -53,14 +53,13 @@ final class PersonDetailModel {
     }
 
     func portraitURL(width: Int, height: Int) -> URL? {
-        guard let client = appState?.client,
-              let tag = person?.imageTags?["Primary"] else { return nil }
-        let request = Paths.getItemImage(
-            itemID: route.id,
-            imageType: ImageType.primary.rawValue,
-            parameters: .init(fillWidth: width, fillHeight: height, tag: tag)
+        PersonDetailArtwork.portraitURL(
+            for: person,
+            personID: route.id,
+            client: appState?.client,
+            width: width,
+            height: height
         )
-        return client.url(with: request, queryAPIKey: true)
     }
 
     // MARK: - Data loading

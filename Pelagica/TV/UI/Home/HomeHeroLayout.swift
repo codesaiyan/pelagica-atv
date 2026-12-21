@@ -38,6 +38,11 @@ struct HomeHeroLayout: View {
     var body: some View {
         GeometryReader { proxy in
             let isShowcase = heroMode == .showcase && currentSlide != nil
+            let showsHint = ScrollHintPolicy.isHomeHintVisible(
+                isShowcase: isShowcase,
+                hasCurrentSlide: currentSlide != nil,
+                hasRows: !rows.isEmpty
+            )
             let shownItem = displayedItem
             let top = rowsTop(in: proxy, isShowcase: isShowcase)
             let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
@@ -83,7 +88,7 @@ struct HomeHeroLayout: View {
                 .focusSection()
                 .padding(.top, top + (isShowcase ? proxy.safeAreaInsets.bottom : 0))
 
-                if isShowcase, currentSlide != nil, !rows.isEmpty {
+                if showsHint {
                     ScrollHintChevron(isVisible: true)
                         .padding(.bottom, LayoutSpacing.xLarge)
                         .frame(
