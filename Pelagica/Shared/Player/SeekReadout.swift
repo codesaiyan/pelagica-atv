@@ -29,4 +29,20 @@ nonisolated enum SeekReadout: Equatable, Sendable {
     static func holdRateText(_ rate: Int) -> String {
         "\(rate)x"
     }
+
+    /// Rates a scan steps through, one stage per press or per hold interval.
+    static let scanRates = [8, 32, 128, 256]
+    /// The fourth stage joins only on a title this long.
+    static let fullScanLadderMinimumSeconds: TimeInterval = 90 * 60
+    static let scanStageHoldSeconds: TimeInterval = 1.5
+
+    static func scanRates(durationSeconds: TimeInterval) -> [Int] {
+        durationSeconds >= fullScanLadderMinimumSeconds ? scanRates : Array(scanRates.dropLast())
+    }
+
+    /// How far up the full ladder `rate` stands, 0 to 1.
+    static func holdStageFraction(_ rate: Int) -> Double {
+        guard let index = scanRates.lastIndex(where: { $0 <= rate }) else { return 0 }
+        return Double(index) / Double(max(1, scanRates.count - 1))
+    }
 }

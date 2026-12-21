@@ -81,24 +81,25 @@ extension PlayerControlsOverlay {
     // MARK: Seek scan
 
     func handleHoldDirection(_ direction: MoveCommandDirection?) {
+        let now = ContinuousClock.now
         guard let direction else {
-            scan?.release()
+            scan?.release(at: now)
             return
         }
         let sign = direction == .left ? -1 : 1
         if var current = scan {
-            current.resumeHold()
+            current.hold(direction: sign, at: now)
             scan = current
         } else {
-            scan = SeekScan(duration: controller.durationSeconds, direction: sign)
+            scan = SeekScan(duration: controller.durationSeconds, direction: sign, heldAt: now)
             controller.scrub(by: 0)
         }
         showControls()
     }
 
     func handleScanPress(direction: Int) {
-        guard var current = scan else { return }
-        current.press(direction: direction)
+        guard var current = scan, !current.isHeld else { return }
+        current.press(direction: direction, at: .now)
         scan = current
         showControls()
     }

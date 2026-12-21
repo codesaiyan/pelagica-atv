@@ -36,14 +36,13 @@ struct PlayerTimeRowView: View {
                 }
                 Text(ScrubberBar.format(displayedSeconds))
                 Spacer(minLength: 0)
-                if !readoutCoversEnd {
-                    PlayerEndTimeText(clock: clock, isPaused: isPaused)
-                        .onGeometryChange(for: CGFloat.self) { proxy in
-                            proxy.size.width
-                        } action: { newWidth in
-                            endWidth = newWidth
-                        }
-                }
+                PlayerEndTimeText(clock: clock, isPaused: isPaused)
+                    .opacity(readoutCoversEnd ? 0 : 1)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { newWidth in
+                        endWidth = newWidth
+                    }
                 Text("-" + ScrubberBar.format(remaining))
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.width
@@ -75,5 +74,6 @@ struct PlayerTimeRowView: View {
             width = newWidth
         }
         .animation(.easeInOut(duration: 0.2), value: isPaused)
+        .animation(.easeInOut(duration: 0.2), value: readout)
     }
 }

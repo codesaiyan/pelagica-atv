@@ -19,13 +19,15 @@ nonisolated enum PlaybackEndEstimate {
     }
 
     static func endDate(_ input: Input) -> Date? {
-        guard input.duration > 0, input.rate > 0 else { return nil }
+        guard input.duration > 0, input.duration.isFinite,
+              input.rate > 0, input.rate.isFinite else { return nil }
         let remaining: TimeInterval
         if let scrubSeconds = input.scrubSeconds {
             remaining = max(0, input.duration - scrubSeconds)
         } else {
             remaining = max(0, input.remainingSeconds)
         }
+        guard remaining.isFinite, remaining > 0 else { return nil }
         let anchor = input.scrubSeconds != nil || input.isPaused ? input.now : input.sampledAt
         return anchor.addingTimeInterval(remaining / input.rate)
     }

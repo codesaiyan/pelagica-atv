@@ -249,16 +249,17 @@ struct PlayerControlsOverlay: View {
         }
         .task(id: scan != nil) {
             guard scan != nil else { return }
-            var last = ContinuousClock.now
+            let clock = ContinuousClock()
+            var last = clock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.holdTickInterval)
                 guard !Task.isCancelled, var current = scan else { return }
-                let now = ContinuousClock.now
+                let now = clock.now
+                current.tick(at: now)
+                scan = current
                 let delta = Self.seconds(in: last.duration(to: now))
                 last = now
-                let movement = current.advance(by: delta)
-                scan = current
-                controller.scrub(by: movement)
+                controller.scrub(by: current.movement(elapsed: delta))
                 showControls()
             }
         }

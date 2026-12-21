@@ -5,73 +5,84 @@
 
 import Foundation
 
-/// Pure rules for the next-episode prompt, countdown and automatic advance.
+/// Pure rules for the next-episode prompt, countdown and successor warm timing.
 nonisolated enum NextEpisodePolicy {
+    /// Default countdown length while Pelagica has no playback settings screen.
     static let countdownSeconds: TimeInterval = 10
-    static let promptWindowSeconds: TimeInterval = 30
-    /// An outro marker further than this from the end is not a credits marker.
-    static let creditsTailSeconds: TimeInterval = 120
+    /// How far from the end the prompt opens when the server has no outro marker.
+    static let fallbackWindowSeconds: TimeInterval = 30
+    /// How far ahead of the switch the successor is warmed.
+    static let successorWarmLeadSeconds: TimeInterval = 120
+    /// Minimum tail that still counts as credits when the outro marker ends.
+    static let creditsTailAllowanceFloor: TimeInterval = 300
 
-    static func isValidOutroMarker(
-        _ range: ClosedRange<TimeInterval>,
+    /// Where the countdown sits: over the credits marker, or at the end of the source.
+    enum CountdownAnchor: String, CaseIterable, Sendable, Identifiable {
+        case outro
+        case end
+
+        var id: String { rawValue }
+    }
+
+    /// Without an outro marker there is no credits anchor, so the countdown sits at the end.
+    static func effectiveAnchor(preferred: CountdownAnchor, hasOutroMarker: Bool) -> CountdownAnchor {
+        hasOutroMarker ? preferred : .end
+    }
+
+    /// Seconds the countdown starts from, or `nil` while it stays unarmed and ringless.
+    /// Neither anchor lets the countdown outlive the source.
+    static func countdownStart(
+        anchor: CountdownAnchor,
+        lengthSeconds: TimeInterval,
+        remainingSeconds: TimeInterval
+    ) -> Int? {
+        guard lengthSeconds > 0, remainingSeconds.isFinite, remainingSeconds > 0 else { return nil }
+        let left = max(1, Int(ceil(remainingSeconds)))
+        switch anchor {
+        case .outro: return min(Int(lengthSeconds), left)
+        case .end: return remainingSeconds <= lengthSeconds ? left : nil
+        }
+    }
+
+    /// Five minutes, or a tenth of the runtime on anything longer than 50 minutes.
+    static func creditsTailAllowance(runtime: TimeInterval) -> TimeInterval {
+        max(creditsTailAllowanceFloor, runtime / 10)
+    }
+
+    /// The credits marker the end flow may use, or `nil` when it sits too far from the end.
+    /// Without a runtime there is nothing to measure against, so the marker stands.
+    static func endCredits(
+        _ marker: ClosedRange<TimeInterval>?,
         runtime: TimeInterval?
+    ) -> ClosedRange<TimeInterval>? {
+        guard let marker else { return nil }
+        guard let runtime, runtime > 0 else { return marker }
+        let tail = runtime - marker.upperBound
+        return tail <= creditsTailAllowance(runtime: runtime) ? marker : nil
+    }
+
+    /// True while the playhead sits in the window that shows the prompt.
+    /// With a marker the credits define the window. Without one it is under 30 seconds left.
+    static func isInsideTriggerWindow(
+        outroStartSeconds: TimeInterval?,
+        sourceTime: TimeInterval,
+        remainingSeconds: TimeInterval
     ) -> Bool {
-        guard let runtime, runtime > 0, range.lowerBound >= 0 else { return false }
-        return range.upperBound >= runtime - creditsTailSeconds
+        if let outroStartSeconds { return sourceTime >= outroStartSeconds }
+        return remainingSeconds < fallbackWindowSeconds
     }
 
-    /// Seconds remaining when the prompt opens.
-    static func promptThreshold(
-        runtime: TimeInterval?,
-        outroRange: ClosedRange<TimeInterval>?
-    ) -> TimeInterval {
-        guard let runtime, let outroRange, isValidOutroMarker(outroRange, runtime: runtime) else {
-            return promptWindowSeconds
-        }
-        return max(0, runtime - outroRange.lowerBound)
-    }
-
-    static func showsPrompt(
-        remaining: TimeInterval,
-        runtime: TimeInterval?,
-        outroRange: ClosedRange<TimeInterval>?
+    /// True once the successor is close enough to warm. Two minutes instead of the trigger window,
+    /// so the request finishes before the switch.
+    static func shouldWarmSuccessor(
+        outroStartSeconds: TimeInterval?,
+        sourceTime: TimeInterval,
+        remainingSeconds: TimeInterval
     ) -> Bool {
-        remaining <= promptThreshold(runtime: runtime, outroRange: outroRange)
-    }
-
-    /// Countdown to display, or `nil` when the prompt is open but no ring is shown yet.
-    static func countdown(
-        remaining: TimeInterval,
-        runtime: TimeInterval?,
-        outroRange: ClosedRange<TimeInterval>?
-    ) -> NextEpisodeCountdown? {
-        guard showsPrompt(remaining: remaining, runtime: runtime, outroRange: outroRange) else {
-            return nil
+        if let outroStartSeconds {
+            return sourceTime >= outroStartSeconds - successorWarmLeadSeconds
         }
-        if let runtime, let outroRange, isValidOutroMarker(outroRange, runtime: runtime) {
-            let anchor = max(0, runtime - outroRange.lowerBound)
-            let total = min(countdownSeconds, anchor)
-            let startRemaining = anchor - total
-            return NextEpisodeCountdown(
-                remaining: min(total, max(0, remaining - startRemaining)),
-                total: total
-            )
-        }
-        guard remaining <= countdownSeconds else { return nil }
-        return NextEpisodeCountdown(remaining: max(0, remaining), total: countdownSeconds)
-    }
-
-    static func shouldAutoAdvance(
-        remaining: TimeInterval,
-        runtime: TimeInterval?,
-        outroRange: ClosedRange<TimeInterval>?
-    ) -> Bool {
-        if let runtime, let outroRange, isValidOutroMarker(outroRange, runtime: runtime) {
-            let anchor = max(0, runtime - outroRange.lowerBound)
-            let total = min(countdownSeconds, anchor)
-            return remaining <= anchor - total
-        }
-        return remaining <= 0
+        return remainingSeconds < successorWarmLeadSeconds
     }
 }
 

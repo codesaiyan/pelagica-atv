@@ -88,8 +88,9 @@ struct PlayerControlsTests {
         #expect(PlayerTransportReadout.readout(
             scan: nil, burst: burst, jumpSeconds: 10
         ) == .press(seconds: 10, count: 2, direction: 1))
-        var scan = SeekScan(duration: 1_800, direction: -1)
-        _ = scan.advance(by: 1.5)
+        let start = ContinuousClock.now
+        var scan = SeekScan(duration: 1_800, direction: -1, heldAt: start)
+        scan.tick(at: start.advanced(by: .milliseconds(1_500)))
         #expect(scan.rate == 32)
         #expect(PlayerTransportReadout.readout(
             scan: scan, burst: burst, jumpSeconds: 10

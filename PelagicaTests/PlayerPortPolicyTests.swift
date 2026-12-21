@@ -48,9 +48,11 @@ struct PlaybackEndEstimateTests {
         #expect(PlaybackEndEstimate.endDate(input(rate: 0)) == nil)
     }
 
-    @Test func negativeRemainingClampsToSampleInstant() {
-        let end = PlaybackEndEstimate.endDate(input(duration: 100, remainingSeconds: -50))
-        #expect(end == sample)
+    @Test func zeroOrInvalidRemainingHasNoEstimate() {
+        #expect(PlaybackEndEstimate.endDate(input(remainingSeconds: 0)) == nil)
+        #expect(PlaybackEndEstimate.endDate(input(remainingSeconds: -50)) == nil)
+        #expect(PlaybackEndEstimate.endDate(input(remainingSeconds: .nan)) == nil)
+        #expect(PlaybackEndEstimate.endDate(input(scrubSeconds: 1_000)) == nil)
     }
 }
 
@@ -67,59 +69,68 @@ struct PlaybackBufferPolicyTests {
 
 @Suite("Next episode policy")
 struct NextEpisodePolicyTests {
-    private let runtime: TimeInterval = 1_800
-    private let marker: ClosedRange<TimeInterval> = 1_740...1_795
-
-    @Test func promptOpensAtMarkerOrThirtySecondsLeft() {
-        #expect(!NextEpisodePolicy.showsPrompt(remaining: 61, runtime: runtime, outroRange: marker))
-        #expect(NextEpisodePolicy.showsPrompt(remaining: 60, runtime: runtime, outroRange: marker))
-        #expect(!NextEpisodePolicy.showsPrompt(remaining: 31, runtime: runtime, outroRange: nil))
-        #expect(NextEpisodePolicy.showsPrompt(remaining: 30, runtime: runtime, outroRange: nil))
-        #expect(NextEpisodePolicy.showsPrompt(remaining: 5, runtime: nil, outroRange: nil))
+    @Test func creditsInTheMiddleAreNotTheEnd() {
+        let mid: ClosedRange<TimeInterval> = 1_260...1_320
+        #expect(NextEpisodePolicy.endCredits(mid, runtime: 2_640) == nil)
     }
 
-    @Test func creditsMarkerFilterIgnoresMidFileOutro() {
-        let midFile: ClosedRange<TimeInterval> = 600...900
-        #expect(!NextEpisodePolicy.isValidOutroMarker(midFile, runtime: runtime))
-        #expect(NextEpisodePolicy.isValidOutroMarker(marker, runtime: runtime))
-        #expect(!NextEpisodePolicy.isValidOutroMarker(marker, runtime: nil))
-        #expect(NextEpisodePolicy.promptThreshold(runtime: runtime, outroRange: midFile) == 30)
-        #expect(NextEpisodePolicy.promptThreshold(runtime: runtime, outroRange: marker) == 60)
+    @Test func creditsThatEndTheFileStay() {
+        let end: ClosedRange<TimeInterval> = 2_580...2_640
+        #expect(NextEpisodePolicy.endCredits(end, runtime: 2_640) == end)
     }
 
-    @Test func markerCountdownStartsAtPromptAndCapsToRemainingTime() {
-        let start = NextEpisodePolicy.countdown(remaining: 60, runtime: runtime, outroRange: marker)
-        #expect(start == NextEpisodeCountdown(remaining: 10, total: 10))
-        let mid = NextEpisodePolicy.countdown(remaining: 55, runtime: runtime, outroRange: marker)
-        #expect(mid == NextEpisodeCountdown(remaining: 5, total: 10))
-        let done = NextEpisodePolicy.countdown(remaining: 50, runtime: runtime, outroRange: marker)
-        #expect(done == NextEpisodeCountdown(remaining: 0, total: 10))
-
-        let shortMarker: ClosedRange<TimeInterval> = 1_796...1_799
-        let capped = NextEpisodePolicy.countdown(remaining: 4, runtime: runtime, outroRange: shortMarker)
-        #expect(capped == NextEpisodeCountdown(remaining: 4, total: 4))
+    @Test func postCreditsSceneFitsTheAllowance() {
+        let episode: ClosedRange<TimeInterval> = 2_300...2_340
+        #expect(NextEpisodePolicy.endCredits(episode, runtime: 2_640) == episode)
+        let film: ClosedRange<TimeInterval> = 6_600...6_900
+        #expect(NextEpisodePolicy.endCredits(film, runtime: 7_600) == film)
+        #expect(NextEpisodePolicy.endCredits(film, runtime: 7_800) == nil)
+        #expect(NextEpisodePolicy.creditsTailAllowance(runtime: 2_640) == 300)
+        #expect(NextEpisodePolicy.creditsTailAllowance(runtime: 7_600) == 760)
     }
 
-    @Test func withoutMarkerRingWaitsForLastTenSeconds() {
-        #expect(NextEpisodePolicy.countdown(remaining: 30, runtime: runtime, outroRange: nil) == nil)
-        #expect(NextEpisodePolicy.countdown(remaining: 10, runtime: runtime, outroRange: nil)
-            == NextEpisodeCountdown(remaining: 10, total: 10))
-        #expect(NextEpisodePolicy.countdown(remaining: 4, runtime: runtime, outroRange: nil)
-            == NextEpisodeCountdown(remaining: 4, total: 10))
-        #expect(NextEpisodePolicy.countdown(remaining: 4, runtime: runtime, outroRange: nil)
-            == NextEpisodeCountdown(remaining: 4, total: 10))
-        let midFile: ClosedRange<TimeInterval> = 600...900
-        #expect(NextEpisodePolicy.countdown(remaining: 25, runtime: runtime, outroRange: midFile) == nil)
+    @Test func withoutRuntimeTheMarkerStands() {
+        let mid: ClosedRange<TimeInterval> = 1_260...1_320
+        #expect(NextEpisodePolicy.endCredits(mid, runtime: nil) == mid)
+        #expect(NextEpisodePolicy.endCredits(nil, runtime: 2_640) == nil)
     }
 
-    @Test func autoAdvanceUsesMarkerCountdownOrEndOfMedia() {
-        #expect(!NextEpisodePolicy.shouldAutoAdvance(remaining: 51, runtime: runtime, outroRange: marker))
-        #expect(NextEpisodePolicy.shouldAutoAdvance(remaining: 50, runtime: runtime, outroRange: marker))
-        #expect(!NextEpisodePolicy.shouldAutoAdvance(remaining: 1, runtime: runtime, outroRange: nil))
-        #expect(NextEpisodePolicy.shouldAutoAdvance(remaining: 0, runtime: runtime, outroRange: nil))
-        let shortMarker: ClosedRange<TimeInterval> = 1_796...1_799
-        #expect(!NextEpisodePolicy.shouldAutoAdvance(remaining: 1, runtime: runtime, outroRange: shortMarker))
-        #expect(NextEpisodePolicy.shouldAutoAdvance(remaining: 0, runtime: runtime, outroRange: shortMarker))
+    @Test func promptOpensAtMarkerOrStrictlyUnderThirtySecondsLeft() {
+        #expect(!NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: nil, sourceTime: 100, remainingSeconds: 45))
+        #expect(NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: nil, sourceTime: 100, remainingSeconds: 25))
+        #expect(!NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: nil, sourceTime: 100, remainingSeconds: 30))
+        #expect(!NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: 1_200, sourceTime: 1_199, remainingSeconds: 200))
+        #expect(NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: 1_200, sourceTime: 1_200, remainingSeconds: 200))
+        #expect(!NextEpisodePolicy.isInsideTriggerWindow(
+            outroStartSeconds: 1_200, sourceTime: 1_100, remainingSeconds: 10))
+    }
+
+    @Test func countdownStartsAtOutroOrWaitsForTheEnd() {
+        #expect(NextEpisodePolicy.effectiveAnchor(preferred: .outro, hasOutroMarker: false) == .end)
+        #expect(NextEpisodePolicy.effectiveAnchor(preferred: .outro, hasOutroMarker: true) == .outro)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .outro, lengthSeconds: 10, remainingSeconds: 60) == 10)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .outro, lengthSeconds: 10, remainingSeconds: 4) == 4)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .end, lengthSeconds: 10, remainingSeconds: 30) == nil)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .end, lengthSeconds: 10, remainingSeconds: 10) == 10)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .end, lengthSeconds: 10, remainingSeconds: 4.2) == 5)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .end, lengthSeconds: 0, remainingSeconds: 4) == nil)
+        #expect(NextEpisodePolicy.countdownStart(anchor: .end, lengthSeconds: 10, remainingSeconds: 0) == nil)
+    }
+
+    @Test func warmLeadIsTwoMinutesOnBothAnchors() {
+        #expect(!NextEpisodePolicy.shouldWarmSuccessor(
+            outroStartSeconds: nil, sourceTime: 1_000, remainingSeconds: 130))
+        #expect(NextEpisodePolicy.shouldWarmSuccessor(
+            outroStartSeconds: nil, sourceTime: 1_000, remainingSeconds: 110))
+        #expect(!NextEpisodePolicy.shouldWarmSuccessor(
+            outroStartSeconds: 1_200, sourceTime: 1_079, remainingSeconds: 500))
+        #expect(NextEpisodePolicy.shouldWarmSuccessor(
+            outroStartSeconds: 1_200, sourceTime: 1_080, remainingSeconds: 500))
     }
 
     @Test func ringTargetDepletesAndClamps() {

@@ -7,63 +7,75 @@ import Foundation
 
 /// Pure hold-to-scan seeking state machine.
 ///
-/// A hold starts a preview scan whose stage climbs every `stageInterval`. Release latches the scan
-/// at its current stage. While latched, a press in the same direction steps the stage up, and a
-/// press in the other direction steps it down or reverses at the bottom stage.
+/// Holding a direction starts the scan and climbs a stage every `scanStageHoldSeconds`. Release
+/// latches the scan at the stage it reached, so the scan keeps running hands-free. A press the same
+/// way steps up, a press the other way steps down and, from the bottom stage, turns the scan around.
 nonisolated struct SeekScan: Equatable, Sendable {
-    static let shortRates = [8, 32, 128]
-    static let longRates = [8, 32, 128, 256]
-    static let longTitleSeconds: TimeInterval = 90 * 60
-    static let stageInterval: TimeInterval = 1.5
-
     let rates: [Int]
+    private(set) var stage = 0
     private(set) var direction: Int
-    private(set) var stage: Int
-    private(set) var stageElapsed: TimeInterval = 0
-    private(set) var isLatched = false
+    private var holdBegan: ContinuousClock.Instant?
+    private var holdStartStage = 0
 
-    init(duration: TimeInterval, direction: Int) {
-        rates = duration >= Self.longTitleSeconds ? Self.longRates : Self.shortRates
+    init(rates: [Int], direction: Int, heldAt: ContinuousClock.Instant) {
+        self.rates = rates
         self.direction = direction < 0 ? -1 : 1
-        stage = 0
+        holdBegan = heldAt
+    }
+
+    init(duration: TimeInterval, direction: Int, heldAt: ContinuousClock.Instant) {
+        self.init(
+            rates: SeekReadout.scanRates(durationSeconds: duration),
+            direction: direction,
+            heldAt: heldAt
+        )
     }
 
     var rate: Int { rates[stage] }
+    var isHeld: Bool { holdBegan != nil }
 
-    /// Advances the scan by real elapsed time and returns the signed seconds to scrub.
-    mutating func advance(by delta: TimeInterval) -> TimeInterval {
-        guard delta > 0 else { return 0 }
-        if !isLatched, stage < rates.count - 1 {
-            stageElapsed += delta
-            while stageElapsed >= Self.stageInterval, stage < rates.count - 1 {
-                stageElapsed -= Self.stageInterval
-                stage += 1
-            }
+    /// A hold while the scan runs: the same way climbs on from where it stands, the other way turns
+    /// it around from the bottom stage.
+    mutating func hold(direction: Int, at now: ContinuousClock.Instant) {
+        let direction = direction < 0 ? -1 : 1
+        if direction != self.direction {
+            self.direction = direction
+            stage = 0
         }
-        return delta * Double(rate) * Double(direction)
+        holdBegan = now
+        holdStartStage = stage
     }
 
-    /// Release latches the current stage, so the scan keeps moving hands-free.
-    mutating func release() {
-        isLatched = true
-    }
-
-    /// Hold again after a latch: resume the preview climb from the current stage.
-    mutating func resumeHold() {
-        isLatched = false
-        stageElapsed = 0
+    /// Release latches the current stage after accounting for the last hold interval.
+    mutating func release(at now: ContinuousClock.Instant) {
+        tick(at: now)
+        holdBegan = nil
     }
 
     /// A latched arrow press: same way steps up, other way steps down or reverses at the bottom.
-    mutating func press(direction newDirection: Int) {
-        guard isLatched else { return }
-        let sign = newDirection < 0 ? -1 : 1
-        if sign == direction {
+    mutating func press(direction: Int, at now: ContinuousClock.Instant) {
+        tick(at: now)
+        if (direction < 0 ? -1 : 1) == self.direction {
             stage = min(stage + 1, rates.count - 1)
         } else if stage > 0 {
             stage -= 1
         } else {
-            direction = sign
+            self.direction = -self.direction
         }
+        if holdBegan != nil {
+            holdBegan = now
+            holdStartStage = stage
+        }
+    }
+
+    mutating func tick(at now: ContinuousClock.Instant) {
+        guard let holdBegan else { return }
+        let climbed = Int(holdBegan.duration(to: now) / .seconds(SeekReadout.scanStageHoldSeconds))
+        stage = min(rates.count - 1, holdStartStage + climbed)
+    }
+
+    /// Signed seconds to move for real elapsed time, at the current rate and direction.
+    func movement(elapsed: TimeInterval) -> TimeInterval {
+        elapsed * Double(rate) * Double(direction)
     }
 }

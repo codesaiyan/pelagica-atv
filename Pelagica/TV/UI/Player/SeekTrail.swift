@@ -29,16 +29,8 @@ struct SeekTrail: View {
     nonisolated static func opacity(for readout: SeekReadout?) -> Double? {
         switch readout {
         case .press: return 0.3
-        case .hold(let rate, _): return 0.15 + 0.35 * holdStageFraction(rate)
+        case .hold(let rate, _): return 0.15 + 0.35 * SeekReadout.holdStageFraction(rate)
         case nil: return nil
         }
-    }
-
-    /// Spread of scan rates, so a faster scan draws a stronger trail.
-    nonisolated static let scanRates = [8, 32, 128, 256]
-
-    nonisolated static func holdStageFraction(_ rate: Int) -> Double {
-        guard let index = scanRates.lastIndex(where: { $0 <= rate }) else { return 0 }
-        return Double(index) / Double(max(1, scanRates.count - 1))
     }
 }
