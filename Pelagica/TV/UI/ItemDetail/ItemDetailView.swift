@@ -58,9 +58,20 @@ struct ItemDetailView: View {
                     }
 
                     if model.localTrailers.count > 1 {
-                        ItemTrailersSection(
-                            trailers: model.localTrailers,
-                            onPlayTrailer: model.startPlayback
+                        ItemVideosSection(
+                            title: i18n.t("item:trailers"),
+                            videos: model.localTrailers,
+                            onPlay: model.startPlayback
+                        )
+                    }
+
+                    if !model.extras.isEmpty {
+                        ItemVideosSection(
+                            title: i18n.t("item:extras"),
+                            videos: model.extras,
+                            detailText: Extras.detailText(for:),
+                            imageSource: { ItemImages.extra($0, parent: model.item) },
+                            onPlay: model.startPlayback
                         )
                     }
                     

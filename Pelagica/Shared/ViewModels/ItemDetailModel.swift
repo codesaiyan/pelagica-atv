@@ -29,6 +29,7 @@ final class ItemDetailModel: ObservableObject {
 
     @Published var playbackTarget: PlaybackTarget?
     @Published private(set) var localTrailers: [BaseItemDto] = []
+    @Published private(set) var extras: [BaseItemDto] = []
 
     private let themeSong = ThemeSongPlayer()
 
@@ -59,6 +60,7 @@ final class ItemDetailModel: ObservableObject {
             await themeSong.play(for: item, appState: appState)
         }
         await loadLocalTrailers()
+        await loadExtras()
         await loadSimilarItems()
         await loadSeerrRecommendations()
         if item.type == .series {
@@ -78,6 +80,9 @@ final class ItemDetailModel: ObservableObject {
     /// Refreshes progress after the player closes.
     func playbackEnded() async {
         await loadFullItem()
+        if !extras.isEmpty {
+            await loadExtras()
+        }
         if item.type == .series {
             await loadNextEpisode()
             if let selectedSeasonID {
@@ -292,6 +297,16 @@ final class ItemDetailModel: ObservableObject {
             localTrailers = trailers
         } catch {
             // Just leave trailers empty
+        }
+    }
+
+    private func loadExtras() async {
+        guard let client, let id = item.id else { return }
+        do {
+            let features = try await client.send(Paths.getSpecialFeatures(itemID: id, userID: userID)).value
+            extras = Extras.sorted(features)
+        } catch {
+            // The extras row just won't show
         }
     }
 

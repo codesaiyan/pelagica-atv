@@ -1,34 +1,41 @@
 //
-//  ItemTrailersSection.swift
+//  ItemVideosSection.swift
 //  Pelagica
 //
 
 import JellyfinAPI
 import SwiftUI
 
-struct ItemTrailersSection: View {
-    let trailers: [BaseItemDto]
-    let onPlayTrailer: (BaseItemDto) -> Void
-    
+/// A row of playable videos on a detail page: local trailers or extras.
+struct ItemVideosSection: View {
+    let title: String
+    let videos: [BaseItemDto]
+    var detailText: ((BaseItemDto) -> String)?
+    var imageSource: ((BaseItemDto) -> ItemImages.Source?)?
+    let onPlay: (BaseItemDto) -> Void
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(i18n.t("item:trailers"))
+            Text(title)
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 90)
             
-            trailersRow
+            videosRow
                 .focusSection()
         }
     }
     
-    private var trailersRow: some View {
+    private var videosRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 32) {
-                ForEach(trailers, id: \.id) { trailer in
-                    TrailerCard(
-                        trailer: trailer,
-                        onPlay: onPlayTrailer,
+                ForEach(videos, id: \.id) { video in
+                    VideoCard(
+                        video: video,
+                        detailText: detailText?(video),
+                        imageSource: imageSource?(video) ?? ItemImages.primary(video),
+                        showsDuration: detailText == nil,
+                        onPlay: onPlay
                     )
                 }
             }
@@ -38,9 +45,12 @@ struct ItemTrailersSection: View {
     }
 }
 
-private struct TrailerCard: View {
+private struct VideoCard: View {
     @EnvironmentObject private var appState: AppState
-    let trailer: BaseItemDto
+    let video: BaseItemDto
+    let detailText: String?
+    let imageSource: ItemImages.Source?
+    let showsDuration: Bool
     var onPlay: (BaseItemDto) -> Void
     
     private let cardWidth: CGFloat = 420
@@ -49,16 +59,25 @@ private struct TrailerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Button {
-                onPlay(trailer)
+                onPlay(video)
             } label: {
                 thumbnail
             }
             .buttonStyle(.card)
             
-            Text(trailer.name ?? i18n.t("item:unknown_item"))
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(video.name ?? i18n.t("item:unknown_item"))
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                if let detailText, !detailText.isEmpty {
+                    Text(detailText)
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
         }
         .frame(width: cardWidth, alignment: .leading)
     }
@@ -84,7 +103,7 @@ private struct TrailerCard: View {
                 }
             }
             
-            if let durationText {
+            if showsDuration, let durationText {
                 Text(durationText)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
@@ -100,7 +119,7 @@ private struct TrailerCard: View {
     }
     
     private var durationText: String? {
-        guard let ticks = trailer.runTimeTicks else { return nil }
+        guard let ticks = video.runTimeTicks else { return nil }
         let minutes = Int(Double(ticks) / 600_000_000)
         return "\(minutes)m"
     }
@@ -112,13 +131,7 @@ private struct TrailerCard: View {
     }
     
     private var imageURL: URL? {
-        guard let id = trailer.id, let client = appState.client else { return nil }
-        let request = Paths.getItemImage(
-            itemID: id,
-            imageType: ImageType.primary.rawValue,
-            parameters: .init(width: 840, height: 473, tag: trailer.imageTags?["Primary"])
-        )
-        return client.url(with: request, queryAPIKey: true)
+        ItemImages.url(imageSource, client: appState.client, width: 840, height: 473)
     }
     
     private func isFailure(_ phase: AsyncImagePhase) -> Bool {

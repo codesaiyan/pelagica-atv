@@ -56,6 +56,20 @@ struct ItemDetailView: View {
                     }
                 }
 
+                if !model.extras.isEmpty {
+                    Shelf(title: i18n.t("item:extras")) {
+                        ForEach(model.extras, id: \.id) { extra in
+                            LandscapeCard(
+                                item: extra,
+                                detailText: Extras.detailText(for: extra),
+                                imageSource: ItemImages.extra(extra, parent: item)
+                            ) {
+                                model.startPlayback(for: extra)
+                            }
+                        }
+                    }
+                }
+
                 if let people = item.people, !people.isEmpty {
                     Shelf(title: i18n.t("item:cast_and_crew")) {
                         ForEach(people, id: \.id) { person in

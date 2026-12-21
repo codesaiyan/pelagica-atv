@@ -69,6 +69,7 @@ struct LandscapeCard: View {
     var detailText: String?
     var playsOnTap = false
     var useSeriesImage = false
+    var imageSource: ItemImages.Source?
     /// `nil` fills the available width, for grids.
     var width: CGFloat? = 260
     var onTap: (() -> Void)?
@@ -138,7 +139,7 @@ struct LandscapeCard: View {
 
     private var imageURL: URL? {
         let pixelWidth = Int(((scaledWidth ?? 480) * displayScale).rounded())
-        let source = (useSeriesImage ? ItemImages.seriesLandscape(item) : nil) ?? ItemImages.landscape(item)
+        let source = imageSource ?? (useSeriesImage ? ItemImages.seriesLandscape(item) : nil) ?? ItemImages.landscape(item)
         return ItemImages.url(source, client: appState.client, width: pixelWidth, height: pixelWidth * 9 / 16)
     }
 }
