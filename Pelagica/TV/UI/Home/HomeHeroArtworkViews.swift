@@ -13,10 +13,20 @@ import SwiftUI
 
 /// Builds the hero artwork URLs so the views and the prefetcher use the same requests.
 enum HomeHeroArtwork {
+    /// Box sets have no backdrop image, so the browsing hero shows their primary
+    /// image as the backdrop fallback.
+    static func backdropSource(for item: BaseItemDto) -> ItemImages.Source? {
+        if let backdrop = ItemImages.backdropLandscape(item) { return backdrop }
+        guard item.type == .boxSet,
+              let id = item.id,
+              let tag = item.imageTags?["Primary"] else { return nil }
+        return ItemImages.Source(itemID: id, type: .primary, tag: tag)
+    }
+
     static func backdropURL(for item: BaseItemDto?, client: JellyfinClient?) -> URL? {
         guard let item, let client else { return nil }
         return ItemImages.url(
-            ItemImages.backdropLandscape(item),
+            backdropSource(for: item),
             client: client,
             width: 1920,
             height: 1080
