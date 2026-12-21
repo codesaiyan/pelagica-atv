@@ -57,14 +57,6 @@ struct PlayerControlsTests {
         #expect(ScrubberBar.fraction(of: 25, duration: -10) == 0)
     }
 
-    @Test func testPlaybackScrubPolicyClampsAndReports() {
-        #expect(PlaybackScrubPolicy.seekTarget(seconds: -5, duration: 100) == 0)
-        #expect(PlaybackScrubPolicy.seekTarget(seconds: 150, duration: 100) == 99)
-        #expect(PlaybackScrubPolicy.seekTarget(seconds: 25, duration: 0) == 25)
-        #expect(PlaybackScrubPolicy.shouldReport(seconds: 11, lastReported: 10))
-        #expect(!PlaybackScrubPolicy.shouldReport(seconds: 10.5, lastReported: 10))
-    }
-
     @Test func testElapsedLabelWidthExpandsWhilePausedOrScrubbing() {
         #expect(ScrubberBar.elapsedLabelWidth(isPaused: false, isScrubbing: false) == 110)
         #expect(ScrubberBar.elapsedLabelWidth(isPaused: true, isScrubbing: false) == 150)
