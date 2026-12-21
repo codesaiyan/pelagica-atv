@@ -10,7 +10,7 @@
 import JellyfinAPI
 import SwiftUI
 
-nonisolated enum PelagicaTheme {
+enum PelagicaTheme {
     // MARK: - Screen
 
     /// Horizontal edge inset, added to the tvOS safe area. The home aligns to

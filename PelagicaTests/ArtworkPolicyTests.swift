@@ -6,6 +6,9 @@ import Testing
 
 @Suite("Artwork policy")
 struct ArtworkPolicyTests {
+    private let posterAspectRatio: CGFloat = 2.0 / 3.0
+    private let landscapeAspectRatio: CGFloat = 16.0 / 9.0
+
     private func makeClient() -> JellyfinClient {
         JellyfinClient(configuration: .init(
             url: URL(string: "https://example.test")!,
@@ -27,7 +30,8 @@ struct ArtworkPolicyTests {
             for: movie,
             client: client,
             width: 100,
-            displayScale: 2
+            displayScale: 2,
+            aspectRatio: posterAspectRatio
         ))
         let posterText = poster.absoluteString
         #expect(posterText.contains("/Items/movie-1/Images/Primary"))
@@ -39,26 +43,45 @@ struct ArtworkPolicyTests {
             for: movie,
             client: client,
             width: 320,
-            displayScale: 2
+            displayScale: 2,
+            aspectRatio: landscapeAspectRatio
         ))
         let landscapeText = landscape.absoluteString
         #expect(landscapeText.contains("/Items/movie-1/Images/Backdrop"))
         #expect(landscapeText.contains("fillWidth=640"))
-        #expect(CardArtworkPolicy.posterURL(for: movie, client: nil, width: 100, displayScale: 2) == nil)
-        #expect(CardArtworkPolicy.landscapeURL(for: movie, client: nil, width: 320, displayScale: 2) == nil)
+        #expect(CardArtworkPolicy.posterURL(
+            for: movie, client: nil, width: 100, displayScale: 2,
+            aspectRatio: posterAspectRatio
+        ) == nil)
+        #expect(CardArtworkPolicy.landscapeURL(
+            for: movie, client: nil, width: 320, displayScale: 2,
+            aspectRatio: landscapeAspectRatio
+        ) == nil)
     }
 
     @Test func cardArtworkPolicyHandlesMissingIDsAndTags() {
         let client = makeClient()
         let noID = BaseItemDto(name: "No ID", type: .movie)
-        #expect(CardArtworkPolicy.posterURL(for: noID, client: client, width: 100, displayScale: 1) == nil)
-        #expect(CardArtworkPolicy.landscapeURL(for: noID, client: client, width: 100, displayScale: 1) == nil)
+        #expect(CardArtworkPolicy.posterURL(
+            for: noID, client: client, width: 100, displayScale: 1,
+            aspectRatio: posterAspectRatio
+        ) == nil)
+        #expect(CardArtworkPolicy.landscapeURL(
+            for: noID, client: client, width: 100, displayScale: 1,
+            aspectRatio: landscapeAspectRatio
+        ) == nil)
 
         let movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
-        let poster = CardArtworkPolicy.posterURL(for: movie, client: client, width: 100, displayScale: 1)
+        let poster = CardArtworkPolicy.posterURL(
+            for: movie, client: client, width: 100, displayScale: 1,
+            aspectRatio: posterAspectRatio
+        )
         #expect(poster?.absoluteString.contains("/Items/movie-1/Images/Primary") == true)
         #expect(poster?.absoluteString.contains("tag=") == false)
-        #expect(CardArtworkPolicy.landscapeURL(for: movie, client: client, width: 100, displayScale: 1) == nil)
+        #expect(CardArtworkPolicy.landscapeURL(
+            for: movie, client: client, width: 100, displayScale: 1,
+            aspectRatio: landscapeAspectRatio
+        ) == nil)
     }
 
     @Test func cardArtworkPolicyUsesParentBackdropForEpisodes() throws {
@@ -69,7 +92,8 @@ struct ArtworkPolicyTests {
             for: episode,
             client: makeClient(),
             width: 100,
-            displayScale: 1.5
+            displayScale: 1.5,
+            aspectRatio: landscapeAspectRatio
         ))
         let text = url.absoluteString
         #expect(text.contains("/Items/series-1/Images/Backdrop"))
@@ -88,7 +112,8 @@ struct ArtworkPolicyTests {
             for: movie,
             client: client,
             width: 100,
-            displayScale: 1.5
+            displayScale: 1.5,
+            aspectRatio: posterAspectRatio
         ))
         #expect(poster.absoluteString.contains("maxWidth=160"))
         #expect(poster.absoluteString.contains("maxHeight=240"))
@@ -97,7 +122,8 @@ struct ArtworkPolicyTests {
             for: movie,
             client: client,
             width: 100,
-            displayScale: 1.5
+            displayScale: 1.5,
+            aspectRatio: landscapeAspectRatio
         ))
         #expect(landscape.absoluteString.contains("fillWidth=150"))
         #expect(landscape.absoluteString.contains("fillHeight=84"))

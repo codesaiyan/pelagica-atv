@@ -52,7 +52,8 @@ struct PosterCardArtwork: View {
             for: item,
             client: client,
             width: width,
-            displayScale: displayScale
+            displayScale: displayScale,
+            aspectRatio: PelagicaTheme.posterAspectRatio
         )
     }
 }

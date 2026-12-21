@@ -13,10 +13,11 @@ nonisolated enum CardArtworkPolicy {
         for item: BaseItemDto,
         client: JellyfinClient?,
         width: CGFloat,
-        displayScale: CGFloat
+        displayScale: CGFloat,
+        aspectRatio: CGFloat
     ) -> URL? {
         guard let client else { return nil }
-        let height = width / PelagicaTheme.posterAspectRatio
+        let height = width / aspectRatio
         let pixelWidth = Int((width * displayScale).rounded())
         let pixelHeight = Int((height * displayScale).rounded())
         return ArtworkURL.card(
@@ -31,10 +32,11 @@ nonisolated enum CardArtworkPolicy {
         for item: BaseItemDto,
         client: JellyfinClient?,
         width: CGFloat,
-        displayScale: CGFloat
+        displayScale: CGFloat,
+        aspectRatio: CGFloat
     ) -> URL? {
         guard let client else { return nil }
-        let height = width / PelagicaTheme.landscapeAspectRatio
+        let height = width / aspectRatio
         let pixelWidth = Int((width * displayScale).rounded())
         let pixelHeight = Int((height * displayScale).rounded())
         return ItemImages.url(
