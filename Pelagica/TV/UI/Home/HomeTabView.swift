@@ -115,10 +115,15 @@ struct HomeTabView: View {
         }
         .onDisappear {
             isOnScreen = false
+            showcasePrefetcher.stopPrefetching()
             navigationCoordinator.homePath = NavigationPath()
+        }
+        .onChange(of: appState.remoteControl.isPlaying) { _, isPlaying in
+            showcasePrefetcher.isPaused = isPlaying
         }
         .task {
             model.bind(appState: appState)
+            showcasePrefetcher.isPaused = appState.remoteControl.isPlaying
             await model.loadHome()
             prefetchShowcaseArtwork()
         }

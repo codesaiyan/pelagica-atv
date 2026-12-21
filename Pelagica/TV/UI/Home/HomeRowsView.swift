@@ -65,10 +65,17 @@ struct HomeRowsView: View {
             screenOrigin = $0
         }
         .task(id: rows.map(\.id)) {
+            focusPrefetcher.isPaused = appState.remoteControl.isPlaying
             prefetchFirstRowArtwork()
         }
         .task(id: focusedCard) {
             await updateGuardRelease()
+        }
+        .onChange(of: appState.remoteControl.isPlaying) { _, isPlaying in
+            focusPrefetcher.isPaused = isPlaying
+        }
+        .onDisappear {
+            focusPrefetcher.stopPrefetching()
         }
     }
 

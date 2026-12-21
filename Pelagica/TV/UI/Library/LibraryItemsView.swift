@@ -80,6 +80,9 @@ struct LibraryItemsView: View {
             model.displayScale = displayScale
             await model.reload()
         }
+        .onChange(of: appState.remoteControl.isPlaying) { _, isPlaying in
+            model.setPlayerActive(isPlaying)
+        }
         .onDisappear {
             model.cancelLoading()
         }

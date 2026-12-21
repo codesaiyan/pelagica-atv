@@ -66,6 +66,7 @@ final class LibraryItemsModel {
 
     func bind(appState: AppState) {
         self.appState = appState
+        artworkPrefetcher.isPaused = appState.remoteControl.isPlaying
     }
 
     /// A full page means there may be more. The server is not asked to count the library: that
@@ -123,6 +124,7 @@ final class LibraryItemsModel {
         loadTask?.cancel()
         loadTask = nil
         isLoadingMore = false
+        artworkPrefetcher.stopPrefetching()
     }
 
     nonisolated private struct CachedPage: Codable {
@@ -304,6 +306,11 @@ final class LibraryItemsModel {
 
 @MainActor
 extension LibraryItemsModel {
+
+    /// Pauses prefetching while the player is open so playback gets the network and CPU.
+    func setPlayerActive(_ isPlaying: Bool) {
+        artworkPrefetcher.isPaused = isPlaying
+    }
 
     private func applyLocalPage(
         _ page: MirrorLibraryPage,
