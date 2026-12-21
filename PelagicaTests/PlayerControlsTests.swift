@@ -82,17 +82,20 @@ struct PlayerControlsTests {
         #expect(!PlayerChipFace.playbackInfo(isOpen: false).isNoted)
     }
 
-    @Test func testTransportReadoutPrefersHoldThenBurst() {
+    @Test func testTransportReadoutPrefersScanThenBurst() {
         let burst = PlayerTransportReadout.PressBurst(direction: 1, count: 1).adding(direction: 1)
         #expect(burst.count == 2)
         #expect(PlayerTransportReadout.readout(
-            holdDirection: nil, holdStepSeconds: 0, burst: burst, jumpSeconds: 10
+            scan: nil, burst: burst, jumpSeconds: 10
         ) == .press(seconds: 10, count: 2, direction: 1))
+        var scan = SeekScan(duration: 1_800, direction: -1)
+        _ = scan.advance(by: 1.5)
+        #expect(scan.rate == 32)
         #expect(PlayerTransportReadout.readout(
-            holdDirection: .left, holdStepSeconds: 30, burst: burst, jumpSeconds: 10
-        ) == .press(seconds: 30, count: 1, direction: -1))
+            scan: scan, burst: burst, jumpSeconds: 10
+        ) == .hold(rate: 32, direction: -1))
         #expect(PlayerTransportReadout.readout(
-            holdDirection: nil, holdStepSeconds: 0, burst: nil, jumpSeconds: 10
+            scan: nil, burst: nil, jumpSeconds: 10
         ) == nil)
         #expect(PlayerTransportReadout.PressBurst(direction: 1, count: 3).adding(direction: -1)
             == PlayerTransportReadout.PressBurst(direction: -1, count: 1))

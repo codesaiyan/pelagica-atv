@@ -32,6 +32,8 @@ extension PlayerControlsOverlay {
 
     func handleTouchScrub(_ event: TouchpadScrubDetector.Event) {
         touchScrubActivity = .now
+        // A swipe takes over the scrub position and cancels any scan without resetting it.
+        scan = nil
         switch event {
         case .began:
             isTouchScrubbing = true
@@ -47,6 +49,55 @@ extension PlayerControlsOverlay {
     func skipActiveSegment() {
         guard let activeSkipSegment else { return }
         controller.seek(to: activeSkipSegment.endSeconds)
+    }
+
+    // MARK: Seek scan
+
+    func handleHoldDirection(_ direction: MoveCommandDirection?) {
+        guard let direction else {
+            scan?.release()
+            return
+        }
+        let sign = direction == .left ? -1 : 1
+        if var current = scan {
+            current.resumeHold()
+            scan = current
+        } else {
+            scan = SeekScan(duration: controller.durationSeconds, direction: sign)
+            controller.scrub(by: 0)
+        }
+        showControls()
+    }
+
+    func handleScanPress(direction: Int) {
+        guard var current = scan else { return }
+        current.press(direction: direction)
+        scan = current
+        showControls()
+    }
+
+    func handleScrubberSelect() {
+        if scan != nil || controller.isScrubbing {
+            finishScan(commit: true)
+        } else if controlsVisible {
+            controller.togglePlayPause()
+        }
+        showControls()
+    }
+
+    func finishScan(commit: Bool) {
+        scan = nil
+        if commit {
+            controller.commitScrub()
+        } else {
+            controller.cancelScrub()
+        }
+        showControls()
+    }
+
+    static func seconds(in duration: Duration) -> TimeInterval {
+        let components = duration.components
+        return TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
     }
 
     // MARK: Track panel

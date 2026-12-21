@@ -27,7 +27,7 @@ struct SeekReadoutView: View {
                 HStack(spacing: LayoutSpacing.tight) {
                     Image(systemName: direction < 0 ? "chevron.left.2" : "chevron.right.2")
                         .font(.playerReadout)
-                    Text(verbatim: "\(rate)x")
+                    Text(verbatim: SeekReadout.holdRateText(rate))
                         .font(.playerReadout)
                         .monospacedDigit()
                 }

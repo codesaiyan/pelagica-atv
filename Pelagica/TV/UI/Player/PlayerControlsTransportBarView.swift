@@ -12,8 +12,7 @@ struct PlayerControlsTransportBarView: View {
     let controller: PlayerEngineController
     let trickplay: TrickplayProvider?
     let controlsVisible: Bool
-    let holdDirection: MoveCommandDirection?
-    let holdStepSeconds: TimeInterval
+    let scan: SeekScan?
     let audioStreams: [MediaStream]
     let selectedAudioIndex: Int?
     let subtitleStreams: [MediaStream]
@@ -27,6 +26,8 @@ struct PlayerControlsTransportBarView: View {
     let showControls: () -> Void
     let onTogglePanel: (PlayerControlsOverlay.TrackPanel) -> Void
     let onSkipSegment: () -> Void
+    let onScrubberSelect: () -> Void
+    let onScanPress: (Int) -> Void
 
     @State private var burst: PlayerTransportReadout.PressBurst?
     @State private var burstGeneration = 0
@@ -35,8 +36,7 @@ struct PlayerControlsTransportBarView: View {
 
     var body: some View {
         let readout = PlayerTransportReadout.readout(
-            holdDirection: holdDirection,
-            holdStepSeconds: holdStepSeconds,
+            scan: scan,
             burst: burst,
             jumpSeconds: PlayerControlsOverlay.jumpSeconds
         )
@@ -87,11 +87,7 @@ struct PlayerControlsTransportBarView: View {
                 .transition(.opacity)
             }
             Button {
-                if controller.isScrubbing {
-                    controller.commitScrub()
-                } else if controlsVisible {
-                    controller.togglePlayPause()
-                }
+                onScrubberSelect()
                 showControls()
             } label: {
                 ScrubberBar(
@@ -109,17 +105,25 @@ struct PlayerControlsTransportBarView: View {
                 guard !isSwipeMoveCommand() else { return }
                 switch direction {
                 case .left:
-                    handleMove(.left, seconds: -PlayerControlsOverlay.jumpSeconds)
+                    if scan != nil {
+                        onScanPress(-1)
+                    } else {
+                        handleMove(.left, seconds: -PlayerControlsOverlay.jumpSeconds)
+                    }
                 case .right:
-                    handleMove(.right, seconds: PlayerControlsOverlay.jumpSeconds)
+                    if scan != nil {
+                        onScanPress(1)
+                    } else {
+                        handleMove(.right, seconds: PlayerControlsOverlay.jumpSeconds)
+                    }
                 default:
                     break
                 }
                 showControls()
             }
         }
-        .onChange(of: holdDirection) { _, direction in
-            guard direction != nil else { return }
+        .onChange(of: scan != nil) { _, active in
+            guard active else { return }
             burst = nil
             burstGeneration += 1
         }

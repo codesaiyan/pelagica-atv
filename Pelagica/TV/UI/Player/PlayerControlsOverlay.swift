@@ -59,8 +59,7 @@ struct PlayerControlsOverlay: View {
     @State var activeSkipSegment: ActiveSkipSegment?
     @State var openPanel: TrackPanel?
     @State var scrubGeneration = 0
-    @State var holdDirection: MoveCommandDirection?
-    @State var holdStepSeconds: TimeInterval = 0
+    @State var scan: SeekScan?
     @State var showsPlaybackInfo = false
     @State var touchScrubActivity: ContinuousClock.Instant?
     @State var isTouchScrubbing = false
@@ -70,7 +69,7 @@ struct PlayerControlsOverlay: View {
     static let autoHideDelay: Duration = .seconds(3)
     /// How long the scrub position rests before it's committed
     static let scrubCommitDelay: Duration = .seconds(0.8)
-    static let holdTickInterval: Duration = .milliseconds(200)
+    static let holdTickInterval: Duration = .milliseconds(80)
     static let swipeMoveCommandGrace: Duration = .milliseconds(400)
 
     static let controlScrimStops: [Gradient.Stop] = [
@@ -85,15 +84,6 @@ struct PlayerControlsOverlay: View {
     ]
     static let controlScrimHeightFraction: CGFloat = 0.34
     static let titleScrimHeightFraction: CGFloat = 0.22
-
-    /// Seconds to move per tick while an arrow is held, speeding up the longer it's held.
-    static func holdStep(after held: Duration) -> TimeInterval {
-        switch held {
-        case ..<Duration.seconds(1.5): return 10
-        case ..<Duration.seconds(3.5): return 30
-        default: return 60
-        }
-    }
 
     var body: some View {
         ZStack {
@@ -134,8 +124,7 @@ struct PlayerControlsOverlay: View {
                     controller: controller,
                     trickplay: trickplay,
                     controlsVisible: controlsVisible,
-                    holdDirection: holdDirection,
-                    holdStepSeconds: holdStepSeconds,
+                    scan: scan,
                     audioStreams: audioStreams,
                     selectedAudioIndex: selectedAudioIndex,
                     subtitleStreams: subtitleStreams,
@@ -148,7 +137,9 @@ struct PlayerControlsOverlay: View {
                     isSwipeMoveCommand: { isSwipeMoveCommand },
                     showControls: { showControls() },
                     onTogglePanel: { togglePanel($0) },
-                    onSkipSegment: { skipActiveSegment() }
+                    onSkipSegment: { skipActiveSegment() },
+                    onScrubberSelect: { handleScrubberSelect() },
+                    onScanPress: { handleScanPress(direction: $0) }
                 )
                 .disabled(openPanel != nil)
             }
@@ -185,14 +176,16 @@ struct PlayerControlsOverlay: View {
         .animation(.easeInOut(duration: 0.2), value: showsPlaybackInfo)
         .animation(.easeInOut(duration: 0.25), value: activeSkipSegment)
         .onPlayPauseCommand {
-            controller.commitScrub()
-            controller.togglePlayPause()
-            showControls()
+            if scan != nil || controller.isScrubbing {
+                finishScan(commit: true)
+            } else {
+                controller.togglePlayPause()
+                showControls()
+            }
         }
         .onExitCommand {
-            if controller.isScrubbing {
-                controller.cancelScrub()
-                showControls()
+            if scan != nil || controller.isScrubbing {
+                finishScan(commit: false)
             } else if let openPanel {
                 closePanel(openPanel)
             } else if controlsVisible {
@@ -237,25 +230,26 @@ struct PlayerControlsOverlay: View {
             controlsVisible = false
         }
         .background {
-            DirectionalHoldDetector(isEnabled: focusedField == .scrubber) { holdDirection = $0 }
+            DirectionalHoldDetector(isEnabled: focusedField == .scrubber) { direction in
+                handleHoldDirection(direction)
+            }
         }
         .background {
             TouchpadScrubDetector(isEnabled: focusedField == .scrubber, onEvent: handleTouchScrub)
         }
-        .task(id: holdDirection) {
-            guard let holdDirection else {
-                holdStepSeconds = 0
-                return
-            }
-            let sign: TimeInterval = holdDirection == .left ? -1 : 1
-            let start = ContinuousClock.now
+        .task(id: scan != nil) {
+            guard scan != nil else { return }
+            var last = ContinuousClock.now
             while !Task.isCancelled {
-                let step = Self.holdStep(after: .now - start)
-                controller.scrub(by: sign * step)
-                holdStepSeconds = step
-                scrubGeneration += 1
-                showControls()
                 try? await Task.sleep(for: Self.holdTickInterval)
+                guard !Task.isCancelled, var current = scan else { return }
+                let now = ContinuousClock.now
+                let delta = Self.seconds(in: last.duration(to: now))
+                last = now
+                let movement = current.advance(by: delta)
+                scan = current
+                controller.scrub(by: movement)
+                showControls()
             }
         }
         .task(id: scrubGeneration) {

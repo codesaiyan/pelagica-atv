@@ -24,4 +24,9 @@ nonisolated enum SeekReadout: Equatable, Sendable {
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
         return (direction < 0 ? "\u{2212}" : "+") + total
     }
+
+    /// Label for a held scan rate, such as `32x`.
+    static func holdRateText(_ rate: Int) -> String {
+        "\(rate)x"
+    }
 }
