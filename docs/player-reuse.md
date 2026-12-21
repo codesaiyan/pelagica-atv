@@ -165,8 +165,8 @@ Pelagica uses SwiftUI focus instead of the Sodalite UIKit host cursor. Sodalite'
 Adaptations:
 
 - Pelagica's accent is white, not Sodalite's orange, so the focused chip, playhead, and knob are white with black chip text.
-- Pelagica has no live TV, PiP, speed, chapters, episode picker, upscaling, subtitle search, or secondary subtitles in the player. Those chips stay out of scope.
-- Pelagica has no buffered-ahead layer on the timeline yet. The engine exposes `bufferedPosition`, but no observed value reaches the view.
+- Pelagica has no live TV, PiP, speed, chapters, episode picker, upscaling, or picture mode in the player. Those stay out of scope or are deferred.
+- Buffered-ahead segment in the timeline is implemented. Online subtitle search and hold-to-delete are still deferred.
 - The skip action is a chip while the transport is visible and a focusable floating pill while hidden, so Select still triggers it.
 - Menu/Back handling stays with Pelagica's existing `onExitCommand` flow.
 - Pure logic (`SkipGlyph`, `SeekReadout`, `PlayerChipFace`, `PlayerTransportReadout`) is written as value types and pure functions.
@@ -192,21 +192,39 @@ Sodalite's player UI used UIKit for reasons that do not apply to Pelagica:
 
 ### Remaining gaps
 
-- Buffered-ahead segment in the timeline.
-- End time in the time row.
-- Hold scan-rate ladder and readout; seek trail weight by scan rate.
-- Restart chip.
-- Next-episode chip, prompt, and countdown ring in the transport (Pelagica auto-advances at the end).
-- Subtitle menu extras: secondary subtitle, online subtitle search, hold-to-delete for external tracks.
+- Online subtitle search (`Search online...`) and hold-to-delete for external subtitle tracks.
 - Picture mode picker chip.
-- Movie production year on the second title line.
+- Next-episode chip, prompt, and countdown ring in the transport (Pelagica auto-advances at the end). The pure `NextEpisodePolicy` helper is implemented; the UI is not.
 - Optional device polish (focus movement order between chips and timeline).
+- Full side-by-side review of slices 1-4 against `~/code/Sodalite` (started, not finished).
 
 See "Deferred port plan" below for the implementation plan for these gaps.
 
 ## Deferred port plan
 
-Status: planned only. Do not implement until the user gives the command. No code changes have been made for this slice.
+Status: in progress. Last update: 2026-12-21.
+
+### Progress
+
+Completed and committed:
+
+- Slice 1: pure helpers and tests: `PlaybackEndEstimate`, `PlaybackBufferPolicy`, `NextEpisodePolicy`/`NextEpisodeCountdown`, `PlayerTitleLines` (`3f5f425`).
+- Slice 2: end time, buffered timeline segment, movie year on the title line (`28ad0e4`).
+- Slice 3: hold scan rate ladder, latch, readout, and seek trail opacity (`0f40e7d`).
+- Slice 4: restart chip and focus order (`9356285`).
+- Sodalite alignment for slices 1-4 rules and scan timing (`3353c9c`).
+- Slice 5: secondary subtitles: candidates, conflict handling, sidecar selection, cue overlay, pinned menu header and submenu (`a3f4b03`).
+
+Checks: focused Swift Testing suites pass for the added and changed logic; SwiftLint has 0 violations on changed files. The UI has not been viewed in the simulator.
+
+Remaining slices, in order:
+
+1. Slice 6: online subtitle search (`Search online...`) and hold-to-delete for external subtitle tracks. `~/code/Sodalite` is the reference. Code not started.
+2. Slice 7: picture mode picker chip.
+3. Slice 8: Next Episode chip, prompt, and countdown ring. The pure policy helper is already in place.
+4. Optional device polish: focus movement order between chips and timeline.
+
+The detailed plan below is kept for reference.
 
 Visual rule: the player UI must look exactly like Sodalite. Match Sodalite's layout, spacing, sizes, materials, colors, icons, labels, focus look, animations, and states. Do not invent a new look. The only exception is Pelagica's accent color, which stays white with black text on focused chips, as recorded below.
 
@@ -362,4 +380,4 @@ After changes: regenerate the project, build, run focused unit tests, lint, inst
 
 ## Status
 
-Player skin port implemented in SwiftUI. Build and tests run after the change. No player playback logic was changed. Deferred port plan recorded above; no code written for it yet.
+Player skin port implemented in SwiftUI. Deferred port slices 1-5 are committed. Slice 6 (online subtitle search and hold-to-delete) is next and not started. See "Progress" above for commits and remaining work.
