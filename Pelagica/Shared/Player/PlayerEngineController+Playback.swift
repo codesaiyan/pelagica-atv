@@ -11,6 +11,37 @@ import Nuke
 
 extension PlayerEngineController {
 
+    func resetForLoad(
+        startSeconds: TimeInterval,
+        knownDurationSeconds: TimeInterval?,
+        tracks: PlayerLoadTracks
+    ) {
+        embeddedAudioStreams = tracks.mediaStreams.filter { $0.type == .audio && $0.isExternal != true }
+        embeddedSubtitleStreams = tracks.mediaStreams.filter { $0.type == .subtitle && $0.isExternal != true }
+        pendingAudioStream = tracks.audioStream
+        pendingSubtitle = tracks.subtitle
+        didApplyInitialTracks = false
+        didReachEnd = false
+        hasStartedPlayback = false
+        clock.scrubSeconds = nil
+        durationSeconds = knownDurationSeconds ?? 0
+        currentSeconds = startSeconds
+        updateRemainingSample()
+        subtitleCues = []
+        maxCueSpan = 0
+        allSubtitleCues = []
+        secondarySubtitleCues = []
+        secondaryMaxCueSpan = 0
+        allSecondarySubtitleCues = []
+        isLoadingSecondarySubtitles = false
+        isSecondarySubtitleActive = false
+        pendingSecondarySubtitle = .off
+        hasPendingSecondarySubtitle = false
+        externalSubtitleTrackIDs = [:]
+        lastProgressReport = 0
+        setBuffering(true)
+    }
+
     // MARK: Now Playing
 
     func setNowPlayingMetadata(title: String, subtitle: String?, overview: String?) {
@@ -137,13 +168,8 @@ extension PlayerEngineController {
             }
             engine.selectSubtitleTrack(index: engine.subtitleTracks[position].id)
         case let .external(stream, url):
-            let track = engine.addExternalSubtitleTrack(ExternalSubtitleTrack(
-                url: url,
-                name: stream.displayTitle,
-                language: stream.language,
-                isForced: stream.isForced == true
-            ))
-            engine.selectSubtitleTrack(index: track.id)
+            guard let id = registerExternalSubtitle(stream, url: url) else { return }
+            engine.selectSubtitleTrack(index: id)
         }
     }
 
@@ -196,20 +222,7 @@ extension PlayerEngineController {
                 self.publishTimeline()
             }
             .store(in: &observers)
-        engine.clock.$sourceTime
-            .sink { [weak self] time in
-                guard let self, time != self.sourceSeconds else { return }
-                self.sourceSeconds = time
-                self.refreshSubtitleCues()
-            }
-            .store(in: &observers)
-        engine.$subtitleCues
-            .sink { [weak self] _ in
-                // A new track: its longest cue has to be measured again.
-                self?.maxCueSpan = 0
-                self?.refreshSubtitleCues()
-            }
-            .store(in: &observers)
+        observeSubtitleEngine(engine)
     }
 
     /// Every cue on screen at `sourceSeconds`.
@@ -220,11 +233,11 @@ extension PlayerEngineController {
     /// screen are walked back. The walk is bounded by the longest cue in the track, measured once
     /// per track.
     func refreshSubtitleCues() {
-        guard let engine else {
+        guard engine != nil else {
             if !subtitleCues.isEmpty { subtitleCues = [] }
             return
         }
-        let all = engine.subtitleCues
+        let all = allSubtitleCues
         guard !all.isEmpty else {
             if !subtitleCues.isEmpty { subtitleCues = [] }
             return
@@ -287,6 +300,10 @@ extension PlayerEngineController {
                 didApplyInitialTracks = true
                 if let pendingAudioStream { applyAudio(pendingAudioStream) }
                 applySubtitle(pendingSubtitle)
+                if hasPendingSecondarySubtitle {
+                    applySecondarySubtitle(pendingSecondarySubtitle)
+                    hasPendingSecondarySubtitle = false
+                }
                 pendingAudioStream = nil
                 pendingSubtitle = .unchanged
             }

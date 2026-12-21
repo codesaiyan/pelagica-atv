@@ -14,25 +14,40 @@ struct SubtitleOverlay: View {
     @State private var size: CGSize = .zero
 
     var body: some View {
+        let secondaryText = controller.secondarySubtitleCues.filter { cueText(for: $0) != nil }
+        let primaryText = controller.subtitleCues.filter { cueText(for: $0) != nil }
         ZStack {
             ForEach(controller.subtitleCues) { cue in
-                switch cue.body {
-                case let .text(text):
-                    textCue(text)
-                        .frame(width: size.width * 0.9)
-                        .position(x: size.width / 2, y: size.height * 0.9)
-                case let .richText(runs):
-                    textCue(runs.map(\.text).joined())
-                        .frame(width: size.width * 0.9)
-                        .position(x: size.width / 2, y: size.height * 0.9)
-                case let .image(image):
+                if case let .image(image) = cue.body {
                     imageCue(image, in: size)
                 }
             }
+            VStack(spacing: LayoutSpacing.compact) {
+                ForEach(secondaryText) { cue in
+                    if let text = cueText(for: cue) { textCue(text) }
+                }
+                ForEach(primaryText) { cue in
+                    if let text = cueText(for: cue) { textCue(text) }
+                }
+            }
+            .frame(width: size.width * 0.9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, size.height * 0.1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .allowsHitTesting(false)
+    }
+
+    private func cueText(for cue: SubtitleCue) -> String? {
+        switch cue.body {
+        case let .text(text):
+            return text
+        case let .richText(runs):
+            return runs.map(\.text).joined()
+        case .image:
+            return nil
+        }
     }
 
     private func textCue(_ text: String) -> some View {

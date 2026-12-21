@@ -19,7 +19,9 @@ struct PlayerControlsTests {
         audioStreams: [MediaStream] = [],
         selectedAudioIndex: Int? = nil,
         subtitleStreams: [MediaStream] = [],
-        selectedSubtitleIndex: Int? = nil
+        selectedSubtitleIndex: Int? = nil,
+        secondarySubtitleCandidates: [MediaStream] = [],
+        selectedSecondarySubtitleIndex: Int? = nil
     ) -> PlayerControlsOverlay {
         PlayerControlsOverlay(
             controller: PlayerEngineController(),
@@ -30,12 +32,15 @@ struct PlayerControlsTests {
             selectedAudioIndex: selectedAudioIndex,
             subtitleStreams: subtitleStreams,
             selectedSubtitleIndex: selectedSubtitleIndex,
+            secondarySubtitleCandidates: secondarySubtitleCandidates,
+            selectedSecondarySubtitleIndex: selectedSecondarySubtitleIndex,
             introRange: nil,
             outroRange: nil,
             trickplay: nil,
             playbackInfo: nil,
             onSelectAudio: { _ in },
             onSelectSubtitle: { _ in },
+            onSelectSecondarySubtitle: { _ in },
             onClose: {}
         )
     }
@@ -127,6 +132,7 @@ struct PlayerControlsTests {
     @Test func testTrackPanelTitles() {
         #expect(PlayerControlsOverlay.TrackPanel.audio.title == Strings.Player.audiotracks)
         #expect(PlayerControlsOverlay.TrackPanel.subtitles.title == Strings.Common.subtitles)
+        #expect(PlayerControlsOverlay.TrackPanel.secondarySubtitles.title == Strings.Player.secondaryTracks)
     }
 
     @Test func testAudioOptionsMapStreamsAndSelectedIndex() {
@@ -164,12 +170,13 @@ struct PlayerControlsTests {
                 subtitleStream(index: 2, language: "eng"),
                 subtitleStream(index: 3)
             ],
-            selectedSubtitleIndex: 3
+            selectedSubtitleIndex: 3,
+            secondarySubtitleCandidates: [subtitleStream(index: 2, language: "eng")]
         )
         let options = overlay.trackOptions(for: .subtitles)
-        #expect(options.map(\.streamIndex) == [nil, 2, 3])
-        #expect(options.map(\.title) == ["Off", "eng", "Subtitle 3"])
-        #expect(options.map(\.id) == [-1, 2, 3])
+        #expect(options.map(\.kind) == [.secondaryHeader, .track(nil), .track(2), .track(3)])
+        #expect(options.map(\.title) == ["Secondary: Off", "Off", "eng", "Subtitle 3"])
+        #expect(options.map(\.id) == [-2, -1, 2, 3])
         #expect(overlay.selectedIndex(for: .subtitles) == 3)
         #expect(overlay.initialRow(for: .subtitles) == 3)
     }

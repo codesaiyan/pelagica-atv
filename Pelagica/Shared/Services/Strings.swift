@@ -117,6 +117,8 @@ nonisolated enum Strings {
         static let playbackinfo = "Playback Info"
         static let playbackdecodeerrorfailed = "This video could not be played on your device."
         static let restart = "Restart"
+        static let secondaryOff = "Secondary: Off"
+        static let secondaryTracks = "Secondary Subtitles"
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"
         static let unknown = "Unknown"
@@ -125,6 +127,9 @@ nonisolated enum Strings {
         }
         static func chipSubtitles(_ track: Any) -> String {
             "Subtitles: \(track)"
+        }
+        static func chipSecondary(_ track: Any) -> String {
+            "Secondary: \(track)"
         }
         static let chipSubtitlesOff = "Subtitles: Off"
     }

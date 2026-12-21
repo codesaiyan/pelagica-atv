@@ -137,17 +137,41 @@ extension PlayerControlsOverlay {
                 TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.audioTitle(for: $0))
             }
         case .subtitles:
-            return [TrackOption(streamIndex: nil, title: Strings.Player.off)]
-                + subtitleStreams.map {
+            var options: [TrackOption] = []
+            if showsSecondaryHeader {
+                options.append(TrackOption(kind: .secondaryHeader, title: secondaryMenuLabel))
+            }
+            options.append(TrackOption(streamIndex: nil, title: Strings.Player.off))
+            options += subtitleStreams.map {
+                TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.subtitleTitle(for: $0))
+            }
+            return options
+        case .secondarySubtitles:
+            return [TrackOption(kind: .back, title: Strings.Common.back)]
+                + [TrackOption(streamIndex: nil, title: Strings.Player.off)]
+                + secondarySubtitleCandidates.map {
                     TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.subtitleTitle(for: $0))
                 }
         }
+    }
+
+    var showsSecondaryHeader: Bool {
+        !secondarySubtitleCandidates.isEmpty || selectedSecondarySubtitleIndex != nil
+    }
+
+    var secondaryMenuLabel: String {
+        guard
+            let selectedSecondarySubtitleIndex,
+            let stream = subtitleStreams.first(where: { $0.index == selectedSecondarySubtitleIndex })
+        else { return Strings.Player.secondaryOff }
+        return Strings.Player.chipSecondary(PlayerTrackLabels.subtitleTitle(for: stream))
     }
 
     func selectedIndex(for panel: TrackPanel) -> Int? {
         switch panel {
         case .audio: return selectedAudioIndex
         case .subtitles: return selectedSubtitleIndex
+        case .secondarySubtitles: return selectedSecondarySubtitleIndex
         }
     }
 
@@ -167,7 +191,9 @@ extension PlayerControlsOverlay {
     func initialRow(for panel: TrackPanel) -> Int? {
         let options = trackOptions(for: panel)
         let selected = selectedIndex(for: panel)
-        return options.contains { $0.streamIndex == selected } ? selected : options.first?.streamIndex
+        if options.contains(where: { $0.kind == .track(selected) }) { return selected }
+        if panel == .audio { return options.first?.streamIndex }
+        return nil
     }
 
     func closePanel(_ panel: TrackPanel) {
@@ -199,10 +225,43 @@ extension PlayerControlsOverlay {
             if let stream = audioStreams.first(where: { $0.index == option.streamIndex }) {
                 onSelectAudio(stream)
             }
+            closePanel(panel)
         case .subtitles:
-            onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
+            switch option.kind {
+            case .secondaryHeader:
+                openSecondaryPanel()
+            case .track:
+                onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
+                closePanel(panel)
+            case .back:
+                break
+            }
+        case .secondarySubtitles:
+            switch option.kind {
+            case .back:
+                returnToSubtitlePanel()
+            case .track:
+                onSelectSecondarySubtitle(secondarySubtitleCandidates.first { $0.index == option.streamIndex })
+                closePanel(panel)
+            case .secondaryHeader:
+                break
+            }
         }
-        closePanel(panel)
+    }
+
+    func openSecondaryPanel() {
+        openPanel = .secondarySubtitles
+        let row = initialRow(for: .secondarySubtitles)
+        Task { @MainActor in
+            focusedField = .trackOption(row)
+        }
+    }
+
+    func returnToSubtitlePanel() {
+        openPanel = .subtitles
+        Task { @MainActor in
+            focusedField = .secondaryHeader
+        }
     }
 
     // MARK: Visibility

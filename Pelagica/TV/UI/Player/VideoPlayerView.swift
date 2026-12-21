@@ -63,12 +63,15 @@ struct VideoPlayerView: View {
                     selectedAudioIndex: session.selectedAudioStreamIndex,
                     subtitleStreams: session.subtitleStreams,
                     selectedSubtitleIndex: session.selectedSubtitleStreamIndex,
+                    secondarySubtitleCandidates: session.secondarySubtitleCandidates,
+                    selectedSecondarySubtitleIndex: session.selectedSecondarySubtitleStreamIndex,
                     introRange: session.introRange,
                     outroRange: session.outroRange,
                     trickplay: session.trickplay,
                     playbackInfo: session.playbackInfo,
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
+                    onSelectSecondarySubtitle: session.selectSecondarySubtitleTrack,
                     onClose: { dismiss() }
                 )
             case .loading:

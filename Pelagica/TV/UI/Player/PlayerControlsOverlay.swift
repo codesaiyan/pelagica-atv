@@ -17,12 +17,15 @@ struct PlayerControlsOverlay: View {
     let selectedAudioIndex: Int?
     let subtitleStreams: [MediaStream]
     let selectedSubtitleIndex: Int?
+    let secondarySubtitleCandidates: [MediaStream]
+    let selectedSecondarySubtitleIndex: Int?
     let introRange: ClosedRange<TimeInterval>?
     let outroRange: ClosedRange<TimeInterval>?
     let trickplay: TrickplayProvider?
     let playbackInfo: PlaybackInfoDetails?
     let onSelectAudio: (MediaStream) -> Void
     let onSelectSubtitle: (MediaStream?) -> Void
+    let onSelectSecondarySubtitle: (MediaStream?) -> Void
     let onClose: () -> Void
 
     enum Field: Hashable {
@@ -34,32 +37,8 @@ struct PlayerControlsOverlay: View {
         case skip
         /// A row in the open track panel, keyed by stream index (`nil` for "Off").
         case trackOption(Int?)
-    }
-
-    struct ChipVisibility: Equatable {
-        let restart: Bool
-        let skip: Bool
-        let audio: Bool
-        let subtitles: Bool
-        let playbackInfo: Bool
-    }
-
-    enum TrackPanel {
-        case audio
-        case subtitles
-
-        var title: String {
-            switch self {
-            case .audio: Strings.Player.audiotracks
-            case .subtitles: Strings.Common.subtitles
-            }
-        }
-    }
-
-    struct TrackOption: Identifiable {
-        let streamIndex: Int?
-        let title: String
-        var id: Int { streamIndex ?? -1 }
+        case secondaryHeader
+        case secondaryBack
     }
 
     @FocusState var focusedField: Field?

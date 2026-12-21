@@ -20,6 +20,15 @@ final class PlayerEngineController {
     var subtitleCues: [SubtitleCue] = []
     /// Longest cue in the current track, so a cue lookup never walks the whole track.
     var maxCueSpan: TimeInterval = 0
+    /// Cues of the selected secondary subtitle track that are on screen.
+    var secondarySubtitleCues: [SubtitleCue] = []
+    var secondaryMaxCueSpan: TimeInterval = 0
+    var isLoadingSecondarySubtitles = false
+    var isSecondarySubtitleActive = false
+    var allSubtitleCues: [SubtitleCue] = []
+    var allSecondarySubtitleCues: [SubtitleCue] = []
+    /// Engine track ids for sidecar files already registered in this session.
+    var externalSubtitleTrackIDs: [URL: Int] = [:]
 
     var onProgress: ((TimeInterval, Bool) -> Void)?
     var onPlaybackEnded: (() -> Void)?
@@ -48,6 +57,12 @@ final class PlayerEngineController {
         case external(MediaStream, URL)
     }
 
+    enum SecondarySubtitleSelection {
+        case off
+        case embedded(MediaStream)
+        case external(MediaStream, URL)
+    }
+
     /// A point-in-time view of the engine, for the playback info panel.
     struct Diagnostics {
         let date: Date
@@ -66,6 +81,8 @@ final class PlayerEngineController {
     var embeddedSubtitleStreams: [MediaStream] = []
     var pendingAudioStream: MediaStream?
     var pendingSubtitle: SubtitleSelection = .unchanged
+    var pendingSecondarySubtitle: SecondarySubtitleSelection = .off
+    var hasPendingSecondarySubtitle = false
     var didApplyInitialTracks = false
     var didReachEnd = false
     /// 0 means no report yet, so the first one is the two-second one.
@@ -93,21 +110,7 @@ final class PlayerEngineController {
         /// False for a transcode: the engine's probe cap starves some server remuxes.
         capsProbe: Bool = true
     ) {
-        embeddedAudioStreams = tracks.mediaStreams.filter { $0.type == .audio && $0.isExternal != true }
-        embeddedSubtitleStreams = tracks.mediaStreams.filter { $0.type == .subtitle && $0.isExternal != true }
-        pendingAudioStream = tracks.audioStream
-        pendingSubtitle = tracks.subtitle
-        didApplyInitialTracks = false
-        didReachEnd = false
-        hasStartedPlayback = false
-        clock.scrubSeconds = nil
-        durationSeconds = knownDurationSeconds ?? 0
-        currentSeconds = startSeconds
-        updateRemainingSample()
-        subtitleCues = []
-        maxCueSpan = 0
-        lastProgressReport = 0
-        setBuffering(true)
+        resetForLoad(startSeconds: startSeconds, knownDurationSeconds: knownDurationSeconds, tracks: tracks)
         loadedURL = url
 
         loadGeneration += 1
@@ -156,6 +159,7 @@ final class PlayerEngineController {
 
     func stop() {
         loadGeneration += 1
+        externalSubtitleTrackIDs = [:]
         engine?.stop()
         nowPlaying.deactivate()
         nowPlaying.setIdleTimerDisabled(false)

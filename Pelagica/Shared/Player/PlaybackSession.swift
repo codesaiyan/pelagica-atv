@@ -25,6 +25,7 @@ final class PlaybackSession {
     var selectedAudioStreamIndex: Int?
     var subtitleStreams: [MediaStream] = []
     var selectedSubtitleStreamIndex: Int?
+    var selectedSecondarySubtitleStreamIndex: Int?
     var introRange: ClosedRange<TimeInterval>?
     var outroRange: ClosedRange<TimeInterval>?
     var trickplay: TrickplayProvider?
@@ -119,6 +120,7 @@ final class PlaybackSession {
         lastReportedSeconds = 0
         warmedNextEpisode = nil
         selectedSubtitleStreamIndex = nil
+        selectedSecondarySubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
         controller.setNowPlayingArtwork(nil)
         let isInitial = currentItem.id == initialItemID && queueIndex == initialQueueIndex
@@ -282,6 +284,7 @@ extension PlaybackSession {
         guard stream?.index != selectedSubtitleStreamIndex else { return }
         selectedSubtitleStreamIndex = stream?.index
         trackPreferences?.rememberSubtitle(stream, for: currentItem)
+        clearSecondaryIfConflicts()
 
         let needsBurnIn = isTranscoded && stream.map(requiresBurnIn) == true
         if needsBurnIn || burnedInSubtitleStreamIndex != nil {

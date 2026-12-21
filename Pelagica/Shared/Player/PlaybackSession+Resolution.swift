@@ -256,6 +256,7 @@ extension PlaybackSession {
             capsProbe: descriptor.method != .transcode
         )
         controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentItem.overview)
+        applySelectedSecondarySubtitle()
         isLoaded = true
         reportPlaybackStarted(positionTicks: context.ticks)
     }

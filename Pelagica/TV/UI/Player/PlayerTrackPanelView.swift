@@ -29,7 +29,7 @@ struct PlayerTrackPanelView: View {
                         HStack(spacing: LayoutSpacing.medium) {
                             Image(systemName: "checkmark")
                                 .font(.badge)
-                                .opacity(option.streamIndex == selected ? 1 : 0)
+                                .opacity(isSelected(option) ? 1 : 0)
                                 .frame(width: LayoutSpacing.section)
                                 .accessibilityHidden(true)
                             Text(option.title)
@@ -39,8 +39,8 @@ struct PlayerTrackPanelView: View {
                         }
                     }
                     .buttonStyle(TrackOptionButtonStyle())
-                    .focused(focusedField, equals: .trackOption(option.streamIndex))
-                    .accessibilityAddTraits(option.streamIndex == selected ? .isSelected : [])
+                    .focused(focusedField, equals: focusField(for: option.kind))
+                    .accessibilityAddTraits(isSelected(option) ? .isSelected : [])
                 }
             }
             .padding(LayoutSpacing.snug)
@@ -69,5 +69,18 @@ struct PlayerTrackPanelView: View {
         .focusSection()
         .environment(\.colorScheme, .dark)
         .accessibilityLabel(title)
+    }
+
+    private func isSelected(_ option: PlayerControlsOverlay.TrackOption) -> Bool {
+        guard case let .track(index) = option.kind else { return false }
+        return index == selected
+    }
+
+    private func focusField(for kind: PlayerTrackOptionKind) -> PlayerControlsOverlay.Field {
+        switch kind {
+        case let .track(index): .trackOption(index)
+        case .secondaryHeader: .secondaryHeader
+        case .back: .secondaryBack
+        }
     }
 }
