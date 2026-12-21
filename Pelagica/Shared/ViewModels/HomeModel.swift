@@ -288,15 +288,11 @@ final class HomeModel: ObservableObject {
             }
     }
 
-    private static let supportedLibraryCollectionTypes: Set<CollectionType> = [.movies, .tvshows, .boxsets, .musicvideos, .playlists]
-
     private func fetchLibraries(client: JellyfinClient) async -> [BaseItemDto] {
         guard let userID = appState?.currentUser?.id else { return [] }
         do {
             let result = try await client.send(Paths.getUserViews(parameters: .init(userID: userID))).value
-            return (result.items ?? []).filter { view in
-                view.collectionType.map(Self.supportedLibraryCollectionTypes.contains) ?? false
-            }
+            return (result.items ?? []).filter(\.isSupportedLibrary)
         } catch {
             return []
         }
@@ -412,15 +408,8 @@ final class HomeModel: ObservableObject {
             return []
         }
 
-        let supportedTypes: [CollectionType: [BaseItemKind]] = [
-            .movies: [.movie],
-            .tvshows: [.series],
-            .boxsets: [.boxSet],
-            .musicvideos: [.musicVideo],
-        ]
-
         let libraries = views.filter { view in
-            guard let collectionType = view.collectionType, supportedTypes[collectionType] != nil else { return false }
+            guard let type = view.libraryType, type.isSupported, type != .collection(.playlists) else { return false }
             if let libraryIDs = section.libraryIDs, !libraryIDs.isEmpty {
                 return view.id.map(libraryIDs.contains) ?? false
             }
@@ -433,7 +422,7 @@ final class HomeModel: ObservableObject {
                     guard
                         let libraryID = library.id,
                         let name = library.name,
-                        let collectionType = library.collectionType
+                        let itemTypes = library.libraryType?.itemTypes
                     else { return (index, nil) }
 
                     do {
@@ -444,7 +433,7 @@ final class HomeModel: ObservableObject {
                             sortOrder: [.descending],
                             parentID: libraryID,
                             fields: [.overview],
-                            includeItemTypes: supportedTypes[collectionType],
+                            includeItemTypes: itemTypes,
                             sortBy: [.dateCreated],
                             enableUserData: true
                         ))).value

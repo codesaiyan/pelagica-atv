@@ -19,9 +19,9 @@ struct LibraryItemsView: View {
     init(library: BaseItemDto) {
         title = library.name ?? i18n.t("item:unknown_library")
         emptyMessage = i18n.t("library:no_items_description")
-        _model = StateObject(wrappedValue: LibraryItemsModel(query: .library(id: library.id, collectionType: library.collectionType)))
-        isFilterable = library.collectionType == .movies || library.collectionType == .tvshows
-        isLandscape = library.collectionType?.playsDirectly == true
+        _model = StateObject(wrappedValue: LibraryItemsModel(query: .library(id: library.id, type: library.libraryType)))
+        isFilterable = library.libraryType?.isFilterable == true
+        isLandscape = library.libraryType?.playsDirectly == true
     }
 
     init(genre: GenreRoute) {

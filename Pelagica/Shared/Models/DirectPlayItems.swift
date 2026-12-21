@@ -7,7 +7,7 @@ import JellyfinAPI
 
 extension BaseItemDto {
     var playsDirectly: Bool {
-        type == .musicVideo
+        type == .musicVideo || type == .video
     }
 }
 

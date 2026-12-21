@@ -11,7 +11,7 @@ import JellyfinAPI
 @MainActor
 final class LibraryItemsModel: ObservableObject {
     enum Query {
-        case library(id: String?, collectionType: CollectionType?)
+        case library(id: String?, type: LibraryType?)
         case genre(id: String)
         case studio(id: String)
     }
@@ -100,22 +100,16 @@ final class LibraryItemsModel: ObservableObject {
             parameters.filters = [itemFilter]
         }
         switch query {
-        case .library(let id, let collectionType):
+        case .library(let id, let type):
             guard let id else { return }
             parameters.parentID = id
-            switch collectionType {
-            case .movies:
+            switch type {
+            case .mixed, .collection(.movies), .collection(.tvshows), .collection(.musicvideos):
                 parameters.isRecursive = true
-                parameters.includeItemTypes = [.movie]
-            case .tvshows:
+                parameters.includeItemTypes = type?.itemTypes
+            case .collection(.playlists):
                 parameters.isRecursive = true
-                parameters.includeItemTypes = [.series]
-            case .musicvideos:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.musicVideo]
-            case .playlists:
-                parameters.isRecursive = true
-                parameters.includeItemTypes = [.playlist]
+                parameters.includeItemTypes = type?.itemTypes
                 parameters.mediaTypes = [.video]
             default:
                 parameters.isRecursive = false
@@ -177,7 +171,7 @@ final class LibraryItemsModel: ObservableObject {
             return try await client.send(Paths.getItems(parameters: parameters)).value.items ?? []
         }
 
-        let resumable = try await fetch(types: [.movie, .episode], filter: .isResumable)
+        let resumable = try await fetch(types: [.movie, .episode, .video], filter: .isResumable)
         let playedEpisodes = try await fetch(types: [.episode], filter: .isPlayed)
 
         var ids = Set<String>()
