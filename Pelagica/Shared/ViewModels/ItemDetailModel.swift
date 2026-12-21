@@ -153,30 +153,21 @@ final class ItemDetailModel {
     // MARK: - Derived hero and action state
 
     var playLabel: String {
-        let title = playActionTitle
-        guard [.series, .season].contains(item.type), let episode = playTarget?.detailEpisodeLabel else {
-            return title
-        }
-        return "\(title) \(episode)"
+        DetailPlaybackPolicy.playLabel(for: item, target: playTarget)
     }
 
     var playActionTitle: String {
-        guard let target = playTarget else { return DetailStrings.play }
-        return target.detailHasProgress ? DetailStrings.resume : DetailStrings.play
+        DetailPlaybackPolicy.playActionTitle(for: playTarget)
     }
 
     /// The item the Play button starts.
     var playTarget: BaseItemDto? {
-        switch item.type {
-        case .series:
-            return nextEpisode ?? episodes.first
-        case .season:
-            return episodes.first(where: { !$0.detailIsPlayed }) ?? episodes.first ?? item
-        case .boxSet:
-            return nextBoxSetItem
-        default:
-            return item
-        }
+        DetailPlaybackPolicy.playTarget(
+            item: item,
+            nextEpisode: nextEpisode,
+            episodes: Array(episodes),
+            boxSetItems: Array(boxSetItems)
+        )
     }
 
     /// 0…1 progress into the item the Play button starts.
@@ -226,12 +217,12 @@ final class ItemDetailModel {
     }
 
     func isFavorite(for target: BaseItemDto) -> Bool {
-        guard let id = target.id else { return false }
-        if id == item.id { return isFavorite }
-        if let override = favoriteOverrides[id] {
-            return override
-        }
-        return target.userData?.isFavorite ?? false
+        DetailPlaybackPolicy.isFavorite(
+            target: target,
+            rootItem: item,
+            rootIsFavorite: isFavorite,
+            overrides: favoriteOverrides
+        )
     }
 
     func isUpdatingPlayed(itemID: String?) -> Bool {

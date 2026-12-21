@@ -43,6 +43,42 @@ struct PlaybackSessionTests {
         #expect(session.nextQueuedItem() == nil)
     }
 
+    @Test func testQueuePolicyFindsNextDifferentItem() {
+        let first = BaseItemDto(id: "first", type: .movie)
+        let second = BaseItemDto(id: "second", type: .movie)
+        let third = BaseItemDto(id: "third", type: .movie)
+        #expect(PlaybackQueuePolicy.nextIndex(queue: [first, second, third], after: 0, currentItemID: "second") == 2)
+        #expect(PlaybackQueuePolicy.nextIndex(queue: [first, second], after: 0, currentItemID: "second") == nil)
+        #expect(PlaybackQueuePolicy.nextIndex(queue: [first], after: 5, currentItemID: "first") == nil)
+    }
+
+    @Test func testStopPositionUsesLastReportAtZeroAndClampsToOutroEnd() {
+        #expect(
+            PlaybackQueuePolicy.stopPosition(
+                seconds: 0,
+                lastReported: 120,
+                outroRange: nil,
+                runtime: 1800
+            ) == 120
+        )
+        #expect(
+            PlaybackQueuePolicy.stopPosition(
+                seconds: 1720,
+                lastReported: 1600,
+                outroRange: 1700...1750,
+                runtime: 1800
+            ) == 1800
+        )
+        #expect(
+            PlaybackQueuePolicy.stopPosition(
+                seconds: 1720,
+                lastReported: 1600,
+                outroRange: 1700...1900,
+                runtime: 1800
+            ) == 1900
+        )
+    }
+
     @Test func testFetchNextItemUsesQueueOrReturnsNilWithoutClient() async {
         let queued = BaseItemDto(id: "queued", type: .movie)
         let item = BaseItemDto(id: "current", type: .movie)

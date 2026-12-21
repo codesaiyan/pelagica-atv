@@ -17,7 +17,7 @@ extension HomeModel {
             return [HomeRow(
                 title: section.title.orDefault(Strings.Home.continueWatching),
                 items: items,
-                kind: Self.kind(for: .continueWatching(section)) ?? .poster(detailText: Self.defaultDetailText)
+                kind: Self.kind(for: .continueWatching(section)) ?? .poster(detailText: HomeRowText.defaultDetailText)
             )]
 
         case .libraryRows:
@@ -34,7 +34,7 @@ extension HomeModel {
         case .continueWatching(let section):
             return .continueStyle(titleLine: section.titleLine, detailLines: section.detailLine)
         case .libraryRows:
-            return .poster(detailText: defaultDetailText)
+            return .poster(detailText: HomeRowText.defaultDetailText)
         case .mediaBar:
             return nil
         }
@@ -225,7 +225,7 @@ extension HomeModel {
                         return (index, HomeRow(
                             title: name,
                             items: items,
-                            kind: .poster(detailText: Self.defaultDetailText),
+                            kind: .poster(detailText: HomeRowText.defaultDetailText),
                             libraryID: libraryID,
                             collectionType: collectionType
                         ), true)
@@ -264,77 +264,6 @@ extension HomeModel {
         case .mediaBar, .libraryRows:
             return nil
         }
-    }
-
-    // MARK: - Text formatting
-
-    nonisolated static func defaultDetailText(_ item: BaseItemDto) -> String {
-        item.premiereDate.map { String(Calendar.current.component(.year, from: $0)) } ?? ""
-    }
-
-    nonisolated static func titleLineText(for item: BaseItemDto, titleLine: ContinueWatchingTitleLine?) -> String {
-        let fallbackName = item.name ?? item.seriesName ?? Strings.Common.noTitle
-        switch titleLine ?? .itemTitleWithEpisodeInfo {
-        case .itemTitle:
-            return item.name ?? Strings.Common.noTitle
-        case .parentTitle:
-            return item.seriesName ?? item.name ?? Strings.Common.noTitle
-        case .itemTitleWithEpisodeInfo:
-            if item.seriesID != nil, let season = item.parentIndexNumber, let episode = item.indexNumber {
-                return "S\(season):E\(episode) - \(fallbackName)"
-            }
-            return fallbackName
-        }
-    }
-
-    private nonisolated static func detailLines(
-        _ lines: [ContinueWatchingDetailLine]?
-    ) -> [ContinueWatchingDetailLine] {
-        guard let lines, !lines.isEmpty else { return [.timeRemaining] }
-        return lines
-    }
-
-    nonisolated static func detailLineText(
-        for item: BaseItemDto,
-        lines: [ContinueWatchingDetailLine]?
-    ) -> String {
-        let lines = Self.detailLines(lines)
-        let parts: [String] = lines.compactMap { line in
-            switch line {
-            case .progressPercentage:
-                guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
-                let watched = item.userData?.playbackPositionTicks ?? 0
-                return Strings.Home.progressWatched(Int(Double(watched) / Double(runtime) * 100))
-            case .timeRemaining:
-                guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
-                let watched = item.userData?.playbackPositionTicks ?? 0
-                return Strings.Home.timeRemaining(readableTime(ticks: max(runtime - watched, 0)))
-            case .endsAt:
-                guard let runtime = item.runTimeTicks, runtime > 0 else { return nil }
-                let watched = item.userData?.playbackPositionTicks ?? 0
-                let remainingSeconds = Double(max(runtime - watched, 0)) / 10_000_000
-                let endsAt = Date().addingTimeInterval(remainingSeconds)
-                return Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened))
-            case .episodeInfo:
-                guard let season = item.parentIndexNumber, let episode = item.indexNumber else { return nil }
-                return "S\(season):E\(episode)"
-            case .parentTitle:
-                return item.seriesName
-            case .none:
-                return nil
-            }
-        }
-        return parts.joined(separator: " • ")
-    }
-
-    nonisolated static func readableTime(ticks: Int) -> String {
-        let totalMinutes = ticks / 10_000_000 / 60
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        if hours > 0 {
-            return minutes == 0 ? "\(hours)h" : "\(hours)h \(minutes)m"
-        }
-        return "\(minutes)m"
     }
 
 }

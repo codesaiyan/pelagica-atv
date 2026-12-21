@@ -101,13 +101,14 @@ extension PlaybackSession {
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         // A player torn down before its first tick reads 0. Zero would wipe the resume point, so send the
         // last position the server already knows instead.
-        var position = seconds > 0 ? seconds : lastReportedSeconds
         // Stopping in the credits means the title is over. That playhead can sit short of the server's
         // played line, which leaves the title half watched, so report the end of the title.
-        if let outroRange, outroRange.contains(position) {
-            let runtime = currentItem.runTimeTicks.map { Double($0) / 10_000_000 } ?? 0
-            position = runtime > outroRange.upperBound ? runtime : outroRange.upperBound
-        }
+        let position = PlaybackQueuePolicy.stopPosition(
+            seconds: seconds,
+            lastReported: lastReportedSeconds,
+            outroRange: outroRange,
+            runtime: currentItem.runTimeTicks.map { Double($0) / 10_000_000 }
+        )
         let info = PlaybackStopInfo(
             item: currentItem,
             itemID: itemID,

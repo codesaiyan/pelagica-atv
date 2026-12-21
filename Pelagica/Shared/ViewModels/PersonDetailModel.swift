@@ -12,11 +12,6 @@ import Observation
 @MainActor
 @Observable
 final class PersonDetailModel {
-    struct Fact {
-        let label: String
-        let value: String
-    }
-
     let route: PersonDetailRoute
 
     private(set) var person: BaseItemDto?
@@ -52,35 +47,9 @@ final class PersonDetailModel {
         person != nil && person?.imageTags?["Primary"] == nil
     }
 
-    var facts: [Fact] {
+    var facts: [PersonFacts.Fact] {
         guard let person else { return [] }
-        var facts: [Fact] = []
-
-        if let birth = person.premiereDate {
-            var value = birth.formatted(date: .long, time: .omitted)
-            if person.endDate == nil, let age = years(from: birth, to: .now) {
-                value += " (\(age))"
-            }
-            facts.append(Fact(label: Strings.Item.born, value: value))
-        }
-
-        if let death = person.endDate {
-            var value = death.formatted(date: .long, time: .omitted)
-            if let birth = person.premiereDate, let age = years(from: birth, to: death) {
-                value += " (\(age))"
-            }
-            facts.append(Fact(label: Strings.Item.died, value: value))
-        }
-
-        if let place = person.productionLocations?.first, !place.isEmpty {
-            facts.append(Fact(label: Strings.Item.birthPlace, value: place))
-        }
-
-        return facts
-    }
-
-    private func years(from start: Date, to end: Date) -> Int? {
-        Calendar.current.dateComponents([.year], from: start, to: end).year
+        return PersonFacts.facts(for: person)
     }
 
     func portraitURL(width: Int, height: Int) -> URL? {

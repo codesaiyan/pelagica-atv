@@ -195,11 +195,13 @@ final class PlaybackSession {
     }
 
     func nextQueuedItem() -> BaseItemDto? {
-        while queueIndex + 1 < queue.count {
-            queueIndex += 1
-            if queue[queueIndex].id != currentItem.id { return queue[queueIndex] }
-        }
-        return nil
+        guard let nextIndex = PlaybackQueuePolicy.nextIndex(
+            queue: queue,
+            after: queueIndex,
+            currentItemID: currentItem.id
+        ) else { return nil }
+        queueIndex = nextIndex
+        return queue[nextIndex]
     }
 
     func fetchNextEpisode() async -> BaseItemDto? {

@@ -7,6 +7,11 @@ import Foundation
 import JellyfinAPI
 
 struct DetailBadgeValue {
-    var text: String
-    var icon: DetailBadgeIcon?
+    let text: String
+    let icon: DetailBadgeIcon?
+
+    init(text: String, icon: DetailBadgeIcon? = nil) {
+        self.text = text
+        self.icon = icon
+    }
 }

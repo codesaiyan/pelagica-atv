@@ -149,39 +149,20 @@ final class HomeModel {
     }
 
     func applyMirrorSnapshot(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
-        for (index, section) in sections.enumerated() where index < slots.count {
-            switch section {
-            case .continueWatching(let config):
-                let row = HomeRow(
-                    title: config.title.orDefault(Strings.Home.continueWatching),
-                    items: snapshot.continueWatching,
-                    kind: Self.kind(for: .continueWatching(config)) ?? .poster(detailText: Self.defaultDetailText)
-                )
-                mergeRows(into: index, rows: [row])
-            case .libraryRows:
-                let rows = snapshot.libraryRows.map { row in
-                    HomeRow(
-                        title: row.view.name,
-                        items: row.items,
-                        kind: .poster(detailText: Self.defaultDetailText),
-                        libraryID: row.view.id,
-                        collectionType: row.view.collection
-                    )
-                }
-                mergeRows(into: index, rows: rows)
-            case .mediaBar:
-                break
-            }
+        let updates = HomeSnapshotRows.snapshot(snapshot, sections: sections)
+        for (index, rows) in updates where index < slots.count {
+            mergeRows(into: index, rows: rows)
         }
     }
 
     func applyContinueWatching(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {
         guard let index = sections.firstIndex(where: { if case .continueWatching = $0 { return true }; return false }),
-              case .continueWatching(let config) = sections[index], index < slots.count else { return }
+              index < slots.count else { return }
+        let section = sections[index]
         let row = HomeRow(
-            title: config.title.orDefault(Strings.Home.continueWatching),
+            title: HomeSnapshotRows.continueWatchingTitle(for: section),
             items: snapshot.continueWatching,
-            kind: Self.kind(for: .continueWatching(config)) ?? .poster(detailText: Self.defaultDetailText)
+            kind: Self.kind(for: section) ?? .poster(detailText: HomeRowText.defaultDetailText)
         )
         mergeRows(into: index, rows: [row])
     }
@@ -189,13 +170,7 @@ final class HomeModel {
     /// Replaces rows by stable row id, so a refresh keeps the same slot and row identity.
     func mergeRows(into index: Int, rows newRows: [HomeRow]) {
         guard index < slots.count else { return }
-        var rows = slots[index].rows
-        for newRow in newRows {
-            rows.updateOrAppend(newRow)
-        }
-        let ids = Set(newRows.map(\.id))
-        rows.removeAll { !ids.contains($0.id) }
-        slots[index].rows = rows
+        slots[index].rows = HomeRowMerge.merge(existing: slots[index].rows, newRows: newRows)
         slots[index].isLoading = false
     }
 
@@ -210,18 +185,8 @@ final class HomeModel {
     /// filled is left alone.
     func applyCachedShelf(_ sections: [HomeScreenSection]) async {
         guard let identity = shelfIdentity else { return }
-        var grouped: [Int: [HomeRow]] = [:]
-        for cached in await ShelfCache.loadAsync(server: identity.server, user: identity.user)
-        where cached.index < sections.count {
-            guard let kind = Self.kind(for: sections[cached.index]) else { continue }
-            grouped[cached.index, default: []].append(HomeRow(
-                title: cached.title,
-                items: cached.items,
-                kind: kind,
-                libraryID: cached.libraryID,
-                collectionType: cached.collectionType
-            ))
-        }
+        let cachedRows = await ShelfCache.loadAsync(server: identity.server, user: identity.user)
+        let grouped = HomeSnapshotRows.cached(cachedRows, sections: sections)
         for (index, rows) in grouped where index < slots.count && slots[index].rows.isEmpty {
             slots[index] = HomeSlot(rows: IdentifiedArray(deduplicating: rows), isLoading: false)
         }

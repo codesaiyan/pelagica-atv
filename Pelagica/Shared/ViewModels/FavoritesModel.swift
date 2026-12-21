@@ -32,20 +32,23 @@ final class FavoritesModel {
             async let showTask = mirror.favorites(type: BaseItemKind.series.rawValue, limit: Self.rowLimit + 1)
             let (mirrorMovies, mirrorShows) = await (movieTask, showTask)
             if let mirrorMovies, let mirrorShows {
-                movies = Array(mirrorMovies.prefix(Self.rowLimit))
-                movieHasMore = mirrorMovies.count > Self.rowLimit
-                shows = Array(mirrorShows.prefix(Self.rowLimit))
-                showHasMore = mirrorShows.count > Self.rowLimit
+                apply(movies: FavoritesRowSlice.slice(mirrorMovies, limit: Self.rowLimit),
+                      shows: FavoritesRowSlice.slice(mirrorShows, limit: Self.rowLimit))
                 return
             }
         }
         async let moviePage = fetch(type: .movie, client: client)
         async let showPage = fetch(type: .series, client: client)
         let (movieItems, showItems) = await (moviePage, showPage)
-        movies = Array(movieItems.prefix(Self.rowLimit))
-        movieHasMore = movieItems.count > Self.rowLimit
-        shows = Array(showItems.prefix(Self.rowLimit))
-        showHasMore = showItems.count > Self.rowLimit
+        apply(movies: FavoritesRowSlice.slice(movieItems, limit: Self.rowLimit),
+              shows: FavoritesRowSlice.slice(showItems, limit: Self.rowLimit))
+    }
+
+    private func apply(movies movieSlice: FavoritesRowSlice.Result, shows showSlice: FavoritesRowSlice.Result) {
+        movies = movieSlice.items
+        movieHasMore = movieSlice.hasMore
+        shows = showSlice.items
+        showHasMore = showSlice.hasMore
     }
 
     private func fetch(type: BaseItemKind, client: JellyfinClient) async -> [BaseItemDto] {

@@ -43,12 +43,12 @@ extension PlayerEngineController {
     }
 
     func seek(to seconds: TimeInterval) {
-        let clamped = max(0, durationSeconds > 0 ? min(seconds, durationSeconds - 1) : seconds)
+        let clamped = PlaybackScrubPolicy.seekTarget(seconds: seconds, duration: durationSeconds)
         currentSeconds = clamped
         publishTimeline()
         // A seek reports at once, so the server learns the new position even if the next tick is
         // ten seconds away. One report per second at most, so a held skip key is not a flood.
-        if abs(clamped - lastProgressReport) >= 1 {
+        if PlaybackScrubPolicy.shouldReport(seconds: clamped, lastReported: lastProgressReport) {
             lastProgressReport = clamped
             onProgress?(clamped, !isPlaying)
         }
@@ -71,8 +71,7 @@ extension PlayerEngineController {
 
     /// Moves the scrub position to an absolute time without touching playback; call `commitScrub()` to seek there
     func scrub(to seconds: TimeInterval) {
-        let upperBound = durationSeconds > 0 ? durationSeconds - 1 : .greatestFiniteMagnitude
-        clock.scrubSeconds = min(max(0, seconds), upperBound)
+        clock.scrubSeconds = PlaybackScrubPolicy.seekTarget(seconds: seconds, duration: durationSeconds)
     }
 
     func commitScrub() {

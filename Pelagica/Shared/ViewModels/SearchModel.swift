@@ -32,7 +32,7 @@ final class SearchModel {
     /// Runs the current query after a short debounce. Call from `.task(id: query)` so typing cancels it.
     /// An empty box shows nothing: a request without a search term returns unrelated items.
     func search() async {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let term = SearchResultMapping.normalizedQuery(query)
         guard !term.isEmpty else {
             results = []
             errorMessage = nil
@@ -68,7 +68,7 @@ final class SearchModel {
                 isIncludeArtists: false
             ))).value
             guard !Task.isCancelled else { return }
-            results = IdentifiedArray(validItems: (result.searchHints ?? []).map(Self.cardItem(for:)))
+            results = IdentifiedArray(validItems: SearchResultMapping.cardItems(from: result.searchHints ?? []))
         } catch {
             guard !Task.isCancelled else { return }
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
@@ -76,14 +76,4 @@ final class SearchModel {
         }
     }
 
-    /// Only the fields a result card shows: id, name, type, poster tag and year.
-    private static func cardItem(for hint: SearchHint) -> BaseItemDto {
-        BaseItemDto(
-            id: hint.itemID ?? hint.id,
-            imageTags: hint.primaryImageTag.map { ["Primary": $0] },
-            name: hint.name,
-            productionYear: hint.productionYear,
-            type: hint.type
-        )
-    }
 }

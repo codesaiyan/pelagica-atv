@@ -9,14 +9,19 @@ import JellyfinAPI
 enum DetailBadges {
     static let defaultBadges: [DetailBadge] = [.releaseYear, .communityRating, .episodeNumber]
 
-    static func value(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+    static func value(
+        for item: BaseItemDto,
+        type: DetailBadge,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> DetailBadgeValue? {
         switch type {
         case .releaseYear, .releaseYearAndMonth, .releaseDate:
-            return releaseDateValue(for: item, type: type)
+            return releaseDateValue(for: item, type: type, calendar: calendar)
         case .communityRating, .criticsRating:
             return ratingValue(for: item, type: type)
         case .playDuration, .playEnd, .duration:
-            return durationValue(for: item, type: type)
+            return durationValue(for: item, type: type, now: now)
         case .seasonCount, .episodeCount:
             return countValue(for: item, type: type)
         case .ageRating:
@@ -28,11 +33,15 @@ enum DetailBadges {
         }
     }
 
-    private static func releaseDateValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+    private static func releaseDateValue(
+        for item: BaseItemDto,
+        type: DetailBadge,
+        calendar: Calendar
+    ) -> DetailBadgeValue? {
         guard let date = item.premiereDate else { return nil }
         switch type {
         case .releaseYear:
-            return DetailBadgeValue(text: String(Calendar.current.component(.year, from: date)))
+            return DetailBadgeValue(text: String(calendar.component(.year, from: date)))
         case .releaseYearAndMonth:
             return DetailBadgeValue(text: date.formatted(.dateTime.month(.wide).year()))
         case .releaseDate:
@@ -55,13 +64,17 @@ enum DetailBadges {
         }
     }
 
-    private static func durationValue(for item: BaseItemDto, type: DetailBadge) -> DetailBadgeValue? {
+    private static func durationValue(
+        for item: BaseItemDto,
+        type: DetailBadge,
+        now: Date
+    ) -> DetailBadgeValue? {
         guard let ticks = item.runTimeTicks else { return nil }
         switch type {
         case .playDuration, .duration:
             return DetailBadgeValue(text: readableTime(ticks: ticks))
         case .playEnd:
-            let endsAt = Date().addingTimeInterval(Double(ticks) / 10_000_000)
+            let endsAt = now.addingTimeInterval(Double(ticks) / 10_000_000)
             return DetailBadgeValue(text: Strings.Common.endsAt(endsAt.formatted(date: .omitted, time: .shortened)))
         default:
             return nil

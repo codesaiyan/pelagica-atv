@@ -202,14 +202,7 @@ extension ItemDetailModel {
     // MARK: - Box sets
 
     var nextBoxSetItem: BaseItemDto? {
-        let sorted = CollectionSorting.sort(Array(boxSetItems), by: .premiereDateAsc)
-        let playable = sorted.filter { $0.isFolder != true }
-        let inProgress = playable.first {
-            ($0.userData?.playbackPositionTicks ?? 0) > 0 && $0.userData?.isPlayed != true
-        }
-        return inProgress
-            ?? playable.first { $0.userData?.isPlayed != true }
-            ?? playable.first
+        DetailPlaybackPolicy.nextBoxSetItem(from: Array(boxSetItems))
     }
 
     var hasMoreBoxSetItems: Bool {
