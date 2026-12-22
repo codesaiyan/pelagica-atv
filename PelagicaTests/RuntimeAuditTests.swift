@@ -3,6 +3,36 @@ import Foundation
 import Testing
 @testable import Pelagica
 
+private actor Latch {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var opened = false
+
+    func wait() async {
+        guard !opened else { return }
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func open() {
+        opened = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+private actor Flag {
+    private(set) var value = false
+
+    func set() {
+        value = true
+    }
+}
+
+private nonisolated func waitForSignal(_ semaphore: DispatchSemaphore) {
+    semaphore.wait()
+}
+
 @MainActor
 struct RuntimeAuditTests {
     @Test func mirrorChangesAffectHomeExceptFavorites() {
@@ -21,6 +51,64 @@ struct RuntimeAuditTests {
         #expect(coordinator.syncTask == nil)
         await coordinator.resumeSync()
         #expect(!coordinator.isPaused)
+    }
+
+    @Test func coordinatorPauseAndDrainWaitsForCancelledTask() async throws {
+        let profileID = UUID()
+        let database = try MirrorDatabase(profileID: profileID)
+        defer { MirrorDatabase.removeFiles(profileID: profileID) }
+        let coordinator = MirrorCoordinator()
+        coordinator.database = database
+        let latch = Latch()
+        let finished = Flag()
+        coordinator.syncTask = Task { await latch.wait() }
+        let drain = Task {
+            await coordinator.pauseSyncAndDrain()
+            await finished.set()
+        }
+        await Task.yield()
+        #expect(coordinator.isPaused)
+        #expect(coordinator.syncTask?.isCancelled == true)
+        try? await Task.sleep(for: .milliseconds(20))
+        let doneEarly = await finished.value
+        #expect(!doneEarly)
+
+        await latch.open()
+        await drain.value
+        let done = await finished.value
+        #expect(done)
+    }
+
+    @Test func coordinatorPauseAndDrainWaitsForDatabaseIdle() async throws {
+        let profileID = UUID()
+        let database = try MirrorDatabase(profileID: profileID)
+        defer { MirrorDatabase.removeFiles(profileID: profileID) }
+        let coordinator = MirrorCoordinator()
+        coordinator.database = database
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let finished = Flag()
+        let readTask = Task {
+            await database.read({ _ in
+                started.signal()
+                release.wait()
+                return true
+            }, fallback: false)
+        }
+        await Task.detached { waitForSignal(started) }.value
+        let drain = Task {
+            await coordinator.pauseSyncAndDrain()
+            await finished.set()
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+        let doneEarly = await finished.value
+        #expect(!doneEarly)
+
+        release.signal()
+        _ = await readTask.value
+        await drain.value
+        let done = await finished.value
+        #expect(done)
     }
 
     @Test func coordinatorChangeFlushDebouncesWithTestClock() async {

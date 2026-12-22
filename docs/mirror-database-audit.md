@@ -32,12 +32,19 @@ Fixed on 2026-12-22:
 - Phase 2 findings 7, 8 and 11 are fixed. `localLeafState` streams rows with a
   covering partial index. The TV progress and sparse grid partial indexes are
   deferred on existing mirrors. Box-set paging uses a keyset cursor.
+- Phase 3 findings 17 and 20 are fixed. `prepareDatabase` sets `temp_store`,
+  `cache_size`, `synchronous`, `journal_size_limit` and `mmap_size` on writer
+  and reader connections. Cold sync runs a passive WAL checkpoint between
+  slices when the WAL is at or above 8 MiB.
+- Finding 19 is partly fixed. `pauseSyncAndDrain()` waits for cancelled tasks
+  and `waitUntilIdle()` on scene deactivation. No background task assertion is
+  added because UIKit is not approved; suspension can still beat the drain.
 
-Open: findings 10, 13, 17, 19 and 20. Finding 14 is closed: keep Jellyfin IDs
-as `TEXT`. Finding 13 is mostly current: live WebSocket updates and local
-writes change only user-data columns, but the user-state sweep still rewrites
-the DTO. Baseline measurements came from a copied simulator mirror; no
-app-level before/after timings were recorded.
+Open: findings 10, 13 and 19 (background assertion decision). Finding 14 is
+closed: keep Jellyfin IDs as `TEXT`. Finding 13 is mostly current: live
+WebSocket updates and local writes change only user-data columns, but the
+user-state sweep still rewrites the DTO. Baseline measurements came from a
+copied simulator mirror; no app-level before/after timings were recorded.
 
 ## 1. Executive Summary
 
@@ -179,6 +186,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 #### 17. `prepareDatabase` lacks common SQLite tuning
 
+**Status:** Fixed. Writer and reader connections apply the tuning pragmas.
+
 - **Layer & Category:** GRDB config and lifecycle.
 - **Where:** `MirrorDatabase.swift` (`open`).
 - **What Happens Under the Hood:** `prepareDatabase` sets only `mmap_size` for read-only connections. SQLite uses default cache size, temp storage and synchronous settings. Large sorts and temporary tables may use disk. The writer may do more sync work than needed for a disposable cache.
@@ -195,6 +204,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 #### 19. `pauseSync` does not wait for in-flight writes before suspension
 
+**Status:** Partly fixed. `pauseSyncAndDrain()` waits for cancelled tasks and database idle. The UIKit background task assertion is not added, so the suspension risk remains.
+
 - **Layer & Category:** GRDB config and lifecycle.
 - **Where:** `MirrorCoordinator.swift` (`pauseSync`), `MainView.swift` (`scenePhase`).
 - **What Happens Under the Hood:** `MainView` calls `pauseSync()` when the scene leaves active. `pauseSync` cancels tasks but does not wait for an active write transaction or maintenance call. If tvOS suspends the app during that write, the app can be stopped with an open SQLite file lock (`0xdead10cc`). Short transactions and `stop()` waiting on idle reduce the risk, but the risk remains.
@@ -202,6 +213,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Production-Safe Fix:** Drain the sync task and wait for database idle during scene deactivation. If the drain can take time, wrap it in a background task assertion. A UIKit exception in `AGENTS.md` is needed for that assertion.
 
 #### 20. WAL can grow during a long cold sync
+
+**Status:** Fixed. `journal_size_limit` is set and cold slices checkpoint the WAL outside a write transaction when it passes the threshold.
 
 - **Layer & Category:** GRDB config and lifecycle.
 - **Where:** `MirrorCoordinator.swift` (`runSync`), `MirrorDatabase.swift` (`runMaintenance`).
@@ -338,9 +351,28 @@ pages.
 
 ### Phase 3: Config, WAL and lifecycle
 
+**Status:** Done on 2026-12-22, except the UIKit background assertion for finding 19.
+
 - Finding 17: set `temp_store`, `cache_size` and `synchronous` in `prepareDatabase`. Measure cache size on a simulator or device.
 - Finding 20: add `journal_size_limit` and a passive checkpoint between cold slices or over a WAL threshold. Never checkpoint inside a write transaction.
 - Finding 19: add a `pauseSyncAndDrain()` path that waits for tasks and `waitUntilIdle()`. Use a background task assertion if the drain can be slow. This needs UIKit approval and an `AGENTS.md` exception. If not approved, document the remaining risk.
+
+On the booted tvOS simulator, writer and reader connections returned
+`temp_store=2`, `cache_size=-8000`, `synchronous=1`,
+`journal_size_limit=8388608` and `mmap_size=20971520`. The requested mmap size
+of 134,217,728 was clamped by SQLite to 20 MiB. `cache_size=-8000` is about
+7.8 MiB per connection, so one writer and four readers cap at about 39 MiB if
+all fill. Actual resident memory was not measured. Cold slices call
+`checkpointIfWALExceedsLimit()` before the next slice; it skips checkpointing
+below 8 MiB and uses `PRAGMA wal_checkpoint(PASSIVE)` outside a transaction.
+The `pauseSyncAndDrain()` path is wired to scene deactivation and waits for
+cancelled sync, next-up, cold-slice, view-refresh and event tasks, then
+`waitUntilIdle()`. Without a UIKit background task assertion, tvOS can still
+suspend before the drain ends; that risk remains.
+
+Phase 3 verification: 59 tests in 13 suites pass, including pragma checks on
+writer and reader connections, WAL threshold checkpoint tests, and
+`pauseSyncAndDrain()` tests for task and database idle waits.
 
 ### Phase 4: Schema version bump
 

@@ -12,6 +12,7 @@ import JellyfinAPI
 
 actor MirrorDatabase {
     let pool: DatabasePool
+    private let profileID: UUID
     var pendingLocalWrites: [String: Date] = [:]
     var changeContinuation: AsyncStream<MirrorChange.Kind>.Continuation?
     private var inFlightCalls = 0
@@ -19,6 +20,7 @@ actor MirrorDatabase {
 
     init(profileID: UUID) throws {
         let url = Self.fileURL(profileID)
+        self.profileID = profileID
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         do {
@@ -47,9 +49,11 @@ actor MirrorDatabase {
         config.maximumReaderCount = 4
         config.busyMode = .timeout(2)
         config.prepareDatabase { database in
-            if database.configuration.readonly {
-                try database.execute(sql: "PRAGMA mmap_size=134217728")
-            }
+            try database.execute(sql: "PRAGMA temp_store = MEMORY")
+            try database.execute(sql: "PRAGMA cache_size = \(MirrorSchema.cacheSizeKiB)")
+            try database.execute(sql: "PRAGMA synchronous = NORMAL")
+            try database.execute(sql: "PRAGMA journal_size_limit = \(MirrorSchema.journalSizeLimit)")
+            try database.execute(sql: "PRAGMA mmap_size = \(MirrorSchema.mmapSize)")
         }
 
         let pool = try DatabasePool(path: path, configuration: config)
@@ -159,6 +163,27 @@ actor MirrorDatabase {
             }
         } catch {
             MirrorLog.error(error)
+        }
+    }
+
+    /// Bounds WAL growth between cold slices. Runs outside a write transaction.
+    func checkpointIfWALExceedsLimit(
+        threshold: Int64 = Int64(MirrorSchema.walCheckpointThreshold)
+    ) async -> Bool {
+        beginCall()
+        defer { endCall() }
+        let walPath = Self.fileURL(profileID).path + "-wal"
+        let attributes = try? FileManager.default.attributesOfItem(atPath: walPath)
+        let walSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        guard walSize >= threshold else { return false }
+        do {
+            try await pool.writeWithoutTransaction { database in
+                _ = try Row.fetchAll(database, sql: "PRAGMA wal_checkpoint(PASSIVE)")
+            }
+            return true
+        } catch {
+            MirrorLog.error(error)
+            return false
         }
     }
 

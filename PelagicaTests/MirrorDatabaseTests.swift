@@ -1,7 +1,29 @@
 import Foundation
+import GRDB
 import JellyfinAPI
 import Testing
 @testable import Pelagica
+
+private nonisolated struct PragmaSnapshot: Sendable {
+    let tempStore: Int
+    let cacheSize: Int
+    let synchronous: Int
+    let journalSizeLimit: Int
+    let mmapSize: Int
+}
+
+private nonisolated func readPragmas(_ database: Database) throws -> PragmaSnapshot {
+    func value(_ pragma: String) throws -> Int {
+        try Int.fetchOne(database, sql: "PRAGMA \(pragma)") ?? -1
+    }
+    return PragmaSnapshot(
+        tempStore: try value("temp_store"),
+        cacheSize: try value("cache_size"),
+        synchronous: try value("synchronous"),
+        journalSizeLimit: try value("journal_size_limit"),
+        mmapSize: try value("mmap_size")
+    )
+}
 
 struct MirrorDatabaseTests {
     private func makeDatabase() throws -> (MirrorDatabase, UUID) {
@@ -151,6 +173,44 @@ struct MirrorDatabaseTests {
             )
         }
         #expect(rankChanged == true)
+    }
+
+    @Test func testSqlitePragmasApplyToWriterAndReader() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let writer = await database.writeResult { database in
+            try readPragmas(database)
+        }
+        let reader = await database.read({ database in
+            try readPragmas(database)
+        }, fallback: nil)
+        let writerValues = try #require(writer)
+        let readerValues = try #require(reader)
+        for values in [writerValues, readerValues] {
+            #expect(values.tempStore == 2)
+            #expect(values.cacheSize == MirrorSchema.cacheSizeKiB)
+            #expect(values.synchronous == 1)
+            #expect(values.journalSizeLimit == MirrorSchema.journalSizeLimit)
+            #expect(values.mmapSize > 0, "mmap_size=\(values.mmapSize)")
+        }
+    }
+
+    @Test func testWALCheckpointSkipsBelowThresholdAndRunsAbove() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let value = String(repeating: "x", count: 8_192)
+        await database.setMeta("key", value)
+        let skipped = await database.checkpointIfWALExceedsLimit(
+            threshold: Int64(MirrorSchema.walCheckpointThreshold)
+        )
+        #expect(!skipped)
+
+        let ran = await database.checkpointIfWALExceedsLimit(threshold: 1)
+        #expect(ran)
+        let stored = await database.meta("key")
+        #expect(stored == value)
     }
 
     @Test func testSetMetaAndReplaceViewsSkipUnchangedWrites() async throws {

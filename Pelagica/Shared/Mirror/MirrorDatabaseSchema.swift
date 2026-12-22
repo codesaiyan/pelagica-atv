@@ -7,6 +7,10 @@ import Foundation
 
 nonisolated enum MirrorSchema {
     static let version = 3
+    static let cacheSizeKiB = -8000
+    static let journalSizeLimit = 8_388_608
+    static let walCheckpointThreshold = 8_388_608
+    static let mmapSize = 134_217_728
 
     static let tables = """
     CREATE TABLE IF NOT EXISTS meta (

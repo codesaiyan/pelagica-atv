@@ -58,6 +58,38 @@ extension MirrorCoordinator {
 
     // MARK: - Lifecycle
 
+    /// Stops network sync while the app is inactive. The open database stays available.
+    func pauseSync() {
+        _ = beginPause()
+    }
+
+    /// Pauses sync, waits for cancelled work, then waits for in-flight database calls.
+    func pauseSyncAndDrain() async {
+        let tasks = beginPause()
+        for task in tasks {
+            await task.value
+        }
+        await database?.waitUntilIdle()
+    }
+
+    private func beginPause() -> [Task<Void, Never>] {
+        guard !isPaused else { return pauseDrainTasks }
+        isPaused = true
+        // An in-progress open must finish, so the database is ready when the app resumes.
+        if database != nil { syncTask?.cancel() }
+        nextUpTask?.cancel()
+        coldContinuationTask?.cancel()
+        viewsRefreshTask?.cancel()
+        let events = Array(eventTasks.values)
+        events.forEach { $0.cancel() }
+        pauseDrainTasks = [syncTask, nextUpTask, coldContinuationTask, viewsRefreshTask]
+            .compactMap { $0 } + events
+        nextUpTask = nil
+        coldContinuationTask = nil
+        viewsRefreshTask = nil
+        return pauseDrainTasks
+    }
+
     func start(profile: Profile, client: JellyfinClient, user: UserDto) {
         isPaused = false
         stop()

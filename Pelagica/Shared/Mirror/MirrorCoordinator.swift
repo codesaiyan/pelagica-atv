@@ -45,6 +45,7 @@ final class MirrorCoordinator {
     var pendingChangeKind: MirrorChange.Kind?
     var changeFlushTask: Task<Void, Never>?
     @ObservationIgnored var isPaused = false
+    @ObservationIgnored var pauseDrainTasks: [Task<Void, Never>] = []
     let clock: any Clock<Duration>
 
     init(clock: any Clock<Duration> = ContinuousClock()) {
@@ -226,12 +227,14 @@ final class MirrorCoordinator {
         let engine = makeEngine(database: database, client: client, userID: profile.userID)
         let hasMoreColdWork = await engine.runSync()
         guard !Task.isCancelled, generation == lifecycleGeneration, !isPaused else { return }
-        if !hasMoreColdWork {
-            await database.runMaintenance()
+        if hasMoreColdWork {
+            _ = await database.checkpointIfWALExceedsLimit()
             guard !Task.isCancelled, generation == lifecycleGeneration, !isPaused else { return }
+            scheduleColdContinuation()
+            return
         }
-        guard hasMoreColdWork else { return }
-        scheduleColdContinuation()
+        await database.runMaintenance()
+        guard !Task.isCancelled, generation == lifecycleGeneration, !isPaused else { return }
     }
 
     private func isPlayingNow() -> Bool {
@@ -246,20 +249,6 @@ final class MirrorCoordinator {
         revision += 1
         if kind.affectsHome { homeRevision += 1 }
         lastChange = MirrorChange(kind: kind, revision: revision)
-    }
-
-    /// Stops network sync while the app is inactive. The open database stays available.
-    func pauseSync() {
-        guard !isPaused else { return }
-        isPaused = true
-        // An in-progress open must finish, so the database is ready when the app resumes.
-        if database != nil { syncTask?.cancel() }
-        nextUpTask?.cancel()
-        nextUpTask = nil
-        coldContinuationTask?.cancel()
-        coldContinuationTask = nil
-        viewsRefreshTask?.cancel()
-        viewsRefreshTask = nil
     }
 
     /// Resumes sync after the app becomes active, once cancelled work has unwound.
