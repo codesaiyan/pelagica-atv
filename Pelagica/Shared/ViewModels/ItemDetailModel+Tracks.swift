@@ -118,8 +118,8 @@ extension ItemDetailModel {
 
     func applyStreamDefaults(for source: MediaSourceInfo, item: BaseItemDto, applyRemembered: Bool = true) {
         let streams = source.mediaStreams ?? []
-        let audioStreams = streams.filter { $0.type == .audio }
-        let subtitleStreams = streams.filter { $0.type == .subtitle }
+        let audioStreams = TrackLanguage.englishAudio(in: streams)
+        let subtitleStreams = TrackLanguage.englishSubtitles(in: streams)
         audioTracks = IdentifiedArray(deduplicating: audioStreams.compactMap(DetailTrack.init(stream:)))
         subtitleTracks = IdentifiedArray(deduplicating: subtitleStreams.compactMap(DetailTrack.init(stream:)))
 

@@ -22,7 +22,6 @@ struct PlayerControlsOverlay: View {
     let selectedSecondarySubtitleIndex: Int?
     let subtitleSearchVisible: Bool
     let subtitleSearchState: PlaybackSession.SubtitleSearchState
-    let subtitleSearchLanguage: String
     let subtitleDeleteState: PlaybackSession.SubtitleDeleteState
     let introRange: ClosedRange<TimeInterval>?
     let outroRange: ClosedRange<TimeInterval>?
@@ -39,7 +38,6 @@ struct PlayerControlsOverlay: View {
     let onSelectSecondarySubtitle: (MediaStream?) -> Void
     let onPresentSubtitleSearch: () -> Void
     let onDismissSubtitleSearch: () -> Void
-    let onSelectSubtitleSearchLanguage: (String) -> Void
     let onDownloadRemoteSubtitle: (RemoteSubtitleInfo) -> Void
     let onRetrySubtitleDownload: () -> Void
     let onRequestSubtitleDelete: (Int) -> Void
@@ -140,10 +138,8 @@ struct PlayerControlsOverlay: View {
             PlayerSubtitleDialogsView(
                 searchVisible: subtitleSearchVisible,
                 searchState: subtitleSearchState,
-                searchLanguage: subtitleSearchLanguage,
                 deleteState: subtitleDeleteState,
                 focusedField: $focusedField,
-                onSelectLanguage: onSelectSubtitleSearchLanguage,
                 onDownload: onDownloadRemoteSubtitle,
                 onRetry: onRetrySubtitleDownload,
                 onCancelDelete: onDismissSubtitleDelete,

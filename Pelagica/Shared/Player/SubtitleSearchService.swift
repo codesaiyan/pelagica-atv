@@ -10,18 +10,24 @@ import JellyfinAPI
 /// Server calls for remote subtitle search, download and deletion, plus the PlaybackInfo refresh
 /// that reads the updated stream list.
 struct SubtitleSearchService {
+    /// Remote subtitle search always asks for English.
+    static let englishLanguage = "eng"
+
     static func search(
         itemID: String,
-        language: String,
         client: JellyfinClient,
         retryDelay: Duration = .milliseconds(400)
     ) async throws -> [RemoteSubtitleInfo] {
         do {
-            return try await client.send(Paths.searchRemoteSubtitles(itemID: itemID, language: language)).value
+            return try await client.send(
+                Paths.searchRemoteSubtitles(itemID: itemID, language: englishLanguage)
+            ).value
         } catch {
             // The provider can cold-start and time out on a session's first query.
             try await Task.sleep(for: retryDelay)
-            return try await client.send(Paths.searchRemoteSubtitles(itemID: itemID, language: language)).value
+            return try await client.send(
+                Paths.searchRemoteSubtitles(itemID: itemID, language: englishLanguage)
+            ).value
         }
     }
 

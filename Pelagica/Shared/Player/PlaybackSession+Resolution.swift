@@ -159,10 +159,17 @@ extension PlaybackSession {
         method: PlayMethod
     ) async -> Bool {
         let mediaStreams = mediaSource.mediaStreams ?? []
-        audioStreams = mediaStreams.filter { $0.type == .audio }
-        subtitleStreams = mediaStreams.filter { $0.type == .subtitle }
-        let serverAudioIndex = mediaSource.defaultAudioStreamIndex ?? audioStreams.first?.index
-        selectedAudioStreamIndex = context.audioStreamIndex ?? serverAudioIndex
+        let allAudioStreams = mediaStreams.filter { $0.type == .audio }
+        audioStreams = TrackLanguage.englishAudio(in: mediaStreams)
+        subtitleStreams = TrackLanguage.englishSubtitles(in: mediaStreams)
+        let sourceDefaultAudioIndex = mediaSource.defaultAudioStreamIndex ?? allAudioStreams.first?.index
+        let serverAudioIndex = sourceDefaultAudioIndex.flatMap { defaultIndex in
+            audioStreams.first { $0.index == defaultIndex }?.index
+        } ?? audioStreams.first?.index
+        let pickedAudioIndex = context.audioStreamIndex.flatMap { index in
+            audioStreams.contains { $0.index == index } ? index : nil
+        }
+        selectedAudioStreamIndex = pickedAudioIndex ?? serverAudioIndex ?? sourceDefaultAudioIndex
 
         if let subtitleOverride = context.subtitleOverride {
             switch subtitleOverride {
@@ -192,7 +199,7 @@ extension PlaybackSession {
             // A transcode bakes in its audio track and image subtitles, so request a new one for remembered choices
             let rememberedSubtitle = subtitleStreams.first { $0.index == selectedSubtitleStreamIndex }
             let needsBurnIn = remembered?.subtitle != nil && rememberedSubtitle.map(requiresBurnIn) == true
-            if method == .transcode, selectedAudioStreamIndex != serverAudioIndex || needsBurnIn {
+            if method == .transcode, selectedAudioStreamIndex != sourceDefaultAudioIndex || needsBurnIn {
                 await resolvePlayback(
                     atTicks: context.ticks,
                     audioStreamIndex: selectedAudioStreamIndex,

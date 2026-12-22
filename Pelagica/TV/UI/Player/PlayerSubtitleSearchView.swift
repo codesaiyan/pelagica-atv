@@ -6,13 +6,11 @@
 import JellyfinAPI
 import SwiftUI
 
-/// Remote subtitle search overlay: language row, results and download states. Native SwiftUI focus
-/// replaces the reference player's cursor.
+/// Remote subtitle search overlay: results and download states. Native SwiftUI focus replaces
+/// the reference player's cursor.
 struct PlayerSubtitleSearchView: View {
     let state: PlaybackSession.SubtitleSearchState
-    let language: String
     var focusedField: FocusState<PlayerControlsOverlay.Field?>.Binding
-    let onSelectLanguage: (String) -> Void
     let onDownload: (RemoteSubtitleInfo) -> Void
     let onRetry: () -> Void
 
@@ -21,10 +19,6 @@ struct PlayerSubtitleSearchView: View {
     private static let panelCornerRadius: CGFloat = 28
     private static let rowCornerRadius: CGFloat = 12
 
-    private var languageIndex: Int {
-        SubtitleSearchLanguages.index(of: language)
-    }
-
     var body: some View {
         ZStack {
             Color.black.opacity(0.75).ignoresSafeArea()
@@ -32,7 +26,6 @@ struct PlayerSubtitleSearchView: View {
                 Text(Strings.Player.subtitleSearchTitle)
                     .font(.playerPanelTitle)
                     .foregroundStyle(.white)
-                languageSwitcher
                 content
             }
             .padding(LayoutSpacing.xxLarge)
@@ -45,7 +38,7 @@ struct PlayerSubtitleSearchView: View {
         }
         .onAppear {
             Task { @MainActor in
-                focusedField.wrappedValue = .searchLanguage(languageIndex)
+                focusedField.wrappedValue = nil
             }
         }
         .onChange(of: state) { _, newState in
@@ -58,50 +51,12 @@ struct PlayerSubtitleSearchView: View {
     private func focus(for state: PlaybackSession.SubtitleSearchState) {
         switch state {
         case let .results(results):
-            guard !results.isEmpty else {
-                focusedField.wrappedValue = .searchLanguage(languageIndex)
-                return
-            }
-            focusedField.wrappedValue = .searchResult(0)
+            focusedField.wrappedValue = results.isEmpty ? nil : .searchResult(0)
         case .downloadTimedOut:
             focusedField.wrappedValue = .searchRetry
         case .empty, .error, .idle, .loading, .downloading:
-            focusedField.wrappedValue = .searchLanguage(languageIndex)
+            focusedField.wrappedValue = nil
         }
-    }
-
-    private var languageSwitcher: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: LayoutSpacing.medium) {
-                ForEach(SubtitleSearchLanguages.choices.enumerated(), id: \.element.id) { index, choice in
-                    let isFocused = focusedField.wrappedValue == .searchLanguage(index)
-                    let isSelected = choice.code == language
-                    Button {
-                        onSelectLanguage(choice.code)
-                    } label: {
-                        Text(choice.short)
-                            .font(isSelected ? .playerPanelBodyBold : .playerPanelBody)
-                            .foregroundStyle(isFocused ? .black : .white)
-                            .padding(.horizontal, LayoutSpacing.section)
-                            .padding(.vertical, LayoutSpacing.medium)
-                            .background(
-                                RoundedRectangle(cornerRadius: Self.rowCornerRadius)
-                                    .fill(isFocused ? Color.white : Color.white.opacity(0.12))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Self.rowCornerRadius)
-                                    .strokeBorder(isSelected && !isFocused ? Color.white : .clear, lineWidth: 2)
-                            )
-                    }
-                    .buttonStyle(PlainActionButtonStyle())
-                    .focusEffectDisabled()
-                    .focused(focusedField, equals: .searchLanguage(index))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(.vertical, LayoutSpacing.tight)
-        }
-        .scrollIndicators(.hidden)
     }
 
     @ViewBuilder

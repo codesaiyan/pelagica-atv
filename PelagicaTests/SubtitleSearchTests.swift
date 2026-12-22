@@ -107,26 +107,25 @@ struct SubtitleSearchTests {
         #expect(sorted.map(\.id) == ["exact-high", "exact-low", "popular", "unknown"])
     }
 
-    @Test func languageChoicesSplitChinese() {
-        let codes = SubtitleSearchLanguages.choices.map(\.code)
-        #expect(codes.contains("chi"))
-        #expect(codes.contains("zh-tw"))
-        #expect(SubtitleSearchLanguages.choices.first { $0.code == "chi" }?.short == "ZH-CN")
-        #expect(SubtitleSearchLanguages.choices.first { $0.code == "zh-tw" }?.short == "ZH-TW")
-        #expect(SubtitleSearchLanguages.index(of: "zh-tw") == codes.firstIndex(of: "zh-tw"))
-        #expect(SubtitleSearchLanguages.index(of: "missing") == 0)
-    }
-
-    @Test func languageSeedPrefersArgumentThenDeviceThenEnglish() {
-        #expect(SubtitleSearchLanguages.seed(preferred: "spa", locale: Locale(identifier: "en_US")) == "spa")
-        #expect(SubtitleSearchLanguages.seed(preferred: nil, locale: Locale(identifier: "de_DE")) == "ger")
-        #expect(SubtitleSearchLanguages.seed(preferred: nil, locale: Locale(identifier: "en_US")) == "eng")
-    }
-
-    @Test func languageSeedSplitsChineseByScript() {
-        #expect(SubtitleSearchLanguages.seed(preferred: nil, locale: Locale(identifier: "zh_Hans_CN")) == "chi")
-        #expect(SubtitleSearchLanguages.seed(preferred: nil, locale: Locale(identifier: "zh_Hant_TW")) == "zh-tw")
-        #expect(SubtitleSearchLanguages.seed(preferred: nil, locale: Locale(identifier: "zh_Hant_HK")) == "zh-tw")
+    @Test func englishFilterKeepsEnglishAndUntaggedTracks() {
+        let streams = [
+            stream(index: 1, language: "eng"),
+            stream(index: 2, language: "en"),
+            stream(index: 3, language: "en-GB"),
+            stream(index: 4, language: nil),
+            stream(index: 5, language: "und"),
+            stream(index: 6, language: "spa"),
+            stream(index: 7, language: "fre")
+        ]
+        #expect(TrackLanguage.englishSubtitles(in: streams).map(\.index) == [1, 2, 3, 4, 5])
+        #expect(TrackLanguage.isEnglish(language: "EN"))
+        #expect(!TrackLanguage.isEnglish(language: "ger"))
+        let audio = [
+            MediaStream(index: 1, language: "eng", type: .audio),
+            MediaStream(index: 2, language: "jpn", type: .audio),
+            MediaStream(index: 3, type: .audio)
+        ]
+        #expect(TrackLanguage.englishAudio(in: audio).map(\.index) == [1, 3])
     }
 
     @Test func newlyAttachedFindsNewExternalStream() throws {
@@ -164,7 +163,6 @@ struct SubtitleSearchTests {
 
         let results = try await SubtitleSearchService.search(
             itemID: "item-1",
-            language: "eng",
             client: makeClient()
         )
         #expect(results.count == 1)
@@ -185,7 +183,6 @@ struct SubtitleSearchTests {
 
         let results = try await SubtitleSearchService.search(
             itemID: "item-1",
-            language: "eng",
             client: makeClient(),
             retryDelay: .zero
         )
@@ -204,7 +201,6 @@ struct SubtitleSearchTests {
         do {
             _ = try await SubtitleSearchService.search(
                 itemID: "item-1",
-                language: "eng",
                 client: makeClient(),
                 retryDelay: .zero
             )
@@ -282,8 +278,8 @@ struct SubtitleSearchTests {
         ]
         session.adoptRefreshedSubtitles(refreshed, source: MediaSourceInfo(id: "source-1"))
         #expect(session.selectedSubtitleStreamIndex == 2)
-        #expect(session.selectedSecondarySubtitleStreamIndex == 5)
-        #expect(session.subtitleStreams.map(\.index) == [1, 2, 5])
+        #expect(session.selectedSecondarySubtitleStreamIndex == nil)
+        #expect(session.subtitleStreams.map(\.index) == [1, 2])
         #expect(session.controller.externalSubtitleTrackIDs.isEmpty)
         #expect(session.currentMediaSource?.id == "source-1")
     }

@@ -284,7 +284,6 @@ nonisolated enum Strings {
         static let appIconClassicLight = "Classic Light"
         static let appIconPride = "Pride"
         static let logout = "Logout"
-        static let selectLanguage = "Select language"
         static let system = "System"
         static let unknownUser = "Unknown User"
     }

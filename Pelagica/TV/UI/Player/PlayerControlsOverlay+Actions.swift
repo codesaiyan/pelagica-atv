@@ -286,8 +286,7 @@ extension PlayerControlsOverlay {
 
     func handleSubtitleSearchVisibilityChange(_ visible: Bool) {
         if visible {
-            let index = SubtitleSearchLanguages.index(of: subtitleSearchLanguage)
-            Task { @MainActor in focusedField = .searchLanguage(index) }
+            focusedField = nil
         } else {
             restoreFocusAfterOverlay()
         }
@@ -320,7 +319,7 @@ extension PlayerControlsOverlay {
 
     static func isSubtitleSearchField(_ field: Field?) -> Bool {
         switch field {
-        case .searchLanguage, .searchResult, .searchRetry: true
+        case .searchResult, .searchRetry: true
         default: false
         }
     }

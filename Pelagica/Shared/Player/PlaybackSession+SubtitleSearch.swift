@@ -16,7 +16,6 @@ extension PlaybackSession {
 
     func presentSubtitleSearch() {
         guard currentItem.id != nil, client != nil else { return }
-        subtitleSearchLanguage = SubtitleSearchLanguages.seed(preferred: nil, locale: Locale.current)
         subtitleSearchVisible = true
         Task { [weak self] in await self?.searchRemoteSubtitles() }
     }
@@ -27,22 +26,14 @@ extension PlaybackSession {
         subtitleSearchState = .idle
     }
 
-    func setSubtitleSearchLanguage(_ code: String) {
-        guard code != subtitleSearchLanguage else { return }
-        subtitleSearchLanguage = code
-        Task { [weak self] in await self?.searchRemoteSubtitles() }
-    }
-
     func searchRemoteSubtitles() async {
         subtitleSearchState = .loading
         subtitleSearchGeneration += 1
         let generation = subtitleSearchGeneration
         guard let itemID = currentItem.id, let client else { return }
-        let language = subtitleSearchLanguage
         do {
             let raw = try await SubtitleSearchService.search(
                 itemID: itemID,
-                language: language,
                 client: client
             )
             // Drop a result from an older search or from an item the player has left.
@@ -153,22 +144,23 @@ extension PlaybackSession {
         removing removedIndex: Int? = nil
     ) {
         let old = subtitleStreams.filter { $0.index != removedIndex }
+        let visibleStreams = TrackLanguage.englishSubtitles(in: streams)
         selectedSubtitleStreamIndex = SubtitleStreamMapping.remappedIndex(
             selectedSubtitleStreamIndex,
             old: old,
-            new: streams
+            new: visibleStreams
         )
         selectedSecondarySubtitleStreamIndex = SubtitleStreamMapping.remappedIndex(
             selectedSecondarySubtitleStreamIndex,
             old: old,
-            new: streams
+            new: visibleStreams
         )
         burnedInSubtitleStreamIndex = SubtitleStreamMapping.remappedIndex(
             burnedInSubtitleStreamIndex,
             old: old,
-            new: streams
+            new: visibleStreams
         )
-        subtitleStreams = streams
+        subtitleStreams = visibleStreams
         if let source { currentMediaSource = source }
         controller.embeddedSubtitleStreams = streams.filter { $0.isExternal != true }
         controller.removeAllExternalSubtitles()

@@ -68,7 +68,6 @@ struct VideoPlayerView: View {
                     selectedSecondarySubtitleIndex: session.selectedSecondarySubtitleStreamIndex,
                     subtitleSearchVisible: session.subtitleSearchVisible,
                     subtitleSearchState: session.subtitleSearchState,
-                    subtitleSearchLanguage: session.subtitleSearchLanguage,
                     subtitleDeleteState: session.subtitleDeleteState,
                     introRange: session.introRange,
                     outroRange: session.outroRange,
@@ -85,7 +84,6 @@ struct VideoPlayerView: View {
                     onSelectSecondarySubtitle: session.selectSecondarySubtitleTrack,
                     onPresentSubtitleSearch: { session.presentSubtitleSearch() },
                     onDismissSubtitleSearch: { session.dismissSubtitleSearch() },
-                    onSelectSubtitleSearchLanguage: { session.setSubtitleSearchLanguage($0) },
                     onDownloadRemoteSubtitle: { info in
                         Task { await session.downloadRemoteSubtitle(info) }
                     },

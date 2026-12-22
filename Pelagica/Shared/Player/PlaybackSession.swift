@@ -103,8 +103,6 @@ final class PlaybackSession {
 
     var subtitleSearchVisible = false
     var subtitleSearchState: SubtitleSearchState = .idle
-    /// Three-letter ISO language for the next search, seeded from the device language.
-    var subtitleSearchLanguage = "eng"
     /// Bumped by every search and by dismissing the overlay; a late result that finds it moved is stale.
     @ObservationIgnored var subtitleSearchGeneration = 0
     var subtitleDeleteState: SubtitleDeleteState = .hidden

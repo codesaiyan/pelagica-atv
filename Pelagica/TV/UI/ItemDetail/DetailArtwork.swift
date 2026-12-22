@@ -178,10 +178,6 @@ extension MediaSourceInfo {
         (mediaStreams ?? []).filter { $0.type == .audio }
     }
 
-    var subtitleStreams: [MediaStream] {
-        (mediaStreams ?? []).filter { $0.type == .subtitle }
-    }
-
     var detailResolutionLabel: String? {
         guard let height = detailVideoStream?.height else { return nil }
         switch height {

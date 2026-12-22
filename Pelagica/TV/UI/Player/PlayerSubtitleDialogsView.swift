@@ -10,10 +10,8 @@ import SwiftUI
 struct PlayerSubtitleDialogsView: View {
     let searchVisible: Bool
     let searchState: PlaybackSession.SubtitleSearchState
-    let searchLanguage: String
     let deleteState: PlaybackSession.SubtitleDeleteState
     var focusedField: FocusState<PlayerControlsOverlay.Field?>.Binding
-    let onSelectLanguage: (String) -> Void
     let onDownload: (RemoteSubtitleInfo) -> Void
     let onRetry: () -> Void
     let onCancelDelete: () -> Void
@@ -30,9 +28,7 @@ struct PlayerSubtitleDialogsView: View {
             if searchVisible {
                 PlayerSubtitleSearchView(
                     state: searchState,
-                    language: searchLanguage,
                     focusedField: focusedField,
-                    onSelectLanguage: onSelectLanguage,
                     onDownload: onDownload,
                     onRetry: onRetry
                 )

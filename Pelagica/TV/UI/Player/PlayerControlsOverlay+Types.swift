@@ -23,7 +23,6 @@ extension PlayerControlsOverlay {
         case secondaryHeader
         case secondaryBack
         case searchOnline
-        case searchLanguage(Int)
         case searchResult(Int)
         case searchRetry
         case deleteCancel
