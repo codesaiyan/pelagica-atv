@@ -159,7 +159,7 @@ extension MirrorSyncEngine {
     func waitWhilePlaying() async -> Bool {
         while await isPlaying() {
             if Task.isCancelled { return false }
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await clock.sleep(for: .milliseconds(500))
         }
         return !Task.isCancelled
     }

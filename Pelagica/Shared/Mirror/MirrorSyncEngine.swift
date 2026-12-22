@@ -22,6 +22,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
     let isPlaying: @Sendable () async -> Bool
     let onNextUpRefresh: @Sendable () async -> Void
     let onError: @Sendable (String) async -> Void
+    let clock: any Clock<Duration>
 
     static let pageSize = 500
     static let maxPages = 2000
@@ -49,7 +50,8 @@ nonisolated final class MirrorSyncEngine: Sendable {
         userID: String,
         isPlaying: @escaping @Sendable () async -> Bool,
         onNextUpRefresh: @escaping @Sendable () async -> Void,
-        onError: @escaping @Sendable (String) async -> Void
+        onError: @escaping @Sendable (String) async -> Void,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.database = database
         self.client = client
@@ -57,6 +59,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
         self.isPlaying = isPlaying
         self.onNextUpRefresh = onNextUpRefresh
         self.onError = onError
+        self.clock = clock
     }
 
 }
@@ -75,7 +78,7 @@ extension MirrorSyncEngine {
             return await runWarmSync(now: now)
         }
 
-        try? await Task.sleep(for: Self.coldStartDelay)
+        try? await clock.sleep(for: Self.coldStartDelay)
         guard !Task.isCancelled, await waitWhilePlaying() else { return false }
         guard let views = await loadViewsForSync(now: now) else { return false }
         return await runColdSlice(views: views, now: now)
@@ -292,7 +295,7 @@ extension MirrorSyncEngine {
             }
             await database.setMeta(setup.cursorKey, String(startIndex))
             if pagesUsed < maxPages {
-                try? await Task.sleep(for: Self.coldPagePause)
+                try? await clock.sleep(for: Self.coldPagePause)
             }
         }
         return ColdSliceResult(pagesUsed: pagesUsed, completed: false, failed: false)

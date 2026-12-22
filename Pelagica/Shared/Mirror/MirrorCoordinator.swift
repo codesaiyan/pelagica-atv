@@ -163,7 +163,8 @@ final class MirrorCoordinator {
             onError: { [weak self] message in
                 guard let self else { return }
                 await self.setError(message)
-            }
+            },
+            clock: clock
         )
     }
 

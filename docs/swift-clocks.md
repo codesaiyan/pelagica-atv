@@ -20,6 +20,8 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 | `SearchModel` | 300 ms search debounce | `SearchModelTests` |
 | `QuickConnectModel` | 2 s polling | `QuickConnectModelTests` |
 | `MirrorCoordinator` | 1500 ms Next Up cooldown, 10 s cold slice, 2 s view refresh, 500 ms sync wait, 100 ms change flush | `RuntimeAuditTests`, `MirrorCoordinatorTimerTests` |
+| `PlaybackInfoPanel` | 1 s engine refresh polling | `PlaybackInfoPanelTests` |
+| `MirrorSyncEngine` | 2 s cold start, 250 ms cold page pause, 500 ms wait-while-playing | `MirrorSyncEngineClockTests` |
 
 `SeekScan` still takes explicit clock instants and needs no clock injection.
 
@@ -29,7 +31,6 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 | --- | --- | --- | --- |
 | Player controls | 3 s auto-hide, 80 ms hold tick, 0.8 s scrub commit, 1.2 s burst window | Sleeps live in SwiftUI `.task` modifiers and mix with `ContinuousClock.Instant` hold/touch timing | Pass a clock through the view tree or use the Clocks SwiftUI environment; verify focus and remote behavior on screen |
 | Other view timers | Message dismissal, backdrop animation and settle delays, row guard release | UI timing with no timer tests; clock plumbing adds noise | Migrate only with UI verification and a test need |
-| Other model timers | `PlaybackInfoPanel` 1 s polling | Low risk but outside the first pass | Inject clock and add a focused test |
 
 ## Rules
 

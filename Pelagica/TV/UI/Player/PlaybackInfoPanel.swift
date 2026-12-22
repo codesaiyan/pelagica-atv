@@ -10,14 +10,25 @@ import SwiftUI
 struct PlaybackInfoPanel: View {
     let controller: PlayerEngineController
     let details: PlaybackInfoDetails
+    private let clock: any Clock<Duration>
 
     @State private var staticSections: [Section] = []
     @State private var engineSection: Section?
     @State private var lastEngineSnapshot: EngineSnapshot?
 
-    private static let refreshInterval: Duration = .seconds(1)
+    static let refreshInterval: Duration = .seconds(1)
     private static let panelWidth: CGFloat = 560
     private static let panelCornerRadius: CGFloat = 18
+
+    init(
+        controller: PlayerEngineController,
+        details: PlaybackInfoDetails,
+        clock: any Clock<Duration> = ContinuousClock()
+    ) {
+        self.controller = controller
+        self.details = details
+        self.clock = clock
+    }
 
     struct Row: Identifiable, Equatable {
         let label: String
@@ -79,9 +90,8 @@ struct PlaybackInfoPanel: View {
             staticSections = makeStaticSections()
         }
         .task {
-            while !Task.isCancelled {
+            await Self.runRefreshLoop(clock: clock, interval: Self.refreshInterval) {
                 refreshEngineSection()
-                try? await Task.sleep(for: Self.refreshInterval)
             }
         }
     }
@@ -311,4 +321,19 @@ private extension PlaybackInfoPanel {
 private func both<A, B>(_ first: A?, _ second: B?) -> (A, B)? {
     guard let first, let second else { return nil }
     return (first, second)
+}
+
+extension PlaybackInfoPanel {
+    /// Refreshes once at start, then waits one interval on the injected clock.
+    @MainActor
+    static func runRefreshLoop(
+        clock: any Clock<Duration>,
+        interval: Duration,
+        refresh: @MainActor () -> Void
+    ) async {
+        while !Task.isCancelled {
+            refresh()
+            try? await clock.sleep(for: interval)
+        }
+    }
 }
