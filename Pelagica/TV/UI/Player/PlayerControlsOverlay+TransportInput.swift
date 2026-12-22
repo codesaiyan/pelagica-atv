@@ -194,10 +194,11 @@ extension PlayerControlsOverlay {
         burst = (burst ?? PlayerTransportReadout.PressBurst(direction: sign, count: 0))
             .adding(direction: sign)
         burstClearTask?.cancel()
+        let clock = self.clock
         burstClearTask = Task { @MainActor in
-            try? await Task.sleep(for: Self.burstWindow)
-            guard !Task.isCancelled else { return }
-            burst = nil
+            await Self.runBurstClear(clock: clock, duration: Self.burstWindow) {
+                burst = nil
+            }
         }
     }
 }

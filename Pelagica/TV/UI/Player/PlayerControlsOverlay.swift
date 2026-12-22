@@ -46,6 +46,7 @@ struct PlayerControlsOverlay: View {
     let onPlayNextEpisode: () -> Void
     let onCancelNextEpisode: () -> Void
     let onClose: () -> Void
+    var clock: any Clock<Duration> = ContinuousClock()
 
     @FocusState var focusedField: Field?
     @State var controlsVisible = false
@@ -201,13 +202,14 @@ struct PlayerControlsOverlay: View {
         }
         .onChange(of: controller.isPlaying) { _, _ in scheduleAutoHide() }
         .task(id: hideGeneration) {
-            try? await Task.sleep(for: Self.autoHideDelay)
-            guard !Task.isCancelled,
-                controller.isPlaying,
-                focusedField == .scrubber,
-                !controller.isScrubbing
-            else { return }
-            controlsVisible = false
+            await Self.runAutoHide(
+                clock: clock,
+                delay: Self.autoHideDelay,
+                shouldHide: {
+                    controller.isPlaying && focusedField == .scrubber && !controller.isScrubbing
+                },
+                hide: { controlsVisible = false }
+            )
         }
         .background {
             DirectionalHoldDetector(isEnabled: focusedField == .scrubber) { direction in
@@ -219,25 +221,25 @@ struct PlayerControlsOverlay: View {
         }
         .task(id: scan != nil) {
             guard scan != nil else { return }
-            let clock = ContinuousClock()
-            var last = clock.now
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.holdTickInterval)
-                guard !Task.isCancelled, var current = scan else { return }
-                let now = clock.now
+            let continuous = ContinuousClock()
+            var last = continuous.now
+            await Self.runHoldTicks(clock: clock, interval: Self.holdTickInterval) {
+                guard var current = scan else { return false }
+                let now = continuous.now
                 current.tick(at: now)
                 scan = current
                 let delta = Self.seconds(in: last.duration(to: now))
                 last = now
                 controller.scrub(by: current.movement(elapsed: delta))
                 showControls()
+                return true
             }
         }
         .task(id: scrubGeneration) {
             guard controller.isScrubbing else { return }
-            try? await Task.sleep(for: Self.scrubCommitDelay)
-            guard !Task.isCancelled else { return }
-            controller.commitScrub()
+            await Self.runScrubCommit(clock: clock, delay: Self.scrubCommitDelay) {
+                controller.commitScrub()
+            }
         }
     }
 }

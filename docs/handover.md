@@ -1,7 +1,8 @@
 # Handover
 
 Date: 2026-12-22
-Repo state: clean at `8fb728f` (`perf: trim runtime work and add test clocks`)
+Last commit: `078a0f5` (`refactor(timers): inject clocks into panel and sync engine`)
+Working tree: player control timer migration and handover update, not committed
 
 ## Current State
 
@@ -19,71 +20,45 @@ Repo state: clean at `8fb728f` (`perf: trim runtime work and add test clocks`)
   - Next-episode time ticks stop early when there is no successor.
   - Player track options are cached while a panel is open.
   - Box set pages merge into the sorted playable list instead of re-sorting everything.
+- Mirror database audit fixes from `docs/mirror-database-audit.md` are committed (`4320ca8`):
+  - Findings 1, 3, 4, 5, 8 and 9 are fixed.
+  - Findings 2, 6, 7, 10-14 remain open. They need real library measurements first.
 - `swift-clocks` is integrated for test timing. See `docs/swift-clocks.md`.
   - Linked to `PelagicaTests` only.
-  - `ScrubPreviewProvider`, `TrickplayTileStore`, and `HomeFocusModel` accept `any Clock<Duration>` with `ContinuousClock()` defaults.
-  - Their timer tests use `TestClock`.
+  - Migrated timers: `ScrubPreviewProvider`, `TrickplayTileStore`, `HomeFocusModel`, `HomeModel`, `SearchModel`, `QuickConnectModel`, `MirrorCoordinator`, `PlaybackInfoPanel`, `MirrorSyncEngine`, and `PlayerControlsOverlay` (working tree).
+  - Player control sleeps use the injected clock through testable helpers in `PlayerControlsOverlay+Timers.swift`.
+  - Hold/touch instants in `SeekScan` and `PlayerControlsOverlay` remain on `ContinuousClock`.
+- `swift-tagged` evaluation is rejected. See `docs/swift-tagged.md`.
 - English-only audio and subtitle selection remains from `1e90e82`; upscaling and forced Dolby Vision settings remain from `602d190`.
 
 ### Recent Commits
 
+- `078a0f5` refactor(timers): inject clocks into panel and sync engine
+- `ce4cc76` refactor(timers): inject clock into mirror coordinator
+- `2e1718d` refactor(timers): inject clocks into model timers
+- `4320ca8` perf(mirror): trim writes and harden database lifecycle
 - `8fb728f` perf: trim runtime work and add test clocks
-- `1e90e82` refactor(player): use English for audio and subtitle tracks
-- `602d190` feat(player): add upscaling and forced Dolby Vision settings
-- `cec2d88` feat(player): add server trickplay scrub previews
-- `18bb589` feat(player): align player UI and next-episode prompts
 
 ## Open Work
 
-### 1. Evaluate `swift-tagged`
-
-Repository: https://github.com/pointfreeco/swift-tagged
-
-Status: not evaluated. No `Tagged` types or custom ID wrapper types exist in the app today.
-
-What it does: wraps a raw value with a tag type, so values with the same underlying type cannot be mixed by mistake. For example, a movie ID and a library ID can both be strings but become different compile-time types. It carries through `Codable`, `Equatable`, `Hashable`, `Comparable`, and literal support. It also has `TaggedTime` and `TaggedMoney` nanolibraries.
-
-Evaluation questions:
-
-- Which IDs are worth tagging: Jellyfin item IDs, user IDs, profile IDs, library IDs, media source IDs, stream indexes, subtitle indexes?
-- How much boundary conversion is needed with `JellyfinAPI` models that expose raw `String?` IDs, GRDB rows, `UserDefaults` keys, and navigation routes?
-- Does tagging remove real bug classes, or mostly add wrappers around values that already have clear names and narrow scopes?
-- What is the migration cost across models, mirror rows, tests, and SwiftUI navigation?
-- Does `TaggedTime` fit the many tick and second values (`ticks / 10_000_000`, `TimeInterval`, playback clock), or is it redundant with existing helpers?
-- Is it worth a new dependency, build cost, and possible confusion for contributors?
-- Should evaluation be a small prototype on one ID domain, not a full migration?
-
-Decision needed: adopt, prototype one domain, or reject with reasons. Add the result here or in a dedicated design note.
-
-### 2. Mirror database audit
-
-Document: `docs/mirror-database-audit.md`
-
-All database findings are still open. Suggested first steps from the audit:
-
-1. Stop reading `dto` blobs in `pruneLibrary`, `removeItems`, and `replaceViews`; delete set-wise.
-2. Fix `removeItems` search and per-row deletes, then `setCollectionMembers` writes.
-3. Close the file-lifecycle gap so removal waits for view-started mirror calls.
-4. Add background-safe maintenance: WAL checkpoint and `PRAGMA optimize`.
-5. Fix index mismatches and the deferred-index rollout check.
-6. Measure `upsert` and favorite batch updates before changing them.
-
-### 3. Remaining clock migration
+### 1. Remaining clock migration
 
 Document: `docs/swift-clocks.md`
 
 Still on `Task.sleep` or system time:
 
-- `HomeModel` mirror refresh debounce.
-- `MirrorCoordinator` cooldown, cold slice, view refresh, sync wait, and change flush.
-- Player control view timers and `ContinuousClock.Instant` hold/touch timing.
-- Other view timers: message dismissal, backdrop animation, row guard release.
-- `SearchModel`, `QuickConnectModel`, and `PlaybackInfoPanel` timers.
-- `TrickplayTileStore` failed-sprite retry still uses `ContinuousClock.now`.
+- Other view timers: message dismissal, backdrop animation and settle delays, row guard release.
+- Player hold/touch instants remain on `ContinuousClock`.
 
-Next safe step: migrate model-owned timers and add `TestClock` tests. View timers need on-screen focus and remote checks.
+Next safe step: migrate other view timers only with UI verification and a test need.
 
-### 4. Documentation status
+### 2. Mirror audit measurements
+
+Document: `docs/mirror-database-audit.md`
+
+Findings 2, 6, 7, 10-14 need real library measurements or `EXPLAIN QUERY PLAN` runs before changing code. Use a representative profile mirror, not a synthetic test database.
+
+### 3. Documentation status
 
 - `docs/runtime-audit.md` still shows the audit findings and verification gaps from before implementation. Update it to mark which findings are resolved.
 - `docs/swift-clocks.md` records current clock scope and remaining work.
@@ -93,13 +68,14 @@ Next safe step: migrate model-owned timers and add `TestClock` tests. View timer
 
 Verified in the latest work:
 
-- Test build passed with `swift-clocks` resolved.
-- Focused tests passed: `ScrubPreviewTests`, `TrickplayTileStoreTests`, `HomeFocusLogicTests`, `HomeFocusModelTests`, `HomeModelTests`, `DetailPlaybackPolicyTests`, `CollectionSortingTests`, `PlaybackSessionTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, `RuntimeAuditTests`, `ItemDetailModelTests`.
+- Mirror audit fixes and clock migrations passed their focused tests, including `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `MirrorSyncEngineTests`, and `PlaybackInfoPanelTests`.
+- Player control timer migration passed `PlayerControlTimerTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, and `SeekScanTests`.
 - SwiftLint passed on changed files.
-- App built, installed, and launched on the booted simulator.
+- App built, installed, and launched on the booted simulator before the player timer change.
 
 Not verified:
 
+- No on-screen review of player control timers: auto-hide, hold tick, scrub commit, burst clear.
 - No on-screen UI review of the runtime audit changes.
 - No profiling or timing measurements.
 - No real Jellyfin library measurements or `EXPLAIN QUERY PLAN` runs.

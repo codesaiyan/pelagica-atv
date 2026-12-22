@@ -22,15 +22,16 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 | `MirrorCoordinator` | 1500 ms Next Up cooldown, 10 s cold slice, 2 s view refresh, 500 ms sync wait, 100 ms change flush | `RuntimeAuditTests`, `MirrorCoordinatorTimerTests` |
 | `PlaybackInfoPanel` | 1 s engine refresh polling | `PlaybackInfoPanelTests` |
 | `MirrorSyncEngine` | 2 s cold start, 250 ms cold page pause, 500 ms wait-while-playing | `MirrorSyncEngineClockTests` |
+| `PlayerControlsOverlay` | 3 s auto-hide, 80 ms hold tick, 0.8 s scrub commit, 1.2 s burst window | `PlayerControlTimerTests` |
 
-`SeekScan` still takes explicit clock instants and needs no clock injection.
+`SeekScan` still takes explicit `ContinuousClock.Instant` instants and needs no clock injection. Hold/touch instants in `PlayerControlsOverlay` remain on `ContinuousClock`; its sleeps use the injected clock.
 
 ## Not Migrated
 
 | Component | Timers still using `Task.sleep` or system time | Why not yet | Next step |
 | --- | --- | --- | --- |
-| Player controls | 3 s auto-hide, 80 ms hold tick, 0.8 s scrub commit, 1.2 s burst window | Sleeps live in SwiftUI `.task` modifiers and mix with `ContinuousClock.Instant` hold/touch timing | Pass a clock through the view tree or use the Clocks SwiftUI environment; verify focus and remote behavior on screen |
 | Other view timers | Message dismissal, backdrop animation and settle delays, row guard release | UI timing with no timer tests; clock plumbing adds noise | Migrate only with UI verification and a test need |
+| Player hold/touch timing | `ContinuousClock.Instant` for scan hold/release and swipe grace | `SeekScan` and the overlay store concrete instants; an injected existential clock has no named instant type | Leave unless a test needs a controlled timeline |
 
 ## Rules
 
@@ -44,8 +45,8 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 ## Verification
 
 - Test build passed with the package resolved.
-- Focused `ScrubPreviewTests`, `TrickplayTileStoreTests`, `HomeFocusLogicTests`, and `HomeFocusModelTests` passed.
+- Focused timer tests passed: `ScrubPreviewTests`, `TrickplayTileStoreTests`, `HomeFocusLogicTests`, `HomeFocusModelTests`, `HomeModelTests`, `SearchModelTests`, `QuickConnectModelTests`, `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `PlaybackInfoPanelTests`, `PlayerControlTimerTests`.
 - SwiftLint passed on the changed files.
 - The app built, installed, and launched on the simulator.
 
-No UI behavior was viewed for the unmigrated timer paths.
+No UI behavior was viewed for the player control timers or the unmigrated timer paths.
