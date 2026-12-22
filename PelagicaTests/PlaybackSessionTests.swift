@@ -1,3 +1,4 @@
+import Clocks
 import Foundation
 import JellyfinAPI
 import Testing
@@ -163,5 +164,63 @@ struct PlaybackSessionTests {
         #expect(!session.isFinished)
         session.close()
         #expect(session.isFinished)
+    }
+
+    @Test func testNextEpisodeCountdownUsesClockThenAdvances() async {
+        let clock = TestClock()
+        let current = BaseItemDto(id: "ep-1", type: .episode)
+        let next = BaseItemDto(id: "ep-2", type: .episode)
+        let session = PlaybackSession(
+            item: current,
+            queue: [current, next],
+            queueIndex: 0,
+            clock: clock
+        )
+        session.resolveNextItem()
+        #expect(session.nextItem?.id == "ep-2")
+        session.startNextEpisodeCountdown(from: 2)
+        try? await Task.sleep(for: .milliseconds(10))
+        #expect(session.nextEpisodeCountdownRemaining == 2)
+
+        await clock.advance(by: .milliseconds(999))
+        await Task.yield()
+        #expect(session.nextEpisodeCountdownRemaining == 2)
+        await clock.advance(by: .milliseconds(1))
+        #expect(await eventually { session.nextEpisodeCountdownRemaining == 1 })
+
+        try? await Task.sleep(for: .milliseconds(20))
+        await clock.advance(by: .seconds(1))
+        #expect(await eventually { session.currentItem.id == "ep-2" })
+        #expect(session.nextEpisodeCountdownTask == nil)
+        #expect(!session.isNextEpisodeCountdownActive)
+    }
+
+    @Test func testNextEpisodeCountdownStopsOnCancel() async {
+        let clock = TestClock()
+        let current = BaseItemDto(id: "ep-1", type: .episode)
+        let next = BaseItemDto(id: "ep-2", type: .episode)
+        let session = PlaybackSession(
+            item: current,
+            queue: [current, next],
+            queueIndex: 0,
+            clock: clock
+        )
+        session.resolveNextItem()
+        session.startNextEpisodeCountdown(from: 2)
+        try? await Task.sleep(for: .milliseconds(10))
+        session.cancelNextEpisode()
+        await clock.advance(by: .seconds(3))
+        await Task.yield()
+        #expect(session.currentItem.id == "ep-1")
+        #expect(session.nextEpisodeCountdownTask == nil)
+        #expect(!session.isNextEpisodeCountdownActive)
+    }
+
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            await Task.yield()
+        }
+        return condition()
     }
 }

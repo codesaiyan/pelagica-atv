@@ -1,8 +1,8 @@
 # Handover
 
 Date: 2026-12-22
-Last commit: `078a0f5` (`refactor(timers): inject clocks into panel and sync engine`)
-Working tree: player control timer migration and handover update, not committed
+Last commit: `refactor(timers): inject clocks into playback timers`
+Working tree: clean
 
 ## Current State
 
@@ -25,14 +25,17 @@ Working tree: player control timer migration and handover update, not committed
   - Findings 2, 6, 7, 10-14 remain open. They need real library measurements first.
 - `swift-clocks` is integrated for test timing. See `docs/swift-clocks.md`.
   - Linked to `PelagicaTests` only.
-  - Migrated timers: `ScrubPreviewProvider`, `TrickplayTileStore`, `HomeFocusModel`, `HomeModel`, `SearchModel`, `QuickConnectModel`, `MirrorCoordinator`, `PlaybackInfoPanel`, `MirrorSyncEngine`, and `PlayerControlsOverlay` (working tree).
+  - Migrated timers: `ScrubPreviewProvider`, `TrickplayTileStore`, `HomeFocusModel`, `HomeModel`, `SearchModel`, `QuickConnectModel`, `MirrorCoordinator`, `PlaybackInfoPanel`, `MirrorSyncEngine`, `PlayerControlsOverlay`, `PlaybackSession`, and `SubtitleSearchService`.
   - Player control sleeps use the injected clock through testable helpers in `PlayerControlsOverlay+Timers.swift`.
+  - `PlaybackSession` uses the injected clock for the next-episode countdown tick and subtitle download polling; `SubtitleSearchService` uses it for the search retry delay.
   - Hold/touch instants in `SeekScan` and `PlayerControlsOverlay` remain on `ContinuousClock`.
 - `swift-tagged` evaluation is rejected. See `docs/swift-tagged.md`.
 - English-only audio and subtitle selection remains from `1e90e82`; upscaling and forced Dolby Vision settings remain from `602d190`.
 
 ### Recent Commits
 
+- refactor(timers): inject clocks into playback timers
+- `e7b436c` refactor(timers): inject clock into player controls
 - `078a0f5` refactor(timers): inject clocks into panel and sync engine
 - `ce4cc76` refactor(timers): inject clock into mirror coordinator
 - `2e1718d` refactor(timers): inject clocks into model timers
@@ -60,7 +63,7 @@ Findings 2, 6, 7, 10-14 need real library measurements or `EXPLAIN QUERY PLAN` r
 
 ### 3. Documentation status
 
-- `docs/runtime-audit.md` still shows the audit findings and verification gaps from before implementation. Update it to mark which findings are resolved.
+- `docs/runtime-audit.md` marks all six findings resolved; runtime profiling is still not done.
 - `docs/swift-clocks.md` records current clock scope and remaining work.
 - `docs/mirror-database-audit.md` and `docs/concurrency-audit.md` remain reference audits.
 
@@ -70,6 +73,7 @@ Verified in the latest work:
 
 - Mirror audit fixes and clock migrations passed their focused tests, including `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `MirrorSyncEngineTests`, and `PlaybackInfoPanelTests`.
 - Player control timer migration passed `PlayerControlTimerTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, and `SeekScanTests`.
+- Playback timer migration passed `PlaybackSessionTests`, `SubtitleSearchTests`, and `SubtitleSearchTimerTests`.
 - SwiftLint passed on changed files.
 - App built, installed, and launched on the booted simulator before the player timer change.
 

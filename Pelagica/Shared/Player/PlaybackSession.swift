@@ -46,6 +46,7 @@ final class PlaybackSession {
     let initialMediaSourceID: String?
     let initialAudioStreamIndex: Int?
     let initialSubtitleOverride: PlaybackSubtitleOverride?
+    let clock: any Clock<Duration>
     let queue: [BaseItemDto]
     let initialQueueIndex: Int
     var queueIndex: Int
@@ -139,13 +140,15 @@ final class PlaybackSession {
         audioStreamIndex: Int? = nil,
         subtitleOverride: PlaybackSubtitleOverride? = nil,
         queue: [BaseItemDto] = [],
-        queueIndex: Int = 0
+        queueIndex: Int = 0,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         currentItem = item
         initialItemID = item.id
         initialMediaSourceID = mediaSourceID
         initialAudioStreamIndex = audioStreamIndex
         initialSubtitleOverride = subtitleOverride
+        self.clock = clock
         self.queue = queue
         self.queueIndex = queueIndex
         initialQueueIndex = queueIndex

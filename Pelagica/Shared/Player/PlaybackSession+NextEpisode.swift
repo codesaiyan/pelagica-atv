@@ -195,16 +195,19 @@ extension PlaybackSession {
 
     // MARK: - Countdown and advance
 
+    static let countdownTickInterval: Duration = .seconds(1)
+
     func startNextEpisodeCountdown(from seconds: Int) {
         let start = max(1, seconds)
         nextEpisodeCountdownTask?.cancel()
         nextEpisodeCountdownRemaining = start
         nextEpisodeCountdownTotal = start
         isNextEpisodeCountdownActive = true
+        let clock = clock
         nextEpisodeCountdownTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let remaining = self?.nextEpisodeCountdownRemaining, remaining > 0 else { break }
-                try? await Task.sleep(for: .seconds(1))
+                try? await clock.sleep(for: Self.countdownTickInterval)
                 guard !Task.isCancelled else { return }
                 self?.nextEpisodeCountdownRemaining -= 1
             }

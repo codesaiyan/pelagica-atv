@@ -93,6 +93,8 @@ extension PlaybackSession {
     /// Polls PlaybackInfo up to 5 times for an external subtitle not in `before`. A slow CDN can
     /// attach the file seconds after the request returns, so a miss parks in `.downloadTimedOut`
     /// and "Try again" re-checks without re-issuing the download. Per-attempt errors read as pending.
+    static let subtitlePollDelay: Duration = .milliseconds(600)
+
     private func applyNewlyAttachedSubtitle(
         info: RemoteSubtitleInfo,
         before: [SubtitleStreamSignature],
@@ -100,8 +102,9 @@ extension PlaybackSession {
         sourceID: String?
     ) async {
         var newStream: MediaStream?
+        let clock = clock
         for attempt in 0..<5 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(600)) }
+            if attempt > 0 { try? await clock.sleep(for: Self.subtitlePollDelay) }
             guard currentItem.id == itemID, let client else { return }
             do {
                 guard let source = try await SubtitleSearchService.mediaSource(

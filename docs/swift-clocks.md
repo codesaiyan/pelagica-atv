@@ -23,6 +23,8 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 | `PlaybackInfoPanel` | 1 s engine refresh polling | `PlaybackInfoPanelTests` |
 | `MirrorSyncEngine` | 2 s cold start, 250 ms cold page pause, 500 ms wait-while-playing | `MirrorSyncEngineClockTests` |
 | `PlayerControlsOverlay` | 3 s auto-hide, 80 ms hold tick, 0.8 s scrub commit, 1.2 s burst window | `PlayerControlTimerTests` |
+| `PlaybackSession` | 1 s next-episode countdown tick, 600 ms subtitle download poll | `PlaybackSessionTests`, `SubtitleSearchTimerTests` |
+| `SubtitleSearchService` | 400 ms search retry | `SubtitleSearchTimerTests` |
 
 `SeekScan` still takes explicit `ContinuousClock.Instant` instants and needs no clock injection. Hold/touch instants in `PlayerControlsOverlay` remain on `ContinuousClock`; its sleeps use the injected clock.
 
@@ -45,7 +47,7 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 ## Verification
 
 - Test build passed with the package resolved.
-- Focused timer tests passed: `ScrubPreviewTests`, `TrickplayTileStoreTests`, `HomeFocusLogicTests`, `HomeFocusModelTests`, `HomeModelTests`, `SearchModelTests`, `QuickConnectModelTests`, `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `PlaybackInfoPanelTests`, `PlayerControlTimerTests`.
+- Focused timer tests passed: `ScrubPreviewTests`, `TrickplayTileStoreTests`, `HomeFocusLogicTests`, `HomeFocusModelTests`, `HomeModelTests`, `SearchModelTests`, `QuickConnectModelTests`, `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `PlaybackInfoPanelTests`, `PlayerControlTimerTests`, `PlaybackSessionTests`, `SubtitleSearchTimerTests`.
 - SwiftLint passed on the changed files.
 - The app built, installed, and launched on the simulator.
 

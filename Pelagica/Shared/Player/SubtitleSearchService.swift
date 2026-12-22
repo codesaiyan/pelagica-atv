@@ -16,7 +16,8 @@ struct SubtitleSearchService {
     static func search(
         itemID: String,
         client: JellyfinClient,
-        retryDelay: Duration = .milliseconds(400)
+        retryDelay: Duration = .milliseconds(400),
+        clock: any Clock<Duration> = ContinuousClock()
     ) async throws -> [RemoteSubtitleInfo] {
         do {
             return try await client.send(
@@ -24,7 +25,7 @@ struct SubtitleSearchService {
             ).value
         } catch {
             // The provider can cold-start and time out on a session's first query.
-            try await Task.sleep(for: retryDelay)
+            try await clock.sleep(for: retryDelay)
             return try await client.send(
                 Paths.searchRemoteSubtitles(itemID: itemID, language: englishLanguage)
             ).value
