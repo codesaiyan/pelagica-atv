@@ -197,14 +197,14 @@ extension MirrorDatabase {
 
     func localLeafState() async -> MirrorLocalLeafState {
         await read({ database in
-            let rows = try Row.fetchAll(
+            let rows = try Row.fetchCursor(
                 database,
                 sql: "SELECT id, played, playback_position_ticks FROM items WHERE item_type IN ('Movie', 'Episode')"
             )
             var played = Set<String>()
             var inProgress = Set<String>()
             var known = Set<String>()
-            for row in rows {
+            while let row = try rows.next() {
                 let id: String = row["id"]
                 let isPlayed: Int = row["played"]
                 let position: Int = row["playback_position_ticks"]

@@ -109,6 +109,15 @@ nonisolated enum MirrorSchema {
         ON collection_members(collection_id, sort_index, item_id);
     CREATE INDEX IF NOT EXISTS idx_items_next_up_series
         ON items(series_id, next_up_rank, id) WHERE next_up_rank IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_items_leaf_state
+        ON items(item_type, id, played, playback_position_ticks)
+        WHERE item_type IN ('Movie', 'Episode');
+    CREATE INDEX IF NOT EXISTS idx_items_episode_progress
+        ON items(series_id)
+        WHERE item_type = 'Episode' AND played = 0 AND playback_position_ticks > 0;
+    CREATE INDEX IF NOT EXISTS idx_items_grid_progress
+        ON items(library_id, item_type, sort_name COLLATE NOCASE, id)
+        WHERE played = 0 AND playback_position_ticks > 0;
     """
 
     static let deferredIndexNames = [
@@ -117,6 +126,9 @@ nonisolated enum MirrorSchema {
         "idx_items_grid",
         "idx_items_favorite",
         "idx_collection_members_sorted",
-        "idx_items_next_up_series"
+        "idx_items_next_up_series",
+        "idx_items_leaf_state",
+        "idx_items_episode_progress",
+        "idx_items_grid_progress"
     ]
 }

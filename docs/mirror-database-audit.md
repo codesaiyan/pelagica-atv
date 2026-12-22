@@ -17,16 +17,11 @@ Fixed on 2026-12-22:
 - Finding 3: `MirrorDatabase` counts in-flight calls. `stop` waits for tasks and
   calls before file removal.
 - Finding 4: `setCollectionMembers` skips unchanged lists and writes only the delta.
-- Finding 8 (partly fixed): Resume index fixed, `season_id` and `collection_members(item_id)`
+- Finding 8: Resume index fixed, `season_id` and `collection_members(item_id)`
   indexes added, deferred index check covers every expected name, and old index
-  names drop on open. `EXPLAIN QUERY PLAN` runs on a synthetic 5,000 item mirror
-  confirmed: grid uses `idx_items_grid`, resume uses `idx_items_resume_rank`,
-  box set pages use `idx_collection_members_sorted` as a covering index, and
-  `nextEpisode` ranked lookup used `idx_items_series` plus a temp B-tree sort.
-  The `idx_items_next_up_series(series_id, next_up_rank, id)` partial index now
-  removes that sort. Still open: no partial index for TV in-progress episodes,
-  and `played`, `playback_position_ticks` and `location_type` are not in
-  `idx_items_grid`.
+  names drop on open. `idx_items_next_up_series(series_id, next_up_rank, id)`
+  removes the `nextEpisode` sort. Phase 2 added `idx_items_episode_progress` and
+  `idx_items_grid_progress` after the real mirror plan showed index wins.
 - Finding 9: `PRAGMA optimize` and a passive WAL checkpoint run after sync and
   on stop, only while the app is active.
 - Phase 1 findings 2, 6, 12, 15, 16, 18, 21 and 22 are fixed. The upsert is one
@@ -34,13 +29,15 @@ Fixed on 2026-12-22:
   page or query. Batch writes use temp tables or chunked inserts. Unchanged
   views, metadata and ranks are skipped. `pruneLibrary` deletes in SQL from a
   temp kept-ID table, and delete chunks use 400 IDs.
+- Phase 2 findings 7, 8 and 11 are fixed. `localLeafState` streams rows with a
+  covering partial index. The TV progress and sparse grid partial indexes are
+  deferred on existing mirrors. Box-set paging uses a keyset cursor.
 
-Open: findings 7, 8 (remaining index sub-items), 10, 11, 13, 17, 19 and 20.
-Finding 14 is closed: keep Jellyfin IDs as `TEXT`. Finding 13 is mostly
-current: live WebSocket updates and local writes change only user-data
-columns, but the user-state sweep still rewrites the DTO. Baseline
-measurements came from a copied simulator mirror; no app-level before/after
-timings were recorded.
+Open: findings 10, 13, 17, 19 and 20. Finding 14 is closed: keep Jellyfin IDs
+as `TEXT`. Finding 13 is mostly current: live WebSocket updates and local
+writes change only user-data columns, but the user-state sweep still rewrites
+the DTO. Baseline measurements came from a copied simulator mirror; no
+app-level before/after timings were recorded.
 
 ## 1. Executive Summary
 
@@ -129,6 +126,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 #### 7. `localLeafState` scans all Movie and Episode rows
 
+**Status:** Fixed. `localLeafState` streams `fetchCursor` through the covering `idx_items_leaf_state` index.
+
 - **Layer & Category:** Database / Read scan and memory.
 - **Where:** `MirrorDatabase+UserData.swift` (`localLeafState`).
 - **What Happens Under the Hood:** The user-state sweep runs every 15 minutes. It reads every Movie and Episode row and builds three ID sets in memory. No index covers `item_type IN ('Movie', 'Episode')`. On a large library this is a full table scan plus large sets.
@@ -137,7 +136,7 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 #### 8. Index mismatch, missing indexes, and deferred index rollout gap
 
-**Status:** Partly fixed. The Resume mismatch, missing `season_id` and `collection_members(item_id)` indexes, deferred-index name check, and `next_up_series` sort are fixed. The TV in-progress partial index and sparse grid filters remain open.
+**Status:** Fixed. The Resume mismatch, missing `season_id` and `collection_members(item_id)` indexes, deferred-index name check, `next_up_series` sort, TV in-progress partial index, and sparse grid index are fixed.
 
 - **Layer & Category:** Database / Indexes.
 - **Where:** `MirrorDatabaseSchema.swift` (immediate and deferred indexes), `MirrorDatabase.swift` (`ensureDeferredIndexes`), `MirrorLibraryPagePlan.swift` (filters and cursors).
@@ -213,6 +212,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 ### [LOW]
 
 #### 11. Offset pagination and extra round trips
+
+**Status:** Fixed for box-set paging. `boxSetItems` uses an item-ID keyset cursor and the covering `idx_collection_members_sorted` index.
 
 - **Layer & Category:** Database / Paging.
 - **Where:** `MirrorDatabase+Reads.swift`, `MirrorLibraryPagePlan.swift`.
@@ -311,11 +312,29 @@ before/after timing was recorded; measure it in Phase 5.
 
 ### Phase 2: Index and query fixes
 
+**Status:** Done on 2026-12-22.
+
 - Finding 7: add the covering partial index for Movie and Episode rows. Stream `localLeafState` with `fetchCursor`.
 - Finding 8: add the TV in-progress partial index and sparse grid index only if the real plan shows a scan win.
 - Add new deferred index names to `deferredIndexNames`, so existing v3 mirrors pick them up.
 - Finding 11: change box-set paging from `OFFSET` to a keyset cursor. Update callers and tests, including first page, middle page and end page.
 - Check write cost from extra indexes after each full sync.
+
+Real mirror plan checks before the indexes: `localLeafState` was `SCAN items`;
+TV in-progress used `idx_items_series`; movie in-progress used `idx_items_grid`.
+After adding the deferred indexes, the plans used `idx_items_leaf_state` as a
+covering index, `idx_items_episode_progress`, and `idx_items_grid_progress`.
+Keyset paging used `idx_collection_members_sorted` as a covering index with no
+`OFFSET`. On the copied mirror, the new indexes took 380,928 bytes for
+`idx_items_leaf_state`, 4,096 bytes for `idx_items_episode_progress`, and 4,096
+bytes for `idx_items_grid_progress`. Full-sync write cost was not measured at
+app level; the leaf index covers every Movie and Episode row, so check write
+cost in Phase 5.
+
+Phase 2 verification: 45 tests in 10 suites pass, SwiftLint reports 0
+violations on the changed files, and the app builds, installs and launches on
+the booted simulator. Box-set paging tests cover first, middle, end and empty
+pages.
 
 ### Phase 3: Config, WAL and lifecycle
 

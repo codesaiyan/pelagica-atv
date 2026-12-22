@@ -222,7 +222,7 @@ extension ItemDetailModel {
         defer { isLoadingMoreBoxSetItems = false }
         if let page = await appState?.mirror.boxSetItems(
             boxSetID: boxSetID,
-            offset: boxSetItems.count,
+            afterItemID: boxSetItems.last?.id,
             limit: Self.boxSetPageSize
         ) {
             appendBoxSetPage(page.items)

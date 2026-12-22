@@ -218,16 +218,31 @@ extension MirrorDatabase {
         }, fallback: nil)
     }
 
-    func boxSetItems(boxSetID: String, offset: Int, limit: Int) async -> MirrorLibraryPage? {
+    func boxSetItems(
+        boxSetID: String,
+        afterItemID: String?,
+        limit: Int
+    ) async -> MirrorLibraryPage? {
         await read({ database in
             guard try MirrorSQL.meta("boxset_synced_\(boxSetID)", in: database) != nil else { return nil }
+            var sql = "SELECT item_id FROM collection_members WHERE collection_id = ?"
+            var arguments: [(any DatabaseValueConvertible)?] = [boxSetID]
+            if let afterItemID, !afterItemID.isEmpty {
+                sql += """
+                      AND (sort_index, item_id) > (
+                          SELECT sort_index, item_id FROM collection_members
+                          WHERE collection_id = ? AND item_id = ?
+                      )
+                    """
+                arguments.append(boxSetID)
+                arguments.append(afterItemID)
+            }
+            sql += "\nORDER BY sort_index ASC, item_id ASC LIMIT ?"
+            arguments.append(limit + 1)
             let ids = try String.fetchAll(
                 database,
-                sql: """
-                    SELECT item_id FROM collection_members WHERE collection_id = ?
-                    ORDER BY sort_index ASC, item_id ASC LIMIT ? OFFSET ?
-                    """,
-                arguments: [boxSetID, limit + 1, offset]
+                sql: sql,
+                arguments: StatementArguments(arguments)
             )
             let hasMore = ids.count > limit
             let pageIDs = Array(ids.prefix(limit))

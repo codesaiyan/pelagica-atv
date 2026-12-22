@@ -338,9 +338,17 @@ extension MirrorCoordinator {
         return await database.nextEpisode(seriesID: seriesID)
     }
 
-    func boxSetItems(boxSetID: String, offset: Int, limit: Int) async -> MirrorLibraryPage? {
+    func boxSetItems(
+        boxSetID: String,
+        afterItemID: String?,
+        limit: Int
+    ) async -> MirrorLibraryPage? {
         guard let database else { return nil }
-        return await database.boxSetItems(boxSetID: boxSetID, offset: offset, limit: limit)
+        return await database.boxSetItems(
+            boxSetID: boxSetID,
+            afterItemID: afterItemID,
+            limit: limit
+        )
     }
 
     // MARK: - Local writes
