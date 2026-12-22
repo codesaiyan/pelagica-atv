@@ -138,6 +138,8 @@ nonisolated enum Strings {
             "Secondary: \(track)"
         }
         static let chipSubtitlesOff = "Subtitles: Off"
+        static let upscalingOn = "Upscaling: On"
+        static let upscalingOff = "Upscaling: Off"
         static let subtitleDeleteConfirm = "Delete"
         static let subtitleDeleteDeleting = "Deleting subtitle..."
         static let subtitleDeleteFailed = "Could not delete the subtitle. You may not have permission."
@@ -194,6 +196,42 @@ nonisolated enum Strings {
         static let medium = "Medium"
         static let openSourceLicensesTitle = "Open Source Licenses"
         static let playback = "Playback"
+        static let dolbyVisionOnHDR10Title = "Dolby Vision on HDR10 Displays"
+        static let dolbyVisionOnHDR10Off = "Off"
+        static let dolbyVisionOnHDR10On = "On"
+        static let dolbyVisionOnHDR10PlusFirst = "HDR10+ First"
+        static let dolbyVisionOnHDR10Subtitle =
+            "Experimental. Applies Dolby Vision's per-frame data on this device instead of sending " +
+            "the panel the static HDR10 layer. HDR10+ First keeps a file's own HDR10+ on TVs that " +
+            "support it. Turn it off if colors look wrong."
+        static let enhancedUpscalingTitle = "Enhanced Upscaling"
+        static let enhancedUpscalingOff = "Off"
+        static let enhancedUpscalingOn = "On"
+        static let enhancedUpscalingWithAnimation = "On + Animation"
+        static let enhancedUpscalingSubtitle =
+            "Sharpens video below 1080p before it reaches the screen. SD uses on-device machine " +
+            "learning, 720p a Lanczos scaler that keeps fine detail. 1080p, HDR and Dolby Vision " +
+            "play as before. Titles that use it play through the software player, so Dolby Atmos " +
+            "is decoded on the device, height channels included, and grainy film can look grainier. " +
+            "With \"On + Animation\", animated titles use a scaler made for drawn lines instead, " +
+            "which also sharpens 1080p."
+        static let animationStyleTitle = "Animation Style"
+        static let animationStyleSharp = "Sharp"
+        static let animationStyleSoft = "Soft"
+        static let animationStyleNatural = "Natural"
+        static let animationStyleSubtitle =
+            "How animated titles look when upscaling includes animation. Sharp cleans up blur and " +
+            "compression and draws lines darker, which suits most anime. Soft is gentler, for clean " +
+            "720p sources. Natural only sharpens and keeps film grain and painted texture. " +
+            "A device that cannot keep up steps down by itself."
+        static let fullHDUpscalingTitle = "Upscale 1080p"
+        static let fullHDUpscalingSubtitle =
+            "Scales 1080p video to your display's resolution with Lanczos, sharper than the " +
+            "system's own scaling. Those titles play in the software player."
+        static let deinterlaceDecombTitle = "Decomb Interlaced Video"
+        static let deinterlaceDecombSubtitle =
+            "Interlaced shows that were filmed as whole pictures, like news, studio shows and " +
+            "many series, keep their full detail instead of being softened."
         static let scrubPreview = "Scrub Preview"
         static let scrubPreviewSubtitle = "Show a thumbnail of the frame while scrubbing"
         static let serverTrickplay = "Server Trickplay Images"

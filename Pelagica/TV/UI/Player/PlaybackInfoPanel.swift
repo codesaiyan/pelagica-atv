@@ -187,7 +187,7 @@ struct PlaybackInfoPanel: View {
             return Section(title: "Engine", rows: [Row(label: "State", value: "–")])
         }
         let buffered = current.bufferedSeconds - controller.currentSeconds
-        return Section(title: "Engine", rows: [
+        var rows = [
             Row(label: "State", value: current.state),
             Row(label: "Phase", value: current.phase),
             Row(label: "Route", value: current.route),
@@ -199,7 +199,11 @@ struct PlaybackInfoPanel: View {
             ),
             Row(label: "Buffered", value: buffered > 0 ? "+\(ScrubberBar.format(buffered))" : "–"),
             Row(label: "Audio path", value: current.audioDecoder ?? "–")
-        ])
+        ]
+        if let upscale = controller.upscaleStatus {
+            rows.append(Row(label: "Upscaling", value: UpscaleStatusLabel.text(for: upscale)))
+        }
+        return Section(title: "Engine", rows: rows)
     }
 
     // MARK: Formatting

@@ -211,7 +211,7 @@ extension PlaybackSession {
         sourceID: String,
         info: PlaybackInfoResponse,
         descriptor: StreamDescriptor
-    ) {
+    ) async {
         let mediaStreams = mediaSource.mediaStreams ?? []
         activeItemID = context.itemID
         currentMediaSourceID = sourceID
@@ -245,6 +245,7 @@ extension PlaybackSession {
         if let client {
             configureScrubPreview(mediaSource: mediaSource, sourceID: sourceID, client: client)
         }
+        let upscaleOptions = await upscaleOptionsForLoad(client: client)
         controller.load(
             url: descriptor.url,
             startSeconds: Double(context.ticks) / 10_000_000,
@@ -256,6 +257,7 @@ extension PlaybackSession {
                     : audioStreams.first { $0.index == selectedAudioStreamIndex },
                 subtitle: subtitleSelection(for: selectedSubtitle)
             ),
+            upscaleOptions: upscaleOptions,
             capsProbe: descriptor.method != .transcode
         )
         controller.setNowPlayingMetadata(title: title, subtitle: subtitle, overview: currentItem.overview)
@@ -322,7 +324,7 @@ extension PlaybackSession {
                 sourceID: sourceID,
                 method: descriptor.method
             ) else { return }
-            applyResolvedPlayback(
+            await applyResolvedPlayback(
                 for: context,
                 mediaSource: mediaSource,
                 sourceID: sourceID,

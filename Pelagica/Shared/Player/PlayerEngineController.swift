@@ -95,6 +95,8 @@ final class PlayerEngineController {
     var loadGeneration = 0
     var loadedURL: URL?
     var sourceSeconds: TimeInterval = 0
+    /// The engine's active upscale stage, mirrored for the chip and the info panel.
+    var upscaleStatus: UpscaleStatus?
 
     init() {
         let engine = try? AetherEngine()
@@ -111,6 +113,7 @@ final class PlayerEngineController {
         startSeconds: TimeInterval,
         knownDurationSeconds: TimeInterval?,
         tracks: PlayerLoadTracks,
+        upscaleOptions: PlayerUpscaleOptions,
         /// False for a transcode: the engine's probe cap starves some server remuxes.
         capsProbe: Bool = true
     ) {
@@ -134,6 +137,13 @@ final class PlayerEngineController {
                     url: url,
                     startPosition: startSeconds,
                     options: LoadOptions(
+                        forceDolbyVisionOnNonDVDisplay: upscaleOptions.forceDolbyVisionOnNonDVDisplay,
+                        preferHDR10PlusOverForcedDolbyVision: upscaleOptions.preferHDR10PlusOverForcedDolbyVision,
+                        upscalesLowResolutionVideo: upscaleOptions.upscalesLowResolutionVideo,
+                        upscaleScaler: upscaleOptions.upscaleScaler,
+                        upscalesFullHDVideo: upscaleOptions.upscalesFullHDVideo,
+                        ewaLanczos: upscaleOptions.ewaLanczos,
+                        lineArt: upscaleOptions.lineArt,
                         matchContentEnabled: true,
                         // A remote file with a heavy tail (cover art, sparse subtitles) otherwise
                         // holds the first frame back to the 50 MB / 60 s defaults.
@@ -145,7 +155,8 @@ final class PlayerEngineController {
                         forwardBufferSegments: 15,
                         // Leaving the player keeps what this session fetched, so Resume plays
                         // from disk instead of asking the server again.
-                        retainsSessionCacheAfterStop: true
+                        retainsSessionCacheAfterStop: true,
+                        deinterlaceDecomb: upscaleOptions.deinterlaceDecomb
                     ),
                     audioSourceStreamIndex: tracks.audioStream?.index.map(Int32.init)
                 )
@@ -164,6 +175,7 @@ final class PlayerEngineController {
     func stop() {
         loadGeneration += 1
         externalSubtitleTrackIDs = [:]
+        upscaleStatus = nil
         engine?.stop()
         nowPlaying.deactivate()
         nowPlaying.setIdleTimerDisabled(false)

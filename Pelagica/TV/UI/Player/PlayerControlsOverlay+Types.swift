@@ -14,6 +14,7 @@ extension PlayerControlsOverlay {
         case restart
         case audio
         case subtitles
+        case upscaling
         case playbackInfo
         case skip
         case nextEpisode
@@ -73,6 +74,7 @@ extension PlayerControlsOverlay {
         let nextEpisode: Bool
         let audio: Bool
         let subtitles: Bool
+        let upscaling: Bool
         let playbackInfo: Bool
     }
 

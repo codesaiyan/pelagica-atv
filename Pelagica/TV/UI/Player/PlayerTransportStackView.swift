@@ -24,6 +24,7 @@ struct PlayerTransportStackView: View {
     let activeSkipSegment: PlayerControlsOverlay.ActiveSkipSegment?
     let nextEpisode: NextEpisodePrompt?
     let nextEpisodeCountdownProgress: Double?
+    let upscaleToggleState: PlayerUpscaleOptions.ToggleState?
     var focusedField: FocusState<PlayerControlsOverlay.Field?>.Binding
     let openPanel: PlayerControlsOverlay.TrackPanel?
     let trackOptions: [PlayerControlsOverlay.TrackOption]
@@ -35,6 +36,7 @@ struct PlayerTransportStackView: View {
     let onSkipSegment: () -> Void
     let onRestart: () -> Void
     let onPlayNextEpisode: () -> Void
+    let onToggleUpscaling: () -> Void
     let onScrubberSelect: () -> Void
     let onMoveCommand: (MoveCommandDirection) -> Void
 
@@ -67,11 +69,13 @@ struct PlayerTransportStackView: View {
                 activeSkipSegment: activeSkipSegment,
                 nextEpisode: nextEpisode,
                 nextEpisodeCountdownProgress: nextEpisodeCountdownProgress,
+                upscaleToggleState: upscaleToggleState,
                 focusedField: focusedField,
                 onTogglePanel: onTogglePanel,
                 onSkipSegment: onSkipSegment,
                 onRestart: onRestart,
                 onPlayNextEpisode: onPlayNextEpisode,
+                onToggleUpscaling: onToggleUpscaling,
                 onScrubberSelect: onScrubberSelect,
                 onMoveCommand: onMoveCommand
             )

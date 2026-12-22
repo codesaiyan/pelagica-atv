@@ -170,6 +170,8 @@ struct SecondarySubtitleTests {
             playbackInfo: nil,
             nextEpisode: nil,
             nextEpisodeCountdownProgress: nil,
+            upscaleToggleState: nil,
+            onToggleUpscaling: {},
             onSelectAudio: { _ in },
             onSelectSubtitle: { _ in },
             onSelectSecondarySubtitle: { _ in },

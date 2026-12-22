@@ -29,12 +29,13 @@ struct PlayerChipFocusOrderTests {
         nextEpisode: true,
         audio: true,
         subtitles: true,
+        upscaling: true,
         playbackInfo: true
     )
 
     @Test func chipOrderStartsWithRestart() {
         #expect(PlayerControlsOverlay.chipFields(all) == [
-            .restart, .skip, .nextEpisode, .audio, .subtitles, .playbackInfo
+            .restart, .skip, .nextEpisode, .audio, .subtitles, .upscaling, .playbackInfo
         ])
     }
 
@@ -45,6 +46,7 @@ struct PlayerChipFocusOrderTests {
             nextEpisode: true,
             audio: true,
             subtitles: false,
+            upscaling: false,
             playbackInfo: true
         )
         #expect(PlayerControlsOverlay.chipFields(noRestart) == [.skip, .nextEpisode, .audio, .playbackInfo])
@@ -54,6 +56,7 @@ struct PlayerChipFocusOrderTests {
             nextEpisode: false,
             audio: false,
             subtitles: false,
+            upscaling: false,
             playbackInfo: false
         )
         #expect(PlayerControlsOverlay.chipFields(none).isEmpty)
@@ -68,6 +71,7 @@ struct PlayerChipFocusOrderTests {
             nextEpisode: true,
             audio: true,
             subtitles: true,
+            upscaling: true,
             playbackInfo: true
         )
         #expect(PlayerControlsOverlay.focusFallback(preferred: .restart, visibility: noRestart) == .scrubber)
@@ -80,6 +84,7 @@ struct PlayerChipFocusOrderTests {
             nextEpisode: false,
             audio: true,
             subtitles: true,
+            upscaling: true,
             playbackInfo: true
         )
         #expect(PlayerControlsOverlay.focusFallback(preferred: .nextEpisode, visibility: noNext) == .scrubber)

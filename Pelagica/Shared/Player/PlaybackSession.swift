@@ -34,6 +34,12 @@ final class PlaybackSession {
     let scrubPreview = ScrubPreviewProvider()
     @ObservationIgnored var frameExtractor: FrameExtractor?
     @ObservationIgnored var isScrubPreviewActive = false
+    /// The viewer's upscaling choice for this video, nil while it follows the setting.
+    /// Survives same-item reloads, resets on item switch and player close.
+    var upscalingOverride: Bool?
+    @ObservationIgnored var upscaleToggleTask: Task<Void, Never>?
+    /// Which toggle owns `upscaleToggleTask`, so a cancelled one finishing late cannot clear a newer one.
+    @ObservationIgnored var upscaleToggleGeneration = 0
     var currentMediaSourceID: String?
 
     let initialItemID: String?
@@ -174,6 +180,7 @@ final class PlaybackSession {
         recapRange = nil
         commercialRanges = []
         resetScrubPreview()
+        resetUpscalingOverride()
         lastReportedSeconds = 0
         resetNextEpisodeForLoad()
         selectedSubtitleStreamIndex = nil
@@ -206,6 +213,7 @@ final class PlaybackSession {
         endNextEpisode()
         controller.onScrubPreviewPosition = nil
         resetScrubPreview()
+        resetUpscalingOverride()
         appState?.remoteControl.unregister(self)
         reportStopped(seconds: controller.currentSeconds)
         controller.stop()

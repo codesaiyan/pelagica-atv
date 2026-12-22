@@ -27,6 +27,18 @@ nonisolated struct PlayerChipFace: Equatable, Sendable {
         )
     }
 
+    /// Filled while the stage runs, outline once the viewer turned it off.
+    static func upscaling(_ state: PlayerUpscaleOptions.ToggleState?) -> PlayerChipFace {
+        if state == .disabled {
+            return PlayerChipFace(label: Strings.Player.upscalingOff, icon: "wand.and.sparkles")
+        }
+        return PlayerChipFace(
+            label: Strings.Player.upscalingOn,
+            icon: "wand.and.sparkles.inverse",
+            isNoted: state == .enabled
+        )
+    }
+
     static func playbackInfo(isOpen: Bool) -> PlayerChipFace {
         PlayerChipFace(
             label: Strings.Player.playbackinfo,

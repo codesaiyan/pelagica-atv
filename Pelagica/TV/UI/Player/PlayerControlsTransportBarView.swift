@@ -24,11 +24,13 @@ struct PlayerControlsTransportBarView: View {
     let activeSkipSegment: PlayerControlsOverlay.ActiveSkipSegment?
     let nextEpisode: NextEpisodePrompt?
     let nextEpisodeCountdownProgress: Double?
+    let upscaleToggleState: PlayerUpscaleOptions.ToggleState?
     var focusedField: FocusState<PlayerControlsOverlay.Field?>.Binding
     let onTogglePanel: (PlayerControlsOverlay.TrackPanel) -> Void
     let onSkipSegment: () -> Void
     let onRestart: () -> Void
     let onPlayNextEpisode: () -> Void
+    let onToggleUpscaling: () -> Void
     let onScrubberSelect: () -> Void
     let onMoveCommand: (MoveCommandDirection) -> Void
 
@@ -100,6 +102,13 @@ struct PlayerControlsTransportBarView: View {
                             action: { onTogglePanel(.subtitles) }
                         )
                         .focused(focusedField, equals: .subtitles)
+                    }
+                    if let upscaleToggleState {
+                        PlayerTransportChipView(
+                            face: .upscaling(upscaleToggleState),
+                            action: onToggleUpscaling
+                        )
+                        .focused(focusedField, equals: .upscaling)
                     }
                     if hasPlaybackInfo {
                         PlayerTransportChipView(

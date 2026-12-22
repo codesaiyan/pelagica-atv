@@ -40,6 +40,7 @@ extension PlayerEngineController {
         hasPendingSecondarySubtitle = false
         externalSubtitleTrackIDs = [:]
         lastProgressReport = 0
+        upscaleStatus = nil
         setBuffering(true)
     }
 
@@ -224,6 +225,12 @@ extension PlayerEngineController {
                 self.durationSeconds = duration
                 self.updateRemainingSample()
                 self.publishTimeline()
+            }
+            .store(in: &observers)
+        engine.$activeUpscale
+            .sink { [weak self] status in
+                guard let self else { return }
+                self.upscaleStatus = status
             }
             .store(in: &observers)
         observeSubtitleEngine(engine)

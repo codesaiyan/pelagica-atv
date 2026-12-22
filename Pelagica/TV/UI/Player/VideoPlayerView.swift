@@ -78,6 +78,8 @@ struct VideoPlayerView: View {
                     playbackInfo: session.playbackInfo,
                     nextEpisode: session.activeNextEpisodePrompt,
                     nextEpisodeCountdownProgress: session.nextEpisodeCountdownProgress,
+                    upscaleToggleState: session.upscaleToggleState,
+                    onToggleUpscaling: { session.toggleUpscaling() },
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
                     onSelectSecondarySubtitle: session.selectSecondarySubtitleTrack,

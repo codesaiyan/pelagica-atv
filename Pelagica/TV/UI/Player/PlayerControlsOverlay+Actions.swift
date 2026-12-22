@@ -66,6 +66,7 @@ extension PlayerControlsOverlay {
         if visibility.nextEpisode { fields.append(.nextEpisode) }
         if visibility.audio { fields.append(.audio) }
         if visibility.subtitles { fields.append(.subtitles) }
+        if visibility.upscaling { fields.append(.upscaling) }
         if visibility.playbackInfo { fields.append(.playbackInfo) }
         return fields
     }
@@ -236,6 +237,7 @@ extension PlayerControlsOverlay {
             nextEpisode: nextEpisode != nil,
             audio: audioStreams.count > 1,
             subtitles: supportsSubtitleSearch || !subtitleStreams.isEmpty,
+            upscaling: upscaleToggleState != nil,
             playbackInfo: playbackInfo != nil
         )
     }

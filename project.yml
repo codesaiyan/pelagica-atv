@@ -18,7 +18,7 @@ packages:
     from: 3.4.0
   AetherEngine:
     url: https://github.com/superuser404notfound/AetherEngine
-    from: 7.84.0
+    from: 7.85.0
   Nuke:
     url: https://github.com/kean/Nuke
     from: 14.0.2

@@ -32,6 +32,8 @@ struct PlayerControlsOverlay: View {
     let playbackInfo: PlaybackInfoDetails?
     let nextEpisode: NextEpisodePrompt?
     let nextEpisodeCountdownProgress: Double?
+    let upscaleToggleState: PlayerUpscaleOptions.ToggleState?
+    let onToggleUpscaling: () -> Void
     let onSelectAudio: (MediaStream) -> Void
     let onSelectSubtitle: (MediaStream?) -> Void
     let onSelectSecondarySubtitle: (MediaStream?) -> Void
@@ -97,6 +99,7 @@ struct PlayerControlsOverlay: View {
                 activeSkipSegment: activeSkipSegment,
                 nextEpisode: nextEpisode,
                 nextEpisodeCountdownProgress: nextEpisodeCountdownProgress,
+                upscaleToggleState: upscaleToggleState,
                 focusedField: $focusedField,
                 openPanel: openPanel,
                 trackOptions: optionsForPanel,
@@ -115,6 +118,7 @@ struct PlayerControlsOverlay: View {
                 onSkipSegment: { skipActiveSegment() },
                 onRestart: { restartPlayback() },
                 onPlayNextEpisode: onPlayNextEpisode,
+                onToggleUpscaling: onToggleUpscaling,
                 onScrubberSelect: { handleScrubberSelect() },
                 onMoveCommand: { (direction: MoveCommandDirection) in
                     handleMoveCommand(direction)
