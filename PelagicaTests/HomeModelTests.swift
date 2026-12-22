@@ -130,6 +130,31 @@ struct HomeModelTests {
         #expect(Optional("title").orDefault("fallback") == "title")
     }
 
+    @Test func testHeroSlidesSkipContinueWatchingAndRefreshAfterRowsChange() {
+        let model = HomeModel()
+        let continueRow = HomeRow(
+            title: "Continue",
+            items: [BaseItemDto(id: "cw", type: .movie)],
+            kind: .continueStyle(titleLine: nil, detailLines: nil)
+        )
+        model.slots = [HomeSlot(rows: IdentifiedArray(uniqueElements: [continueRow]), isLoading: false)]
+        model.mediaBarItems = [
+            BaseItemDto(id: "cw", type: .movie),
+            BaseItemDto(id: "hero", type: .movie)
+        ]
+        #expect(model.heroSlides().compactMap(\.id) == ["hero"])
+
+        model.mergeRows(into: 0, rows: [HomeRow(
+            title: "Continue",
+            items: [BaseItemDto(id: "other", type: .movie)],
+            kind: .continueStyle(titleLine: nil, detailLines: nil)
+        )])
+        #expect(model.heroSlides().compactMap(\.id) == ["cw", "hero"])
+
+        model.mediaBarItems = []
+        #expect(model.heroSlides().isEmpty)
+    }
+
     @Test func testLoadHomeWithoutAppState() async {
         let model = HomeModel()
         await model.loadHome()

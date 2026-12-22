@@ -15,6 +15,8 @@ import Observation
 @Observable
 final class MirrorCoordinator {
     private(set) var revision = 0
+    /// Bumped only for mirror changes that can alter Home rows.
+    private(set) var homeRevision = 0
     private(set) var lastChange: MirrorChange?
     private(set) var isSyncing = false
     private(set) var lastError: String?
@@ -42,6 +44,7 @@ final class MirrorCoordinator {
     var eventSequence = 0
     var pendingChangeKind: MirrorChange.Kind?
     var changeFlushTask: Task<Void, Never>?
+    @ObservationIgnored var isPaused = false
 
     private static let rowLimit = 10
     private static let continueLimit = 20
@@ -60,7 +63,7 @@ final class MirrorCoordinator {
 
     /// Refreshes views, progress rows, deltas and reconcile for the active profile.
     func refresh() {
-        guard syncTask == nil || !isSyncing,
+        guard !isPaused, syncTask == nil || !isSyncing,
               let profile = activeProfile,
               let client = activeClient,
               let user = activeUser else { return }
@@ -74,7 +77,7 @@ final class MirrorCoordinator {
     /// Refreshes Resume and Next Up after a watch-state change, with Jellybeam's 1.5 s cooldown.
     func requestNextUpRefresh() {
         nextUpTask?.cancel()
-        guard activeProfile != nil else { return }
+        guard !isPaused, activeProfile != nil else { return }
         nextUpTask = Task { [weak self] in
             try? await Task.sleep(for: Self.nextUpCooldown)
             guard !Task.isCancelled, let self else { return }
@@ -95,6 +98,7 @@ final class MirrorCoordinator {
     /// Applies a WebSocket `LibraryChanged` event: fetch changed ids, remove deleted ids,
     /// refresh box-set membership, and move Next Up.
     func handleLibraryChanged(_ info: LibraryUpdateInfo) {
+        guard !isPaused else { return }
         let added = info.itemsAdded ?? []
         let updated = info.itemsUpdated ?? []
         let removed = info.itemsRemoved ?? []
@@ -133,7 +137,7 @@ final class MirrorCoordinator {
 
     /// Applies a WebSocket `UserDataChanged` patch and refreshes Next Up for episodes.
     func handleUserDataChanged(_ updates: [UserItemDataDto]) {
-        guard let database, !updates.isEmpty else { return }
+        guard !isPaused, let database, !updates.isEmpty else { return }
         launchEventTask { [weak self] in
             let changed = await database.applyUserData(updates)
             guard let self, !changed.isEmpty else { return }
@@ -145,6 +149,7 @@ final class MirrorCoordinator {
 
     /// A reconnect may have missed events while offline; recheck views and run warm sync.
     func handleReconnect() {
+        guard !isPaused else { return }
         launchEventTask { [weak self] in
             guard let self, let database = self.database else { return }
             await database.clearMeta("last_views_sync")
@@ -207,6 +212,8 @@ final class MirrorCoordinator {
         finishOpening()
         startChangeListener(database: opened)
         bump(.views)
+        guard !isPaused, !Task.isCancelled, generation == lifecycleGeneration,
+              activeProfile?.id == profileID else { return }
         await runSync(profile: profile, client: client, user: user, generation: generation)
     }
 
@@ -235,7 +242,7 @@ final class MirrorCoordinator {
     }
 
     private func runSync(profile: Profile, client: JellyfinClient, user: UserDto, generation: Int) async {
-        guard generation == lifecycleGeneration, let database else { return }
+        guard !isPaused, generation == lifecycleGeneration, let database else { return }
         isSyncing = true
         defer { if generation == lifecycleGeneration { isSyncing = false } }
         lastError = nil
@@ -266,7 +273,35 @@ final class MirrorCoordinator {
 
     private func bump(_ kind: MirrorChange.Kind) {
         revision += 1
+        if kind.affectsHome { homeRevision += 1 }
         lastChange = MirrorChange(kind: kind, revision: revision)
+    }
+
+    /// Stops network sync while the app is inactive. The open database stays available.
+    func pauseSync() {
+        guard !isPaused else { return }
+        isPaused = true
+        // An in-progress open must finish, so the database is ready when the app resumes.
+        if database != nil { syncTask?.cancel() }
+        nextUpTask?.cancel()
+        nextUpTask = nil
+        coldContinuationTask?.cancel()
+        coldContinuationTask = nil
+        viewsRefreshTask?.cancel()
+        viewsRefreshTask = nil
+    }
+
+    /// Resumes sync after the app becomes active, once cancelled work has unwound.
+    func resumeSync() async {
+        guard isPaused else {
+            refresh()
+            return
+        }
+        isPaused = false
+        let previous = syncTask
+        await previous?.value
+        guard !isPaused else { return }
+        refresh()
     }
 }
 

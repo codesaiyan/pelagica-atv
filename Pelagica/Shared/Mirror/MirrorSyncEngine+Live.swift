@@ -56,8 +56,9 @@ extension MirrorSyncEngine {
     // MARK: - WebSocket deltas
 
     @concurrent func applyLibraryChanged(added: [String], updated: [String], removed: [String]) async {
+        guard !added.isEmpty || !updated.isEmpty || !removed.isEmpty else { return }
         guard await waitWhilePlaying() else { return }
-        let changed = Array(Set(added + updated)).sorted()
+        let changed = Set(added).union(updated).sorted()
         var boxSetIDs = Set<String>()
         for start in stride(from: 0, to: changed.count, by: 200) {
             guard !Task.isCancelled, await waitWhilePlaying() else { return }

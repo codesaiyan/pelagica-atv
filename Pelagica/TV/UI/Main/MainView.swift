@@ -61,12 +61,15 @@ struct MainView: View {
             await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
         }
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active, let client = appState.client else { return }
             scenePhaseTask?.cancel()
+            guard newPhase == .active, let client = appState.client else {
+                if newPhase != .active { appState.mirror.pauseSync() }
+                return
+            }
             scenePhaseTask = Task {
                 await subtitleStyleStore.load(client: client, userID: appState.currentUser?.id)
                 guard !Task.isCancelled else { return }
-                appState.mirror.refresh()
+                await appState.mirror.resumeSync()
             }
         }
         .onDisappear {

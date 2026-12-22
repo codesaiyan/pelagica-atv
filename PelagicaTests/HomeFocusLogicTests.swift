@@ -1,3 +1,5 @@
+import Clocks
+import JellyfinAPI
 import Testing
 @testable import Pelagica
 
@@ -210,5 +212,23 @@ struct HomeFocusLogicTests {
         #expect(visibility.showcaseAlpha == 1)
         #expect(!visibility.heroInteractive)
         #expect(visibility.rowsInteractive)
+    }
+}
+
+@MainActor
+struct HomeFocusModelTests {
+    @Test func focusDebouncesWithTestClock() async {
+        let clock = TestClock()
+        let model = HomeFocusModel(clock: clock)
+        let first = BaseItemDto(id: "first", type: .movie)
+        let second = BaseItemDto(id: "second", type: .movie)
+        model.focus(first)
+        await clock.advance(by: .milliseconds(100))
+        model.focus(second)
+        await clock.advance(by: .milliseconds(100))
+        #expect(model.focusedItem == nil)
+        await clock.advance(by: .milliseconds(50))
+        #expect(model.focusedItem?.id == "second")
+        #expect(model.cardFocusCount == 2)
     }
 }

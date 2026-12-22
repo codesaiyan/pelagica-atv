@@ -12,31 +12,33 @@ struct SubtitleOverlay: View {
     let style: SubtitleStyle
 
     var body: some View {
-        let secondaryText = controller.secondarySubtitleCues.filter { cueText(for: $0) != nil }
-        let primaryText = controller.subtitleCues.filter { cueText(for: $0) != nil }
-        GeometryReader { proxy in
-            let size = proxy.size
-            ZStack {
-                ForEach(controller.subtitleCues) { cue in
-                    if case let .image(image) = cue.body {
-                        imageCue(image, in: size)
+        if controller.subtitleCues.isEmpty && controller.secondarySubtitleCues.isEmpty {
+            EmptyView()
+        } else {
+            GeometryReader { proxy in
+                let size = proxy.size
+                ZStack {
+                    ForEach(controller.subtitleCues) { cue in
+                        if case let .image(image) = cue.body {
+                            imageCue(image, in: size)
+                        }
                     }
+                    VStack(spacing: LayoutSpacing.compact) {
+                        ForEach(controller.secondarySubtitleCues) { cue in
+                            if let text = cueText(for: cue) { textCue(text) }
+                        }
+                        ForEach(controller.subtitleCues) { cue in
+                            if let text = cueText(for: cue) { textCue(text) }
+                        }
+                    }
+                    .frame(width: size.width * 0.9)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, size.height * 0.1)
                 }
-                VStack(spacing: LayoutSpacing.compact) {
-                    ForEach(secondaryText) { cue in
-                        if let text = cueText(for: cue) { textCue(text) }
-                    }
-                    ForEach(primaryText) { cue in
-                        if let text = cueText(for: cue) { textCue(text) }
-                    }
-                }
-                .frame(width: size.width * 0.9)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, size.height * 0.1)
+                .frame(width: size.width, height: size.height)
             }
-            .frame(width: size.width, height: size.height)
+            .allowsHitTesting(false)
         }
-        .allowsHitTesting(false)
     }
 
     private func cueText(for cue: SubtitleCue) -> String? {

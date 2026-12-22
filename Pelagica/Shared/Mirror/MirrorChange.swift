@@ -14,6 +14,12 @@ nonisolated struct MirrorChange: Sendable {
         case library(String)
         case favorites
         case items
+
+        /// Home shows Continue Watching and library rows, not favorites.
+        var affectsHome: Bool {
+            if case .favorites = self { return false }
+            return true
+        }
     }
 
     let kind: Kind

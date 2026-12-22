@@ -56,6 +56,16 @@ nonisolated enum DetailPlaybackPolicy {
             .filter { $0.isFolder != true }
     }
 
+    /// Merges a new page into already sorted playable box-set items without re-sorting old rows.
+    static func appendingBoxSetPage(
+        playable: [BaseItemDto],
+        page: some Collection<BaseItemDto>
+    ) -> [BaseItemDto] {
+        let added = playableBoxSetItems(from: page)
+        guard !added.isEmpty else { return playable }
+        return CollectionSorting.mergeSorted(playable, added, by: .premiereDateAsc)
+    }
+
     static func nextBoxSetItem(from items: some Collection<BaseItemDto>) -> BaseItemDto? {
         nextBoxSetItem(fromPlayable: playableBoxSetItems(from: items))
     }

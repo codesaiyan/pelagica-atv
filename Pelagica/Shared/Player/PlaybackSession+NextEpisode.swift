@@ -62,6 +62,7 @@ extension PlaybackSession {
             resolveNextItem()
         }
         guard controller.hasStartedPlayback else { return }
+        guard nextItem != nil else { return }
         updateNextEpisodePrompt(at: time)
         warmNextEpisodeIfNeeded(at: time)
     }

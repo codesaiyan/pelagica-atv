@@ -1,3 +1,4 @@
+import Clocks
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -67,7 +68,8 @@ struct ScrubPreviewTests {
     }
 
     @Test func restingKnobRefinesCoarseFrame() async throws {
-        let provider = ScrubPreviewProvider()
+        let clock = TestClock()
+        let provider = ScrubPreviewProvider(clock: clock)
         let coarse = try dummyImage()
         let exact = try dummyImage()
         var refinedAt: [Double] = []
@@ -82,12 +84,16 @@ struct ScrubPreviewTests {
         )
         provider.refineDelay = .milliseconds(20)
         provider.update(fraction: 0.5, durationSeconds: 100)
+        await clock.advance(by: .milliseconds(60))
+        #expect(await eventually { provider.previewImage === coarse })
+        await clock.advance(by: .milliseconds(20))
         #expect(await eventually { provider.previewImage === exact })
         #expect(refinedAt == [50])
     }
 
     @Test func movingKnobSkipsRefinement() async throws {
-        let provider = ScrubPreviewProvider()
+        let clock = TestClock()
+        let provider = ScrubPreviewProvider(clock: clock)
         let coarse = try dummyImage()
         var refineCalls = 0
         provider.configure(
@@ -101,16 +107,18 @@ struct ScrubPreviewTests {
         )
         provider.refineDelay = .seconds(10)
         provider.update(fraction: 0.2, durationSeconds: 100)
+        await clock.advance(by: .milliseconds(60))
         #expect(await eventually { provider.previewImage === coarse })
         provider.update(fraction: 0.3, durationSeconds: 100)
         provider.clear()
-        try? await Task.sleep(for: .milliseconds(100))
+        await clock.advance(by: .milliseconds(100))
         #expect(refineCalls == 0)
         #expect(provider.previewImage === coarse)
     }
 
     @Test func refinementNeedsResidentCoarseFrameAndKeepsItOnMiss() async throws {
-        let provider = ScrubPreviewProvider()
+        let clock = TestClock()
+        let provider = ScrubPreviewProvider(clock: clock)
         let coarse = try dummyImage()
         var refined: [Double] = []
         provider.configure(
@@ -124,9 +132,12 @@ struct ScrubPreviewTests {
         )
         provider.refineDelay = .milliseconds(20)
         provider.update(fraction: 0.75, durationSeconds: 100)
-        try? await Task.sleep(for: .milliseconds(200))
+        await clock.advance(by: .milliseconds(60))
         #expect(refined.isEmpty)
         provider.update(fraction: 0.25, durationSeconds: 100)
+        await clock.advance(by: .milliseconds(60))
+        #expect(await eventually { provider.previewImage === coarse })
+        await clock.advance(by: .milliseconds(20))
         #expect(await eventually { refined == [25] })
         #expect(provider.previewImage === coarse)
     }
@@ -218,6 +229,7 @@ struct TrickplayTileStoreTests {
         delay: Duration = .zero,
         missing: Bool = false,
         sheetLimit: Int = 3,
+        clock: any Clock<Duration> = ContinuousClock(),
         run: String = UUID().uuidString
     ) throws -> TrickplayTileStore {
         let tiles = try #require(TrickplayTileSet(
@@ -230,6 +242,7 @@ struct TrickplayTileStoreTests {
             tileSet: tiles,
             tileURL: { Self.sheetURL(run: run, index: $0) },
             sheetLimit: sheetLimit,
+            clock: clock,
             fetch: { _ in
                 fetches.bump()
                 if delay > .zero { try? await Task.sleep(for: delay) }
@@ -294,11 +307,12 @@ struct TrickplayTileStoreTests {
     }
 
     @Test func closeStopsPrefetchAndDropsBytes() async throws {
+        let clock = TestClock()
         let fetches = Counter()
-        let tiles = try store(fetches: fetches)
+        let tiles = try store(fetches: fetches, clock: clock)
         tiles.prefetch(after: .milliseconds(50)) { 0 }
         tiles.close()
-        try await Task.sleep(for: .milliseconds(120))
+        await clock.advance(by: .milliseconds(120))
         #expect(fetches.count == 0)
         #expect(tiles.storedTileCount == 0)
     }

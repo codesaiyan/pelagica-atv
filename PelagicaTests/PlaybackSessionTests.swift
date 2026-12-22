@@ -143,6 +143,21 @@ struct PlaybackSessionTests {
         #expect(direct.didFailToResolve)
     }
 
+    @Test func testTimeTickSkipsNextEpisodeWorkWithoutSuccessor() {
+        let session = PlaybackSession(item: BaseItemDto(id: "movie", type: .movie))
+        session.isLoaded = true
+        session.activeItemID = "movie"
+        session.controller.hasStartedPlayback = true
+        session.hasResolvedNextItem = true
+        session.lastPlaybackTimeForNextEpisode = 42
+        session.handleTimeTick(50)
+        #expect(session.lastPlaybackTimeForNextEpisode == 42)
+
+        session.nextItem = BaseItemDto(id: "next", type: .movie)
+        session.handleTimeTick(55)
+        #expect(session.lastPlaybackTimeForNextEpisode == 55)
+    }
+
     @Test func testCloseMarksFinished() {
         let session = PlaybackSession(item: BaseItemDto(id: "movie-1", type: .movie))
         #expect(!session.isFinished)

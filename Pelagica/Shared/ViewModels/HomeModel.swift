@@ -27,6 +27,7 @@ final class HomeModel {
 
     @ObservationIgnored private var mirrorRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var mirrorRefreshGeneration = 0
+    @ObservationIgnored private var excludedContinueWatchingIDsCache: Set<String>?
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -51,6 +52,7 @@ final class HomeModel {
         let sections = HomeSectionPolicy.contentSections
 
         slots = HomeSectionPolicy.loadingSlots(for: sections)
+        excludedContinueWatchingIDsCache = nil
         isLoadingConfig = false
         appState?.mirror.refresh()
         await appState?.mirror.waitForDatabase()
@@ -177,6 +179,35 @@ final class HomeModel {
         guard index < slots.count else { return }
         slots[index].rows = HomeRowMerge.merge(existing: slots[index].rows, newRows: newRows)
         slots[index].isLoading = false
+        excludedContinueWatchingIDsCache = nil
+    }
+
+    // MARK: - Hero slides
+
+    /// Hero slides exclude titles already shown in Continue Watching. Built once per row result.
+    func heroSlides() -> [BaseItemDto] {
+        guard !mediaBarItems.isEmpty else { return [] }
+        let excluded = excludedContinueWatchingIDs()
+        return mediaBarItems.filter { item in
+            guard let id = item.id else { return true }
+            return !excluded.contains(id)
+        }
+    }
+
+    private func excludedContinueWatchingIDs() -> Set<String> {
+        if let cached = excludedContinueWatchingIDsCache { return cached }
+        var ids: Set<String> = []
+        for slot in slots {
+            for row in slot.rows {
+                guard case .continueStyle = row.kind else { continue }
+                for item in row.items {
+                    if let id = item.id { ids.insert(id) }
+                    if let seriesID = item.seriesID, !seriesID.isEmpty { ids.insert(seriesID) }
+                }
+            }
+        }
+        excludedContinueWatchingIDsCache = ids
+        return ids
     }
 
     // MARK: - Shelf cache

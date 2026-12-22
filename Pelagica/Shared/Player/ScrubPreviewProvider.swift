@@ -46,8 +46,11 @@ final class ScrubPreviewProvider {
 
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
+    private let clock: any Clock<Duration>
 
-    init() {}
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     /// Set up for a new session. `enabled` = Settings toggle (false = no-op);
     /// `extractor` nil if the source URL could not be built. `cacheThumbnail` is tried before the
@@ -124,7 +127,7 @@ final class ScrubPreviewProvider {
     /// `update` cancels the load task, which ends the wait or flags the decode in flight.
     private func refine(seconds: Double, gen: Int) async {
         guard let refinedThumbnail else { return }
-        try? await Task.sleep(for: refineDelay)
+        try? await clock.sleep(for: refineDelay)
         guard !Task.isCancelled, gen == generation else { return }
         let cancelled = CancelFlag()
         let image = await withTaskCancellationHandler {
@@ -151,9 +154,10 @@ final class ScrubPreviewProvider {
         let gen = generation
         loadTask?.cancel()
         let debounce = serverThumbnail == nil
+        let clock = self.clock
         loadTask = Task { [weak self] in
             if debounce {
-                try? await Task.sleep(for: .milliseconds(60))
+                try? await clock.sleep(for: .milliseconds(60))
                 if Task.isCancelled { return }
             }
             guard let self else { return }

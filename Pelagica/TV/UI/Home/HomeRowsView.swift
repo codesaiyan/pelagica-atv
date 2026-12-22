@@ -218,7 +218,7 @@ struct HomeRowsView: View {
     }
 
     private func focusableCount(for rowID: String) -> Int {
-        guard let row = rows.first(where: { $0.id == rowID }) else { return 0 }
+        guard let row = rows[id: rowID] else { return 0 }
         switch row.kind {
         case .poster:
             let shownCount = min(row.items.count, rowDisplayLimit)
@@ -282,7 +282,7 @@ extension HomeRowsView {
     private func updateGuardRelease() async {
         let rowID = focusedCard?.rowID
         guard let focusedCard, focusedCard.index == 0, let rowID,
-              let row = rows.first(where: { $0.id == rowID }),
+              let row = rows[id: rowID],
               HomeRowLayoutPolicy.releasesLeadingGuardAfterSettle(for: row.kind) else {
             releasedGuardRowID = nil
             return
@@ -327,7 +327,7 @@ extension HomeRowsView {
     /// Prefetches the focused card, its nearest horizontal neighbors, and the
     /// nearest card in the rows above and below so hero artwork is ready.
     private func prefetchHeroNeighborhood(around card: HomeCardFocus) {
-        guard let row = rows.first(where: { $0.id == card.rowID }) else { return }
+        guard let row = rows[id: card.rowID] else { return }
         let items = rowItems(row)
         guard !items.isEmpty else { return }
         let center = min(max(card.index, 0), items.count - 1)
@@ -337,7 +337,7 @@ extension HomeRowsView {
             if center - offset >= 0 { indices.append(center - offset) }
         }
         var prefetchedItems = indices.map { items[$0] }
-        if let rowIndex = rows.firstIndex(where: { $0.id == card.rowID }) {
+        if let rowIndex = rows.index(id: card.rowID) {
             for neighborIndex in [rowIndex - 1, rowIndex + 1] where rows.indices.contains(neighborIndex) {
                 let neighborRow = rows[neighborIndex]
                 let neighborItems = rowItems(neighborRow)

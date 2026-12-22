@@ -8,7 +8,7 @@ tvOS Jellyfin app. Swift + SwiftUI. Senior tvOS engineer. Follow Apple HIG + App
 - Reuse/copy code from another app: never name that app in code, comments, docs, commits, any text. Name behavior, not source.
 - tvOS 26.0+. Swift 6.4.2+. Modern concurrency. Prefer async/await to closures.
 - SwiftUI + `@Observable` for shared data.
-- No new third-party package without asking. Approved: `JellyfinSDK` (`JellyfinAPI`), `AetherEngine`, `Nuke` (`Nuke`, `NukeUI`), `GRDB`, `Collections` (`DequeModule`, `OrderedCollections`), `IdentifiedCollections`, `LazyState` (`swiftui-lazy-state`).
+- No new third-party package without asking. Approved: `JellyfinSDK` (`JellyfinAPI`), `AetherEngine`, `Nuke` (`Nuke`, `NukeUI`), `GRDB`, `Collections` (`DequeModule`, `OrderedCollections`), `IdentifiedCollections`, `LazyState` (`swiftui-lazy-state`), `Clocks` (`swift-clocks`, test target only).
 - No UIKit unless requested. UIKit on purpose, no SwiftUI replacement:
   - `Pelagica/Shared/Player/NowPlayingPublisher.swift`
   - `Pelagica/TV/UI/Main/TabBarBackPressHandler.swift`

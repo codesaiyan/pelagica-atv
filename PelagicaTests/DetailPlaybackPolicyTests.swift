@@ -95,6 +95,21 @@ struct DetailPlaybackPolicyTests {
         ) == nil)
     }
 
+    @Test func appendingBoxSetPageMergesSortedPlayableItems() {
+        let folder = boxItem(id: "folder", date: 3, folder: true)
+        let first = boxItem(id: "first", date: 10)
+        let second = boxItem(id: "second", date: 20)
+        let third = boxItem(id: "third", date: 30)
+        var playable = DetailPlaybackPolicy.appendingBoxSetPage(
+            playable: [],
+            page: [third, folder, first]
+        )
+        #expect(playable.compactMap(\.id) == ["first", "third"])
+        playable = DetailPlaybackPolicy.appendingBoxSetPage(playable: playable, page: [second])
+        #expect(playable.compactMap(\.id) == ["first", "second", "third"])
+        #expect(DetailPlaybackPolicy.appendingBoxSetPage(playable: playable, page: [folder]) == playable)
+    }
+
     @Test func nextBoxSetItemOrdersPlayableItemsAndSkipsFolders() {
         let folder = boxItem(id: "folder", date: 1, folder: true)
         let played = boxItem(id: "played", date: 10, played: true)

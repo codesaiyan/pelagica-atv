@@ -52,6 +52,7 @@ struct PlayerControlsOverlay: View {
     @State var hideGeneration = 0
     @State var activeSkipSegment: ActiveSkipSegment?
     @State var openPanel: TrackPanel?
+    @State var panelOptions: [TrackOption] = []
     @State var scrubGeneration = 0
     @State var burst: PlayerTransportReadout.PressBurst?
     @State var burstClearTask: Task<Void, Never>?
@@ -61,7 +62,7 @@ struct PlayerControlsOverlay: View {
     @State var isTouchScrubbing = false
 
     var body: some View {
-        let optionsForPanel = openPanel.map { trackOptions(for: $0) } ?? []
+        let optionsForPanel = openPanel == nil ? [] : panelOptions
         let selectedTrackIndex = openPanel.flatMap { selectedIndex(for: $0) }
         ZStack {
             PlayerControlScrims(visible: controlsVisible)

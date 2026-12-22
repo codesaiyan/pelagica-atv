@@ -1,10 +1,11 @@
 # Mirror Database Audit
 
 Audit date: 2026-12-21
+Updated: 2026-12-22
 Scope: `Pelagica/Shared/Mirror/` and the SQLite mirror schema
 Method: static code review
 
-This audit covers the mirror schema, indexes, read and write paths, storage choices, and lifecycle safety. It does not measure runtime timings. No code changed.
+This audit covers the mirror schema, indexes, read and write paths, storage choices, and database file lifecycle safety. It does not measure runtime timings. No code changed. UI and player runtime findings live in `docs/runtime-audit.md`.
 
 ## 1. Executive Summary
 
@@ -99,29 +100,22 @@ None. Database work already runs off the main thread. Writes use one actor and o
   - `collection_members(item_id)` has no index, but deletes filter by `item_id`, while the primary key starts with `collection_id`.
   - The deferred `collection_members` index omits `item_id` from the box-set page order `(sort_index, item_id)`.
   - TV in-progress uses a correlated `EXISTS` on episodes. A small partial index for in-progress episodes by `series_id` may help on large libraries.
+  - `nextEpisode` filters by `series_id` and `next_up_rank`, but the partial index covers `next_up_rank` only. A partial index on `(series_id, next_up_rank) WHERE next_up_rank IS NOT NULL` is a candidate after the required index fixes. Test it with `EXPLAIN QUERY PLAN`.
   - Library filters for `played`, `playback_position_ticks`, and `location_type` are not in `idx_items_grid`. Sparse filters such as `.inProgress` may scan much of the grid.
   - `ensureDeferredIndexes` only checks whether `idx_items_grid` exists. A new deferred index added later is skipped on existing v3 mirrors.
   - After deferred indexes exist, a full item upsert can update up to eight secondary indexes. More indexes raise write cost.
 - **Optimization Goal:** Indexes that match real queries, with a rollout path that reaches existing mirrors.
 - **Production-Safe Fix:** Fix the Resume index to `(resume_rank, id)` or remove it. Add the `season_id` and `collection_members` indexes. Check each deferred index by name, or bump the schema version. Run `EXPLAIN QUERY PLAN` on each slow query before adding a new index. Keep only indexes tied to measured queries.
 
-#### 9. No background guard, checkpoint, or `PRAGMA optimize`
+#### 9. No WAL checkpoint or `PRAGMA optimize`
 
-- **Layer & Category:** Lifecycle / Maintenance.
-- **Where:** `MirrorCoordinator.swift`, `MirrorCoordinator+Lifecycle.swift`, `MainView.swift`.
-- **What Happens Under the Hood:** `MainView` refreshes the mirror when the scene becomes active. Nothing pauses sync when the scene becomes inactive or goes to the background. Sync can run during background time with no background task guard. There is no WAL checkpoint and no `PRAGMA optimize` after sync or on close. `mmap_size` is set only when `configuration.readonly` is true. `synchronous` is not set on the open path.
-- **Optimization Goal:** Predictable sync lifetime and a query planner that sees current statistics.
-- **Production-Safe Fix:** Pause or cancel sync work on inactive and background, and resume on active. Use a short background task if a commit must finish. Run `PRAGMA optimize` and a passive checkpoint after sync and on close. Verify `PRAGMA mmap_size`, `journal_mode`, and `synchronous` on live writer and reader connections.
+- **Layer & Category:** Database / Maintenance.
+- **Where:** `MirrorCoordinator.swift`, `MirrorCoordinator+Lifecycle.swift`.
+- **What Happens Under the Hood:** There is no WAL checkpoint and no `PRAGMA optimize` after sync or on close. `mmap_size` is set only when `configuration.readonly` is true. `synchronous` is not set on the open path.
+- **Optimization Goal:** A query planner that sees current statistics, and bounded WAL growth.
+- **Production-Safe Fix:** Run `PRAGMA optimize` and a passive checkpoint after sync and on close. Verify `PRAGMA mmap_size`, `journal_mode`, and `synchronous` on live writer and reader connections.
 
-#### 10. Home reloads on every coarse mirror revision
-
-- **Layer & Category:** UI / Focus and reload cost.
-- **Where:** `Pelagica/TV/UI/Home/HomeTabView.swift` (`.onChange(of: appState.mirror.revision)`), `Pelagica/Shared/ViewModels/HomeModel.swift`.
-- **What Happens Under the Hood:** Home reacts to every `mirror.revision` change. A change to one row triggers a Home refresh even when the visible rows did not change. `HomeModel` coalesces and debounces these loads, so the cost is bounded. Stable row IDs limit Focus risk, but a reload during Focus movement can still disturb focus restoration.
-- **Optimization Goal:** Reload Home only when Home data changed.
-- **Production-Safe Fix:** Publish a scoped revision for Home, or compare the new snapshot with the current one before publishing. Keep stable row IDs and test focus restoration when rows leave and return.
-
-#### 11. Schema lacks `STRICT` and `WITHOUT ROWID` on small tables
+#### 10. Schema lacks `STRICT` and `WITHOUT ROWID` on small tables
 
 - **Layer & Category:** Database / Storage and schema safety.
 - **Where:** `MirrorDatabaseSchema.swift`.
@@ -131,7 +125,7 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 ### [LOW]
 
-#### 12. Offset pagination and extra round trips
+#### 11. Offset pagination and extra round trips
 
 - **Layer & Category:** Database / Paging.
 - **Where:** `MirrorDatabase+Reads.swift`, `MirrorLibraryPagePlan.swift`.
@@ -139,7 +133,7 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Optimization Goal:** Constant page cost.
 - **Production-Safe Fix:** Use the existing cursor plan where it fits. Combine independent reads into one statement or one read call. Measure before changing the read API.
 
-#### 13. `sync_seen` inserts one row at a time
+#### 12. `sync_seen` inserts one row at a time
 
 - **Layer & Category:** Database / Write amplification.
 - **Where:** `MirrorDatabase+Writes.swift` (seen ID writes).
@@ -147,7 +141,7 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Optimization Goal:** Lower cost for cold walks.
 - **Production-Safe Fix:** Use a prepared statement or batched multi-row inserts. Keep the table temporary and clear it at the end.
 
-#### 14. `dto` BLOB duplicates many columns
+#### 13. `dto` BLOB duplicates many columns
 
 - **Layer & Category:** Database / Storage.
 - **Where:** `MirrorModels.swift`, `MirrorRows.swift`.
@@ -155,7 +149,7 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Optimization Goal:** Less storage and less write cost.
 - **Production-Safe Fix:** Do not rewrite the DTO for user-data-only changes. Consider moving rarely used fields to a sidecar `item_details` table or trimming unused fields. Measure file size and write time first.
 
-#### 15. ID fields stay as `TEXT`
+#### 14. ID fields stay as `TEXT`
 
 - **Layer & Category:** Database / Key design.
 - **Where:** All mirror tables.
@@ -184,18 +178,19 @@ Search is server-only. The old FTS table is dropped on open, and the schema does
 1. Fix DTO reads in prune, delete and view replace. Fix `removeItems`, then `setCollectionMembers`.
 2. Close the file-lifecycle gap in `stop`, `delete`, and `clearCache`.
 3. Add the background guard, `PRAGMA optimize`, and the passive checkpoint.
-4. Fix the Resume index mismatch and add the `season_id` and `collection_members` indexes. Fix the deferred-index check.
+4. Fix the Resume index mismatch and add the `season_id` and `collection_members` indexes. Fix the deferred-index check. Then test the `nextEpisode` `(series_id, next_up_rank)` partial index with `EXPLAIN QUERY PLAN`.
 5. Change `upsert` and favorite updates only after measuring with `EXPLAIN QUERY PLAN` and real library data.
 6. Add a covering index for `localLeafState`, or page the sweep if measurements show it is slow.
-7. Add scoped Home revisions when Home reload cost is measured.
-8. Change `STRICT`, `WITHOUT ROWID`, and the DTO layout in one schema version bump, with a planned resync.
+7. Change `STRICT`, `WITHOUT ROWID`, and the DTO layout in one schema version bump, with a planned resync.
+
+UI, player, and background sync lifecycle findings are outside this database audit. See `docs/runtime-audit.md`.
 
 ## Verification gaps
 
 - No real Jellyfin library measurements were taken.
 - No `EXPLAIN QUERY PLAN` output was checked.
-- No runtime profiling was done.
-- No simulator or device test was run.
+- No runtime profiling of mirror operations was done.
+- No simulator or device test of mirror flows was run.
 - No code changed.
 
 ## 3. Diagnostic & Profiling Snippet (If Telemetry is Missing)

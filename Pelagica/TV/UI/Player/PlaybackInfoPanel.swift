@@ -11,22 +11,39 @@ struct PlaybackInfoPanel: View {
     let controller: PlayerEngineController
     let details: PlaybackInfoDetails
 
-    @State private var current: PlayerEngineController.Diagnostics?
+    @State private var staticSections: [Section] = []
+    @State private var engineSection: Section?
+    @State private var lastEngineSnapshot: EngineSnapshot?
 
     private static let refreshInterval: Duration = .seconds(1)
     private static let panelWidth: CGFloat = 560
     private static let panelCornerRadius: CGFloat = 18
 
-    struct Row: Identifiable {
+    struct Row: Identifiable, Equatable {
         let label: String
         let value: String
         var id: String { label }
     }
 
-    struct Section: Identifiable {
+    struct Section: Identifiable, Equatable {
         let title: String
         let rows: [Row]
         var id: String { title }
+    }
+
+    /// The values that can change during playback. Compared before rebuilding engine rows, so a
+    /// paused video does not assign new state every second.
+    private struct EngineSnapshot: Equatable {
+        let state: String
+        let phase: String
+        let route: String
+        let format: String
+        let bufferedSecond: Int?
+        let audioDecoder: String?
+        let streamURL: URL?
+        let upscale: String?
+        let positionSecond: Int
+        let durationSecond: Int
     }
 
     var body: some View {
@@ -35,8 +52,11 @@ struct PlaybackInfoPanel: View {
                 Text(Strings.Player.statsTitle)
                     .font(.playerStatsTitle)
                     .foregroundStyle(.white)
-                ForEach(serverSections + playerSections) { section in
+                ForEach(staticSections) { section in
                     SectionView(section: section)
+                }
+                if let engineSection {
+                    SectionView(section: engineSection)
                 }
             }
             .padding(LayoutSpacing.panelInset)
@@ -55,27 +75,74 @@ struct PlaybackInfoPanel: View {
                 .strokeBorder(.white.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.4), radius: 18, y: 6)
+        .task(id: detailsKey) {
+            staticSections = makeStaticSections()
+        }
         .task {
             while !Task.isCancelled {
-                current = controller.diagnostics()
+                refreshEngineSection()
                 try? await Task.sleep(for: Self.refreshInterval)
             }
         }
     }
 
-    // MARK: Server side
+    private struct SectionView: View {
+        let section: Section
 
-    private var serverSections: [Section] {
+        var body: some View {
+            VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
+                Text(section.title.uppercased())
+                    .font(.playerStatsSection)
+                    .foregroundStyle(.tint)
+                    .padding(.bottom, LayoutSpacing.hairline)
+                ForEach(section.rows) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.medium) {
+                        Text(row.label)
+                            .font(.playerStatsRow)
+                            .foregroundStyle(.white.opacity(0.55))
+                            .frame(width: 180, alignment: .leading)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(row.value)
+                            .font(.playerStatsRow)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension PlaybackInfoPanel {
+    /// Rebuilds server rows only when the details for this playback change.
+    var detailsKey: String {
+        [
+            details.playMethod.rawValue,
+            details.mediaSource.id ?? "",
+            details.playSessionID ?? "",
+            details.audioStream?.index.map(String.init) ?? "",
+            details.subtitleStream?.index.map(String.init) ?? "",
+            details.isSubtitleBurnedIn ? "1" : "0",
+            controller.loadedURL?.absoluteString ?? ""
+        ].joined(separator: "|")
+    }
+
+    func makeStaticSections() -> [Section] {
         var sections = [playbackSection, sourceSection]
         if let video = details.videoStream { sections.append(videoSection(video)) }
+        if let audio = details.audioStream { sections.append(audioSection(audio)) }
+        sections.append(subtitleSection)
         return sections
     }
 
-    private var playbackSection: Section {
+    var playbackSection: Section {
         var rows = [
             Row(label: "Method", value: details.playMethod.rawValue),
             Row(label: "Session", value: details.playSessionID ?? "–"),
-            Row(label: "Stream", value: redactedStreamPath ?? "–")
+            Row(label: "Stream", value: redactedStreamPath(controller.loadedURL) ?? "–")
         ]
         let reasons = details.transcodeReasons
         if !reasons.isEmpty {
@@ -91,7 +158,7 @@ struct PlaybackInfoPanel: View {
         return Section(title: "Playback", rows: rows)
     }
 
-    private var sourceSection: Section {
+    var sourceSection: Section {
         let source = details.mediaSource
         return Section(title: "Source", rows: [
             Row(label: "File", value: source.path.map { ($0 as NSString).lastPathComponent } ?? source.name ?? "–"),
@@ -106,7 +173,7 @@ struct PlaybackInfoPanel: View {
         ])
     }
 
-    private func videoSection(_ video: MediaStream) -> Section {
+    func videoSection(_ video: MediaStream) -> Section {
         let resolution = both(video.width, video.height).map { "\($0)×\($1)" } ?? "–"
         let aspect = [video.aspectRatio, video.isAnamorphic == true ? "anamorphic" : nil]
             .compactMap { $0 }
@@ -142,17 +209,7 @@ struct PlaybackInfoPanel: View {
         ])
     }
 
-    // MARK: Player side
-
-    private var playerSections: [Section] {
-        var sections: [Section] = []
-        if let audio = details.audioStream { sections.append(audioSection(audio)) }
-        sections.append(subtitleSection)
-        sections.append(engineSection)
-        return sections
-    }
-
-    private func audioSection(_ audio: MediaStream) -> Section {
+    func audioSection(_ audio: MediaStream) -> Section {
         Section(title: "Audio", rows: [
             Row(label: "Track", value: audio.displayTitle ?? audio.language ?? "–"),
             Row(label: "Codec", value: Self.join(audio.codec?.uppercased(), audio.profile)),
@@ -162,7 +219,7 @@ struct PlaybackInfoPanel: View {
         ])
     }
 
-    private var subtitleSection: Section {
+    var subtitleSection: Section {
         guard let subtitle = details.subtitleStream else {
             return Section(title: "Subtitles", rows: [Row(label: "Track", value: "Off")])
         }
@@ -182,11 +239,26 @@ struct PlaybackInfoPanel: View {
         ])
     }
 
-    private var engineSection: Section {
-        guard let current else {
-            return Section(title: "Engine", rows: [Row(label: "State", value: "–")])
-        }
-        let buffered = current.bufferedSeconds - controller.currentSeconds
+    func refreshEngineSection() {
+        let current = controller.diagnostics()
+        let currentSeconds = controller.currentSeconds
+        let durationSeconds = controller.durationSeconds
+        let bufferedSeconds = current.bufferedSeconds - currentSeconds
+        let upscaleText = controller.upscaleStatus.map(UpscaleStatusLabel.text(for:))
+        let snapshot = EngineSnapshot(
+            state: current.state,
+            phase: current.phase,
+            route: current.route,
+            format: current.format,
+            bufferedSecond: bufferedSeconds > 0 ? Int(bufferedSeconds) : nil,
+            audioDecoder: current.audioDecoder,
+            streamURL: current.streamURL,
+            upscale: upscaleText,
+            positionSecond: Int(currentSeconds),
+            durationSecond: Int(durationSeconds)
+        )
+        guard snapshot != lastEngineSnapshot else { return }
+        lastEngineSnapshot = snapshot
         var rows = [
             Row(label: "State", value: current.state),
             Row(label: "Phase", value: current.phase),
@@ -194,23 +266,21 @@ struct PlaybackInfoPanel: View {
             Row(label: "Range", value: current.format),
             Row(
                 label: "Position",
-                value: "\(ScrubberBar.format(controller.currentSeconds)) / " +
-                    "\(ScrubberBar.format(controller.durationSeconds))"
+                value: "\(ScrubberBar.format(currentSeconds)) / " +
+                    "\(ScrubberBar.format(durationSeconds))"
             ),
-            Row(label: "Buffered", value: buffered > 0 ? "+\(ScrubberBar.format(buffered))" : "–"),
+            Row(label: "Buffered", value: bufferedSeconds > 0 ? "+\(ScrubberBar.format(bufferedSeconds))" : "–"),
             Row(label: "Audio path", value: current.audioDecoder ?? "–")
         ]
-        if let upscale = controller.upscaleStatus {
-            rows.append(Row(label: "Upscaling", value: UpscaleStatusLabel.text(for: upscale)))
+        if let upscaleText {
+            rows.append(Row(label: "Upscaling", value: upscaleText))
         }
-        return Section(title: "Engine", rows: rows)
+        engineSection = Section(title: "Engine", rows: rows)
     }
 
-    // MARK: Formatting
-
     /// The stream URL without its API key, so the panel is safe to screenshot
-    private var redactedStreamPath: String? {
-        guard let url = current?.streamURL,
+    func redactedStreamPath(_ url: URL?) -> String? {
+        guard let url,
             var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
         components.queryItems = components.queryItems?.filter { !["api_key", "apikey"].contains($0.name.lowercased()) }
@@ -220,7 +290,7 @@ struct PlaybackInfoPanel: View {
         return components.string
     }
 
-    private static func bitrate(_ bitsPerSecond: Int?) -> String {
+    static func bitrate(_ bitsPerSecond: Int?) -> String {
         guard let bitsPerSecond, bitsPerSecond > 0 else { return "–" }
         if bitsPerSecond >= 1_000_000 {
             return "\(number(Double(bitsPerSecond) / 1_000_000)) Mbps"
@@ -228,42 +298,13 @@ struct PlaybackInfoPanel: View {
         return "\(bitsPerSecond / 1000) kbps"
     }
 
-    private static func number(_ value: Double) -> String {
+    static func number(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...2)))
     }
 
-    private static func join(_ parts: String?...) -> String {
+    static func join(_ parts: String?...) -> String {
         let joined = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return joined.isEmpty ? "–" : joined
-    }
-
-    private struct SectionView: View {
-        let section: Section
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
-                Text(section.title.uppercased())
-                    .font(.playerStatsSection)
-                    .foregroundStyle(.tint)
-                    .padding(.bottom, LayoutSpacing.hairline)
-                ForEach(section.rows) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.medium) {
-                        Text(row.label)
-                            .font(.playerStatsRow)
-                            .foregroundStyle(.white.opacity(0.55))
-                            .frame(width: 180, alignment: .leading)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(row.value)
-                            .font(.playerStatsRow)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
     }
 }
 

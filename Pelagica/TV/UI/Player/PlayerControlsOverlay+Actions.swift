@@ -123,7 +123,6 @@ extension PlayerControlsOverlay {
     }
 
     // MARK: Track panel
-
     func trackOptions(for panel: TrackPanel) -> [TrackOption] {
         switch panel {
         case .audio:
@@ -199,7 +198,9 @@ extension PlayerControlsOverlay {
             return
         }
         openPanel = panel
-        let row = initialRow(for: panel)
+        let options = trackOptions(for: panel)
+        panelOptions = options
+        let row = initialRow(for: panel, options: options)
         // Defer until the panel's rows exist, otherwise the focus request is dropped.
         Task { @MainActor in
             focusedField = .trackOption(row)
@@ -207,7 +208,10 @@ extension PlayerControlsOverlay {
     }
 
     func initialRow(for panel: TrackPanel) -> Int? {
-        let options = trackOptions(for: panel)
+        initialRow(for: panel, options: trackOptions(for: panel))
+    }
+
+    private func initialRow(for panel: TrackPanel, options: [TrackOption]) -> Int? {
         let selected = selectedIndex(for: panel)
         if options.contains(where: { $0.kind == .track(selected) }) { return selected }
         if panel == .audio { return options.first?.streamIndex }
@@ -216,6 +220,7 @@ extension PlayerControlsOverlay {
 
     func closePanel(_ panel: TrackPanel) {
         openPanel = nil
+        panelOptions = []
         let preferred: Field = panel == .audio ? .audio : .subtitles
         let fallback = Self.focusFallback(preferred: preferred, visibility: chipVisibility())
         Task { @MainActor in
@@ -263,6 +268,7 @@ extension PlayerControlsOverlay {
         case .searchOnline:
             // The search overlay takes focus itself; don't send focus back to the chip first.
             openPanel = nil
+            panelOptions = []
             onPresentSubtitleSearch()
         case .track:
             onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
@@ -309,6 +315,7 @@ extension PlayerControlsOverlay {
     func requestSubtitleDeletion(_ option: TrackOption) {
         guard option.isExternal, let index = option.streamIndex else { return }
         openPanel = nil
+        panelOptions = []
         onRequestSubtitleDelete(index)
     }
 
@@ -340,7 +347,9 @@ extension PlayerControlsOverlay {
 
     func openSecondaryPanel() {
         openPanel = .secondarySubtitles
-        let row = initialRow(for: .secondarySubtitles)
+        let options = trackOptions(for: .secondarySubtitles)
+        panelOptions = options
+        let row = initialRow(for: .secondarySubtitles, options: options)
         Task { @MainActor in
             focusedField = .trackOption(row)
         }
@@ -348,13 +357,13 @@ extension PlayerControlsOverlay {
 
     func returnToSubtitlePanel() {
         openPanel = .subtitles
+        panelOptions = trackOptions(for: .subtitles)
         Task { @MainActor in
             focusedField = .secondaryHeader
         }
     }
 
     // MARK: Visibility
-
     func handleControlsVisibilityChange(_ visible: Bool) {
         if visible {
             if focusedField == .skip || focusedField == .nextEpisode {
@@ -377,6 +386,7 @@ extension PlayerControlsOverlay {
     func hideControls() {
         controlsVisible = false
         openPanel = nil
+        panelOptions = []
         if hiddenPromptFocus != nil {
             focusHiddenPromptIfNeeded()
         } else if focusedField != .scrubber {

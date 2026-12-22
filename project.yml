@@ -34,6 +34,9 @@ packages:
   LazyState:
     url: https://github.com/pointfreeco/swiftui-lazy-state
     from: 1.0.0
+  Clocks:
+    url: https://github.com/pointfreeco/swift-clocks
+    from: 1.1.1
 
 settings:
   base:
@@ -104,6 +107,8 @@ targets:
       - path: PelagicaTests
     dependencies:
       - target: Pelagica
+      - package: Clocks
+        product: Clocks
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pelagica.atv.PelagicaTests

@@ -9,7 +9,7 @@ import JellyfinAPI
 nonisolated enum ContinueWatchingMerge {
     /// Merges Resume before Next Up, keeps one card per movie or show, and sorts by recency.
     static func merge(resume: [BaseItemDto], nextUp: [BaseItemDto], limit: Int) -> [BaseItemDto] {
-        guard limit > 0 else { return [] }
+        guard limit > 0, !resume.isEmpty || !nextUp.isEmpty else { return [] }
         let resumeItems = resume.compactMap(keyedItem)
         let chosenResume = resumeItems.reduce(into: [String: BaseItemDto]()) { chosen, entry in
             guard let existing = chosen[entry.key] else {

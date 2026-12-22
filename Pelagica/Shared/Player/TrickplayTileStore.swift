@@ -24,6 +24,7 @@ final class TrickplayTileStore {
     private let tileSet: TrickplayTileSet
     private let tileURL: (Int) -> URL?
     private let fetch: Fetch
+    private let clock: any Clock<Duration>
     private var bytes: [Int: Data] = [:]
     private var storedBytes = 0
     private var downloads: [Int: Task<Data?, Never>] = [:]
@@ -46,12 +47,14 @@ final class TrickplayTileStore {
         tileURL: @escaping (Int) -> URL?,
         retryAfter: Duration = .seconds(10),
         sheetLimit: Int = TrickplayTileStore.decodedSheetLimit,
+        clock: any Clock<Duration> = ContinuousClock(),
         fetch: @escaping Fetch = TrickplayTileStore.download
     ) {
         self.retryAfter = retryAfter
         self.sheetLimit = sheetLimit
         self.tileSet = tileSet
         self.tileURL = tileURL
+        self.clock = clock
         self.fetch = fetch
     }
 
@@ -73,8 +76,9 @@ final class TrickplayTileStore {
     /// stays out of the way of the stream beside it. Stops at `byteBudget`.
     func prefetch(after delay: Duration = .seconds(3), position: @escaping () -> Double) {
         prefetchTask?.cancel()
+        let clock = self.clock
         prefetchTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
+            try? await clock.sleep(for: delay)
             guard let self, !Task.isCancelled else { return }
             for index in self.tileSet.tileOrder(nearestTo: position()) {
                 guard !Task.isCancelled, !self.isClosed, self.storedBytes < Self.byteBudget else { return }

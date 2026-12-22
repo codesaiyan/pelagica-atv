@@ -13,6 +13,7 @@ extension MirrorCoordinator {
     // MARK: - Lifecycle
 
     func start(profile: Profile, client: JellyfinClient, user: UserDto) {
+        isPaused = false
         stop()
         activeProfile = profile
         activeClient = client

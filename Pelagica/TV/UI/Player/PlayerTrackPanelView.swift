@@ -23,19 +23,10 @@ struct PlayerTrackPanelView: View {
     /// A Select press held this long on an external subtitle row asks to delete it.
     private static let holdDuration: TimeInterval = 0.35
 
-    private var headerOptions: [PlayerControlsOverlay.TrackOption] {
-        options.filter(\.isPinnedHeader)
-    }
-
-    private var scrollOptions: [PlayerControlsOverlay.TrackOption] {
-        options.filter { !$0.isPinnedHeader && !$0.isPinnedFooter }
-    }
-
-    private var footerOptions: [PlayerControlsOverlay.TrackOption] {
-        options.filter(\.isPinnedFooter)
-    }
-
     var body: some View {
+        let headerOptions = options.filter(\.isPinnedHeader)
+        let scrollOptions = options.filter { !$0.isPinnedHeader && !$0.isPinnedFooter }
+        let footerOptions = options.filter(\.isPinnedFooter)
         let visibleRows = min(scrollOptions.count, Self.maxVisibleRows)
         VStack(spacing: LayoutSpacing.none) {
             ForEach(headerOptions) { option in

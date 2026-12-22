@@ -225,8 +225,7 @@ extension ItemDetailModel {
             offset: boxSetItems.count,
             limit: Self.boxSetPageSize
         ) {
-            boxSetItems.append(validItems: page.items)
-            boxSetPlayable = DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
+            appendBoxSetPage(page.items)
             lastBoxSetPageWasFull = page.hasMore
             return
         }
@@ -244,12 +243,22 @@ extension ItemDetailModel {
             parameters.enableImageTypes = [.primary]
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             let page = result.items ?? []
-            boxSetItems.append(validItems: page)
-            boxSetPlayable = DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
+            appendBoxSetPage(page)
             lastBoxSetPageWasFull = page.count >= Self.boxSetPageSize
         } catch {
             // The box set row just won't show if its items fail to load.
         }
+    }
+
+    private func appendBoxSetPage(_ page: [BaseItemDto]) {
+        let existingIDs = Set(boxSetItems.compactMap(\.id))
+        let added = page.filter { item in
+            guard let id = item.id, !id.isEmpty else { return false }
+            return !existingIDs.contains(id)
+        }
+        let playable = boxSetPlayable ?? DetailPlaybackPolicy.playableBoxSetItems(from: boxSetItems)
+        boxSetItems.append(validItems: page)
+        boxSetPlayable = DetailPlaybackPolicy.appendingBoxSetPage(playable: playable, page: added)
     }
 
     func loadMoreBoxSetItemsIfNeeded(at index: Int) {

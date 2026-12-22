@@ -38,6 +38,11 @@ struct HomeTabView: View {
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
+        let rows = self.rows
+        let slides = model.heroSlides()
+        let currentSlide = currentSlide(in: slides)
+        let browsingItem = browsingItem(in: rows)
+        let heroAutoAdvanceKey = autoAdvanceKey(slides: slides, currentSlide: currentSlide)
         let stage = HomeStageVisibility.contentStage(
             isLoadingConfig: model.isLoadingConfig,
             hasRows: !rows.isEmpty,
@@ -78,7 +83,7 @@ struct HomeTabView: View {
                         currentIndex: currentIndex,
                         focusedHeroButton: $focusedHeroButton,
                         autoAdvanceStartedAt: autoAdvanceStartedAt,
-                        autoAdvanceKey: autoAdvanceKey,
+                        autoAdvanceKey: heroAutoAdvanceKey,
                         onOpenDetails: { slide in navigationCoordinator.openItem(slide) },
                         onPrevious: { showSlide(at: currentIndex - 1) },
                         onAdvance: { showSlide(at: currentIndex + 1) },
@@ -130,7 +135,7 @@ struct HomeTabView: View {
         .onChange(of: appState.watchStateVersion) {
             Task { await model.refreshProgressRows() }
         }
-        .onChange(of: appState.mirror.revision) {
+        .onChange(of: appState.mirror.homeRevision) {
             model.scheduleMirrorRefresh()
         }
         .onChange(of: slides.map(\.id)) { _, ids in
@@ -168,28 +173,11 @@ struct HomeTabView: View {
         IdentifiedArray(deduplicating: model.slots.flatMap(\.rows).filter { !$0.isEmpty })
     }
 
-    private var slides: [BaseItemDto] {
-        let excluded = continueWatchingIDs
-        return model.mediaBarItems.filter { item in
-            guard let id = item.id else { return true }
-            return !excluded.contains(id)
-        }
-    }
-
-    /// Titles that already show in the Continue Watching row stay out of the home hero.
-    private var continueWatchingIDs: Set<String> {
-        var ids: Set<String> = []
-        for row in rows {
-            guard case .continueStyle = row.kind else { continue }
-            for item in row.items {
-                if let id = item.id { ids.insert(id) }
-                if let seriesID = item.seriesID, !seriesID.isEmpty { ids.insert(seriesID) }
-            }
-        }
-        return ids
-    }
-
     private var currentSlide: BaseItemDto? {
+        currentSlide(in: model.heroSlides())
+    }
+
+    private func currentSlide(in slides: [BaseItemDto]) -> BaseItemDto? {
         slides.indices.contains(currentIndex) ? slides[currentIndex] : slides.first
     }
 
@@ -198,6 +186,7 @@ struct HomeTabView: View {
     }
 
     private func prefetchShowcaseArtwork() {
+        let slides = model.heroSlides()
         let requests = HomeHeroArtwork.prefetchRequests(for: slides, client: appState.client)
         showcasePrefetcher.stopPrefetching()
         guard !requests.isEmpty else { return }
@@ -205,13 +194,10 @@ struct HomeTabView: View {
         showcasePrefetcher.startPrefetching(with: requests)
     }
 
-    private var visibleRowItemIDs: Set<String> {
-        Set(rows.flatMap(\.items).compactMap(\.id))
-    }
-
     /// The card that the browsing hero should show: the focused card, else the first row item.
-    private var browsingItem: BaseItemDto? {
-        if let focused = focusModel.focusedItem, let id = focused.id, visibleRowItemIDs.contains(id) {
+    private func browsingItem(in rows: IdentifiedArrayOf<HomeRow>) -> BaseItemDto? {
+        if let focused = focusModel.focusedItem, let id = focused.id,
+           rows.contains(where: { row in row.items.contains { $0.id == id } }) {
             return focused
         }
         return rows.first?.items.first
@@ -227,13 +213,17 @@ struct HomeTabView: View {
     }
 
     private func showSlide(at index: Int) {
+        let slides = model.heroSlides()
         guard !slides.isEmpty else { return }
         let wrapped = (index % slides.count + slides.count) % slides.count
         currentIndex = wrapped
         autoAdvanceRestart += 1
     }
 
-    private var autoAdvanceKey: HomeAutoAdvanceKey {
+    private func autoAdvanceKey(
+        slides: [BaseItemDto],
+        currentSlide: BaseItemDto?
+    ) -> HomeAutoAdvanceKey {
         HomeAutoAdvanceKey(
             slideID: currentSlide?.id,
             index: currentIndex,
@@ -244,7 +234,10 @@ struct HomeTabView: View {
     }
 
     private func autoAdvance() async {
-        guard autoAdvanceKey.isActive, heroMode == .showcase, slides.count > 1 else {
+        let slides = model.heroSlides()
+        let currentSlide = currentSlide(in: slides)
+        let key = autoAdvanceKey(slides: slides, currentSlide: currentSlide)
+        guard key.isActive, heroMode == .showcase, slides.count > 1 else {
             autoAdvanceStartedAt = nil
             return
         }

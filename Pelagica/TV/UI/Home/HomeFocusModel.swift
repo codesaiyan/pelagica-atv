@@ -18,12 +18,18 @@ final class HomeFocusModel {
     private(set) var cardFocusCount = 0
 
     @ObservationIgnored private var pendingUpdate: Task<Void, Never>?
+    private let clock: any Clock<Duration>
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     func focus(_ item: BaseItemDto) {
         cardFocusCount += 1
         pendingUpdate?.cancel()
+        let clock = self.clock
         pendingUpdate = Task {
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await clock.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             focusedItem = item
         }
