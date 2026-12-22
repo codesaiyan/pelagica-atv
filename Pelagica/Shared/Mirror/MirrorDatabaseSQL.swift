@@ -14,7 +14,7 @@ nonisolated enum MirrorSQL {
     FROM items
     """
 
-    static let upsertSQL = """
+    private static let upsertHead = """
     INSERT INTO items (
         id, parent_id, library_id, series_id, season_id, item_type, name, sort_name,
         index_number, parent_index_number, production_year, premiere_date, runtime_ticks,
@@ -71,8 +71,34 @@ nonisolated enum MirrorSQL {
         dto = excluded.dto,
         updated_at = excluded.updated_at
     WHERE excluded.updated_at >= items.updated_at
-    RETURNING rowid
     """
+
+    private static let upsertUnchangedGuard = """
+     AND (
+        items.dto IS NOT excluded.dto
+        OR (excluded.library_id IS NOT NULL AND items.library_id IS NOT excluded.library_id)
+        OR (excluded.resume_rank IS NOT NULL AND items.resume_rank IS NOT excluded.resume_rank)
+        OR (excluded.next_up_rank IS NOT NULL AND items.next_up_rank IS NOT excluded.next_up_rank)
+        OR (
+            CASE
+                WHEN EXISTS (SELECT 1 FROM views v WHERE v.id = excluded.parent_id) THEN excluded.parent_id
+                WHEN EXISTS (SELECT 1 FROM views v WHERE v.id = items.parent_id) THEN items.parent_id
+                ELSE excluded.parent_id
+            END IS NOT items.parent_id
+        )
+    )
+    """
+
+    static let userDataColumns = """
+    played, playback_position_ticks, play_count, is_favorite, unplayed_item_count, last_played_date
+    """
+
+    static func upsertSQL(skipUnchanged: Bool, returning: String = "rowid") -> String {
+        var sql = upsertHead
+        if skipUnchanged { sql += upsertUnchangedGuard }
+        sql += "\nRETURNING \(returning)"
+        return sql
+    }
 
     static func meta(_ key: String, in database: Database) throws -> String? {
         try String.fetchOne(database, sql: "SELECT value FROM meta WHERE key = ?", arguments: [key])
@@ -107,7 +133,10 @@ nonisolated enum MirrorSQL {
         _ sql: String,
         _ arguments: StatementArguments = []
     ) throws -> [BaseItemDto] {
-        try Row.fetchAll(database, sql: sql, arguments: arguments).compactMap(MirrorRows.item)
+        let decoder = MirrorJSON.makeDecoder()
+        return try Row.fetchAll(database, sql: sql, arguments: arguments).compactMap {
+            MirrorRows.item($0, decoder: decoder)
+        }
     }
 
     static func itemTypes(for collection: CollectionType) -> [String] {
@@ -125,25 +154,9 @@ nonisolated enum MirrorSQL {
         skipUnchanged: Bool,
         in database: Database
     ) throws -> Bool {
-        let old = try Row.fetchOne(
+        try Int64.fetchOne(
             database,
-            sql: "SELECT dto, library_id, parent_id FROM items WHERE id = ?",
-            arguments: [record.id]
-        )
-        let oldDTO: Data? = old?["dto"]
-        let oldLibraryID: String? = old?["library_id"]
-        let oldParentID: String? = old?["parent_id"]
-        if skipUnchanged, let oldDTO {
-            let libraryUnchanged = record.libraryID == nil || record.libraryID == oldLibraryID
-            let parentUnchanged = record.parentID == oldParentID
-            if oldDTO == record.dto && libraryUnchanged && parentUnchanged {
-                return false
-            }
-        }
-
-        return try Int64.fetchOne(
-            database,
-            sql: upsertSQL,
+            sql: upsertSQL(skipUnchanged: skipUnchanged),
             arguments: StatementArguments(bindings(record, updatedAt: updatedAt))
         ) != nil
     }
@@ -174,8 +187,8 @@ nonisolated enum MirrorSQL {
     static func deleteItems(_ ids: [String], in database: Database) throws -> [String] {
         guard !ids.isEmpty else { return [] }
         var removed: [String] = []
-        for start in stride(from: 0, to: ids.count, by: 500) {
-            let chunk = Array(ids[start..<min(start + 500, ids.count)])
+        for start in stride(from: 0, to: ids.count, by: 400) {
+            let chunk = Array(ids[start..<min(start + 400, ids.count)])
             let marks = chunk.map { _ in "?" }.joined(separator: ", ")
             let existing = try String.fetchAll(
                 database,
@@ -242,6 +255,42 @@ nonisolated enum MirrorSQL {
             record.dto,
             updatedAt
         ]
+    }
+}
+
+extension MirrorSQL {
+    /// Replaces the rows in an existing temp ID table. Table names are internal constants.
+    nonisolated static func replaceTempIDs<S: Sequence>(
+        _ ids: S,
+        in table: String,
+        database: Database
+    ) throws where S.Element == String {
+        try database.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS \(table) (id TEXT PRIMARY KEY)")
+        try database.execute(sql: "DELETE FROM \(table)")
+        var chunk: [String] = []
+        chunk.reserveCapacity(400)
+        for id in ids {
+            chunk.append(id)
+            if chunk.count == 400 {
+                try insertTempIDs(chunk, into: table, database: database)
+                chunk.removeAll(keepingCapacity: true)
+            }
+        }
+        if !chunk.isEmpty {
+            try insertTempIDs(chunk, into: table, database: database)
+        }
+    }
+
+    private nonisolated static func insertTempIDs(
+        _ ids: [String],
+        into table: String,
+        database: Database
+    ) throws {
+        let marks = ids.map { _ in "(?)" }.joined(separator: ", ")
+        try database.execute(
+            sql: "INSERT OR IGNORE INTO \(table) (id) VALUES \(marks)",
+            arguments: StatementArguments(ids)
+        )
     }
 }
 

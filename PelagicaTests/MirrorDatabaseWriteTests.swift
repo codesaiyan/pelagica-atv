@@ -72,6 +72,9 @@ struct MirrorDatabaseWriteTests {
         ))
         let inserted = await database.upsert([keep, drop], fetchStartedAt: Date())
         #expect(inserted)
+        _ = await database.setCollectionMembers(
+            collectionID: "box", members: [("movie-1", 0), ("movie-2", 1)]
+        )
         let maxRow = await database.maxItemRowID()
         let pruned = await database.pruneLibrary(
             libraryID: "lib-movies",
@@ -83,6 +86,13 @@ struct MirrorDatabaseWriteTests {
         #expect(keptItem?.id == "movie-1")
         let droppedItem = await database.item(id: "movie-2")
         #expect(droppedItem == nil)
+        let remainingMembers = await database.read({ database in
+            try String.fetchAll(
+                database,
+                sql: "SELECT item_id FROM collection_members WHERE collection_id = 'box'"
+            )
+        }, fallback: [])
+        #expect(remainingMembers == ["movie-1"])
     }
 
     @Test func testSetCollectionMembersWritesOnlyDelta() async throws {

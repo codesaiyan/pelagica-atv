@@ -40,42 +40,37 @@ extension MirrorDatabase {
     }
 
     func replaceResume(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool {
-        await upsertRanked(
-            records,
-            column: "resume_rank",
-            reset: "UPDATE items SET resume_rank = NULL WHERE resume_rank IS NOT NULL",
-            fetchStartedAt: fetchStartedAt
-        )
+        await upsertRanked(records, column: "resume_rank", fetchStartedAt: fetchStartedAt)
     }
 
     func replaceNextUp(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool {
-        await upsertRanked(
-            records,
-            column: "next_up_rank",
-            reset: "UPDATE items SET next_up_rank = NULL WHERE next_up_rank IS NOT NULL",
-            fetchStartedAt: fetchStartedAt
-        )
+        await upsertRanked(records, column: "next_up_rank", fetchStartedAt: fetchStartedAt)
     }
 
     func upsertRanked(
         _ records: [MirrorItemRecord],
         column: String,
-        reset: String,
         fetchStartedAt: Date
     ) async -> Bool {
         let millis = Int64((fetchStartedAt.timeIntervalSince1970 * 1000).rounded(.down))
         pendingLocalWrites = pendingLocalWrites.filter { $0.value > Date() }
         let pending = Set(pendingLocalWrites.filter { $0.value > fetchStartedAt }.keys)
         let result = await writeResult { database -> Bool in
-            try database.execute(sql: reset)
+            try MirrorSQL.replaceTempIDs(records.map(\.id), in: "incoming_ranked", database: database)
+            try database.execute(
+                sql: """
+                    UPDATE items SET \(column) = NULL
+                    WHERE \(column) IS NOT NULL AND id NOT IN (SELECT id FROM incoming_ranked)
+                    """
+            )
             var changed = database.changesCount > 0
             for (index, record) in records.enumerated() {
                 if pending.contains(record.id) {
                     // Keep local user data during the pending-write window, but still assign
                     // the server's rank so the item stays in Continue Watching.
                     try database.execute(
-                        sql: "UPDATE items SET \(column) = ? WHERE id = ?",
-                        arguments: [index, record.id]
+                        sql: "UPDATE items SET \(column) = ? WHERE id = ? AND \(column) IS NOT ?",
+                        arguments: [index, record.id, index]
                     )
                     if database.changesCount > 0 { changed = true }
                     continue
@@ -90,10 +85,11 @@ extension MirrorDatabase {
                         dtoRecord: record, resumeRank: record.resumeRank, nextUpRank: index
                     )
                 }
-                if try MirrorSQL.upsert(ranked, updatedAt: millis, skipUnchanged: false, in: database) {
+                if try MirrorSQL.upsert(ranked, updatedAt: millis, skipUnchanged: true, in: database) {
                     changed = true
                 }
             }
+            try database.execute(sql: "DELETE FROM incoming_ranked")
             return changed
         }
         if result == true { emit(.continueWatching) }
@@ -144,25 +140,38 @@ extension MirrorDatabase {
     ) async -> Bool {
         let types = itemTypes ?? []
         let result = await writeResult { database -> Int in
+            try MirrorSQL.replaceTempIDs(ids, in: "prune_keep", database: database)
             var bindings: [(any DatabaseValueConvertible)?] = [libraryID]
             var typeClause = ""
             if !types.isEmpty {
                 typeClause = " AND item_type IN (\(types.map { _ in "?" }.joined(separator: ", ")))"
                 bindings.append(contentsOf: types)
             }
-            let local = try Row.fetchAll(
-                database,
-                sql: "SELECT rowid, id FROM items WHERE library_id = ?" + typeClause,
-                arguments: StatementArguments(bindings)
+            bindings.append(sinceRowID)
+            let pruneSubquery = """
+                SELECT id FROM items
+                WHERE library_id = ?\(typeClause) AND rowid <= ?
+                  AND id NOT IN (SELECT id FROM prune_keep)
+                """
+            let arguments = StatementArguments(bindings)
+            try database.execute(
+                sql: """
+                    DELETE FROM collection_members
+                    WHERE collection_id IN (\(pruneSubquery)) OR item_id IN (\(pruneSubquery))
+                    """,
+                arguments: StatementArguments(bindings + bindings)
             )
-            var deleteIDs: [String] = []
-            for row in local {
-                let rowid: Int64 = row["rowid"]
-                let id: String = row["id"]
-                if ids.contains(id) || rowid > sinceRowID { continue }
-                deleteIDs.append(id)
-            }
-            return try MirrorSQL.deleteItems(deleteIDs, in: database).count
+            try database.execute(
+                sql: """
+                    DELETE FROM items
+                    WHERE library_id = ?\(typeClause) AND rowid <= ?
+                      AND id NOT IN (SELECT id FROM prune_keep)
+                    """,
+                arguments: arguments
+            )
+            let deleted = database.changesCount
+            try database.execute(sql: "DELETE FROM prune_keep")
+            return deleted
         }
         if let removed = result, removed > 0 { emit(.library(libraryID)) }
         return result != nil
@@ -173,10 +182,18 @@ extension MirrorDatabase {
     func addSeenIDs(libraryID: String, itemIDs: [String]) async -> Bool {
         guard !itemIDs.isEmpty else { return true }
         return await write { database in
-            for id in itemIDs {
+            for start in stride(from: 0, to: itemIDs.count, by: 400) {
+                let chunk = Array(itemIDs[start..<min(start + 400, itemIDs.count)])
+                let marks = chunk.map { _ in "(?, ?)" }.joined(separator: ", ")
+                var arguments: [(any DatabaseValueConvertible)?] = []
+                arguments.reserveCapacity(chunk.count * 2)
+                for id in chunk {
+                    arguments.append(libraryID)
+                    arguments.append(id)
+                }
                 try database.execute(
-                    sql: "INSERT OR IGNORE INTO sync_seen (library_id, item_id) VALUES (?, ?)",
-                    arguments: [libraryID, id]
+                    sql: "INSERT OR IGNORE INTO sync_seen (library_id, item_id) VALUES \(marks)",
+                    arguments: StatementArguments(arguments)
                 )
             }
         }
@@ -232,8 +249,8 @@ extension MirrorDatabase {
             let changed = existing != incoming
             if changed {
                 let removed = existing.keys.filter { incoming[$0] == nil }
-                for start in stride(from: 0, to: removed.count, by: 500) {
-                    let chunk = Array(removed[start..<min(start + 500, removed.count)])
+                for start in stride(from: 0, to: removed.count, by: 400) {
+                    let chunk = Array(removed[start..<min(start + 400, removed.count)])
                     let marks = chunk.map { _ in "?" }.joined(separator: ", ")
                     try database.execute(
                         sql: "DELETE FROM collection_members WHERE collection_id = ? AND item_id IN (\(marks))",
@@ -254,6 +271,7 @@ extension MirrorDatabase {
                 sql: """
                     INSERT INTO meta (key, value) VALUES (?, ?)
                     ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    WHERE meta.value IS NOT excluded.value
                     """,
                 arguments: ["boxset_synced_\(collectionID)", "1"]
             )

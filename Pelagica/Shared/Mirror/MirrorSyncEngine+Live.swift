@@ -21,8 +21,9 @@ extension MirrorSyncEngine {
                 includeItemTypes: [.movie, .episode],
                 enableTotalRecordCount: false
             ))).value
+            let encoder = MirrorJSON.makeEncoder()
             let records = (result.items ?? []).enumerated().compactMap { index, item in
-                MirrorItemRecord(dto: item, resumeRank: index)
+                MirrorItemRecord(dto: item, resumeRank: index, encoder: encoder)
             }
             return await database.replaceResume(records, fetchStartedAt: startedAt)
         } catch {
@@ -43,8 +44,9 @@ extension MirrorSyncEngine {
                 enableUserData: true,
                 enableTotalRecordCount: false
             ))).value
+            let encoder = MirrorJSON.makeEncoder()
             let records = (result.items ?? []).enumerated().compactMap { index, item in
-                MirrorItemRecord(dto: item, nextUpRank: index)
+                MirrorItemRecord(dto: item, nextUpRank: index, encoder: encoder)
             }
             return await database.replaceNextUp(records, fetchStartedAt: startedAt)
         } catch {
@@ -137,7 +139,10 @@ extension MirrorSyncEngine {
         do {
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             let items = result.items ?? []
-            let records = items.compactMap { MirrorItemRecord(dto: $0, libraryID: nil) }
+            let encoder = MirrorJSON.makeEncoder()
+            let records = items.compactMap {
+                MirrorItemRecord(dto: $0, libraryID: nil, encoder: encoder)
+            }
             guard await database.upsert(records, fetchStartedAt: fetchStartedAt) else { return nil }
             return BoxSetPage(items: items, total: result.totalRecordCount)
         } catch {

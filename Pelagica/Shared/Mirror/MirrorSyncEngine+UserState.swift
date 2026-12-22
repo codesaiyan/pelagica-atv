@@ -161,8 +161,11 @@ extension MirrorSyncEngine {
             collectionByView: collectionByView
         )
         let probed = await probeUnresolvedLibraries(items: items, views: views, resolved: resolved)
+        let encoder = MirrorJSON.makeEncoder()
         return items.compactMap {
-            makeLiveRecord(for: $0, resolved: probed, collectionByView: collectionByView)
+            makeLiveRecord(
+                for: $0, resolved: probed, collectionByView: collectionByView, encoder: encoder
+            )
         }
     }
 
@@ -256,7 +259,8 @@ extension MirrorSyncEngine {
     private func makeLiveRecord(
         for item: BaseItemDto,
         resolved: [String: String?],
-        collectionByView: [String: CollectionType]
+        collectionByView: [String: CollectionType],
+        encoder: JSONEncoder
     ) -> MirrorItemRecord? {
         guard let id = item.id else { return nil }
         let library: String? = resolved[id] ?? nil
@@ -265,7 +269,9 @@ extension MirrorSyncEngine {
            let root = Self.rootKind(for: collection), item.type == root {
             flattenParent = library
         }
-        return MirrorItemRecord(dto: item, libraryID: library, flattenParentTo: flattenParent)
+        return MirrorItemRecord(
+            dto: item, libraryID: library, flattenParentTo: flattenParent, encoder: encoder
+        )
     }
 
 }

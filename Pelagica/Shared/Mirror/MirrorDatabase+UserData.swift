@@ -104,70 +104,6 @@ nonisolated func writeUserStateChanges(_ request: UserStateWriteRequest, in data
     )
 }
 
-nonisolated func acceptedUserStateRecords(
-    _ request: UserStateWriteRequest,
-    in database: Database
-) throws -> (records: [MirrorItemRecord], before: [String: MirrorUserDataColumns]) {
-    var before: [String: MirrorUserDataColumns] = [:]
-    var accepted: [MirrorItemRecord] = []
-    var seen = Set<String>()
-    for (list, mayInsert) in [(request.dtos, false), (request.resume, true)] {
-        for dto in list {
-            guard let id = dto.id, !id.isEmpty, !request.skip.contains(id), !seen.contains(id) else { continue }
-            let row = try Row.fetchOne(
-                database,
-                sql: """
-                    SELECT updated_at, played, playback_position_ticks, play_count,
-                        is_favorite, unplayed_item_count, last_played_date
-                    FROM items WHERE id = ?
-                    """,
-                arguments: [id]
-            )
-            if let row {
-                let updated: Int64 = row["updated_at"]
-                if updated >= request.sinceMillis { continue }
-                before[id] = MirrorUserDataColumns(row: row)
-            } else if !mayInsert {
-                continue
-            }
-            guard let record = MirrorItemRecord(dto: dto) else { continue }
-            accepted.append(record)
-            seen.insert(id)
-        }
-    }
-    return (accepted, before)
-}
-
-nonisolated func writeAcceptedUserState(
-    _ records: [MirrorItemRecord],
-    before: [String: MirrorUserDataColumns],
-    nowMillis: Int64,
-    in database: Database
-) throws -> [String] {
-    var changed: [String] = []
-    for record in records {
-        let wrote = try MirrorSQL.upsert(record, updatedAt: nowMillis, skipUnchanged: false, in: database)
-        guard wrote else { continue }
-        let after = try Row.fetchOne(
-            database,
-            sql: """
-                SELECT played, playback_position_ticks, play_count, is_favorite,
-                    unplayed_item_count, last_played_date
-                FROM items WHERE id = ?
-                """,
-            arguments: [record.id]
-        )
-        guard let after else { continue }
-        let newColumns = MirrorUserDataColumns(row: after)
-        if let old = before[record.id] {
-            if old != newColumns { changed.append(record.id) }
-        } else {
-            changed.append(record.id)
-        }
-    }
-    return changed
-}
-
 extension MirrorDatabase {
 
     // MARK: - Local user-data writes
@@ -202,74 +138,30 @@ extension MirrorDatabase {
         let sinceMillis = Int64((since.timeIntervalSince1970 * 1000).rounded(.down))
         let result = await writeResult { database -> Bool in
             let nowMillis = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
-            let current = try String.fetchAll(
-                database,
-                sql: "SELECT id FROM items WHERE is_favorite = 1 AND updated_at < ?",
-                arguments: [sinceMillis]
+            try MirrorSQL.replaceTempIDs(ids, in: "favorite_ids", database: database)
+            try database.execute(
+                sql: """
+                    UPDATE items SET is_favorite = 0, updated_at = ?
+                    WHERE is_favorite = 1 AND updated_at < ?
+                      AND id NOT IN (SELECT id FROM favorite_ids)
+                    """,
+                arguments: [nowMillis, sinceMillis]
             )
-            var flipped = false
-            for id in current where !ids.contains(id) {
-                try database.execute(
-                    sql: "UPDATE items SET is_favorite = 0, updated_at = ? WHERE id = ?",
-                    arguments: [nowMillis, id]
-                )
-                flipped = true
-            }
-            for id in ids {
-                try database.execute(
-                    sql: """
-                        UPDATE items SET is_favorite = 1, updated_at = ?
-                        WHERE id = ? AND is_favorite = 0 AND updated_at < ?
-                        """,
-                    arguments: [nowMillis, id, sinceMillis]
-                )
-                if database.changesCount > 0 { flipped = true }
-            }
+            var flipped = database.changesCount > 0
+            try database.execute(
+                sql: """
+                    UPDATE items SET is_favorite = 1, updated_at = ?
+                    WHERE is_favorite = 0 AND updated_at < ?
+                      AND id IN (SELECT id FROM favorite_ids)
+                    """,
+                arguments: [nowMillis, sinceMillis]
+            )
+            if database.changesCount > 0 { flipped = true }
+            try database.execute(sql: "DELETE FROM favorite_ids")
             return flipped
         }
         if result == true { emit(.favorites) }
         return result != nil
-    }
-
-    /// Patches user data from a WebSocket `UserDataChanged` message without touching DTO blobs.
-    func applyUserData(_ updates: [UserItemDataDto]) async -> [String] {
-        guard !updates.isEmpty else { return [] }
-        let nowMillis = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
-        let result = await writeResult { database -> [String] in
-            var touched: [String] = []
-            for data in updates {
-                let rawID = data.itemID ?? data.key
-                guard !rawID.isEmpty else { continue }
-                try database.execute(
-                    sql: """
-                    UPDATE items SET
-                        played = COALESCE(?, played),
-                        playback_position_ticks = COALESCE(?, playback_position_ticks),
-                        play_count = COALESCE(?, play_count),
-                        is_favorite = COALESCE(?, is_favorite),
-                        unplayed_item_count = COALESCE(?, unplayed_item_count),
-                        last_played_date = COALESCE(?, last_played_date),
-                        updated_at = ?
-                    WHERE id = ?
-                    """,
-                    arguments: [
-                        data.isPlayed.map { $0 ? 1 : 0 },
-                        data.playbackPositionTicks,
-                        data.playCount,
-                        data.isFavorite.map { $0 ? 1 : 0 },
-                        data.unplayedItemCount,
-                        data.lastPlayedDate?.timeIntervalSince1970,
-                        nowMillis,
-                        rawID
-                    ]
-                )
-                if database.changesCount > 0 { touched.append(rawID) }
-            }
-            return touched
-        }
-        let touched = result ?? []
-        if !touched.isEmpty { emit(.continueWatching) }
-        return touched
     }
 
     /// Guarded watch-state sweep write. Only existing rows older than `since` change, and

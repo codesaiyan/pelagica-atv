@@ -234,6 +234,7 @@ extension MirrorDatabase {
                 sql: """
                     INSERT INTO meta (key, value) VALUES (?, ?)
                     ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    WHERE meta.value IS NOT excluded.value
                     """,
                 arguments: [key, value]
             )
@@ -292,12 +293,15 @@ extension MirrorDatabase {
         let result = await writeResult { database -> Bool in
             let previous = try MirrorSQL.views(in: database)
             let changed = previous != views
+            guard changed else { return false }
             let incomingIDs = Set(views.map(\.id))
             let removedIDs = previous.map(\.id).filter { !incomingIDs.contains($0) }
+            let previousByID = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0) })
             try database.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS incoming_views (id TEXT PRIMARY KEY)")
             try database.execute(sql: "DELETE FROM incoming_views")
             for view in views {
                 try database.execute(sql: "INSERT INTO incoming_views (id) VALUES (?)", arguments: [view.id])
+                guard previousByID[view.id] != view else { continue }
                 try database.execute(
                     sql: """
                     INSERT INTO views (id, name, collection_type, item_type, sort_index) VALUES (?, ?, ?, ?, ?)

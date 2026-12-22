@@ -20,7 +20,7 @@ nonisolated enum MirrorJSON {
         wholeSeconds.year().month().day().time(includingFractionalSeconds: false)
     ]
 
-    static func encode(_ item: BaseItemDto) throws -> Data {
+    static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         encoder.dateEncodingStrategy = .custom { date, encoder in
@@ -30,10 +30,10 @@ nonisolated enum MirrorJSON {
             var container = encoder.singleValueContainer()
             try container.encode(fractional.format(representable))
         }
-        return try encoder.encode(item)
+        return encoder
     }
 
-    static func decode(_ data: Data) throws -> BaseItemDto {
+    static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -47,6 +47,14 @@ nonisolated enum MirrorJSON {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid Jellyfin date: \(string)")
         }
-        return try decoder.decode(BaseItemDto.self, from: data)
+        return decoder
+    }
+
+    static func encode(_ item: BaseItemDto, using encoder: JSONEncoder? = nil) throws -> Data {
+        try (encoder ?? makeEncoder()).encode(item)
+    }
+
+    static func decode(_ data: Data, using decoder: JSONDecoder? = nil) throws -> BaseItemDto {
+        try (decoder ?? makeDecoder()).decode(BaseItemDto.self, from: data)
     }
 }

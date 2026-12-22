@@ -238,8 +238,11 @@ extension MirrorSyncEngine {
         do {
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             let items = result.items ?? []
+            let encoder = MirrorJSON.makeEncoder()
             let records = items.compactMap { item in
-                MirrorItemRecord(dto: item, libraryID: view.id, flattenParentTo: view.id)
+                MirrorItemRecord(
+                    dto: item, libraryID: view.id, flattenParentTo: view.id, encoder: encoder
+                )
             }
             guard await database.upsert(records, fetchStartedAt: fetchStartedAt) else { return false }
             await database.setMeta("library_home_ready_\(view.id)", String(fetchStartedAt.timeIntervalSince1970))

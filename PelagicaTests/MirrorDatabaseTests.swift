@@ -128,4 +128,65 @@ struct MirrorDatabaseTests {
         let ids = await database.libraryIDs(for: ["movie-1"])
         #expect(ids["movie-1"] == "lib-movies")
     }
+
+    @Test func testUpsertSkipsUnchangedAndDetectsRankChanges() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let movie = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
+        let record = try #require(MirrorItemRecord(dto: movie, libraryID: "lib-movies"))
+        let millis: Int64 = 1_000
+        let inserted = await database.writeResult { database in
+            try MirrorSQL.upsert(record, updatedAt: millis, skipUnchanged: true, in: database)
+        }
+        #expect(inserted == true)
+        let unchanged = await database.writeResult { database in
+            try MirrorSQL.upsert(record, updatedAt: millis + 1, skipUnchanged: true, in: database)
+        }
+        #expect(unchanged == false)
+        let rankChanged = await database.writeResult { database in
+            let ranked = MirrorItemRecord(dtoRecord: record, resumeRank: 0, nextUpRank: nil)
+            return try MirrorSQL.upsert(
+                ranked, updatedAt: millis + 2, skipUnchanged: true, in: database
+            )
+        }
+        #expect(rankChanged == true)
+    }
+
+    @Test func testSetMetaAndReplaceViewsSkipUnchangedWrites() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let beforeMeta = await database.writeResult { database in
+            try Int64.fetchOne(database, sql: "SELECT total_changes()") ?? 0
+        }
+        await database.setMeta("key", "value")
+        let afterInsert = await database.writeResult { database in
+            try Int64.fetchOne(database, sql: "SELECT total_changes()") ?? 0
+        }
+        await database.setMeta("key", "value")
+        let afterSameMeta = await database.writeResult { database in
+            try Int64.fetchOne(database, sql: "SELECT total_changes()") ?? 0
+        }
+        #expect((afterInsert ?? 0) > (beforeMeta ?? 0))
+        #expect(afterSameMeta == afterInsert)
+
+        let movies = MirrorView(
+            id: "lib-movies",
+            name: "Movies",
+            collectionType: "movies",
+            itemType: "CollectionFolder",
+            sortIndex: 0
+        )
+        _ = await database.replaceViews([movies])
+        let afterViews = await database.writeResult { database in
+            try Int64.fetchOne(database, sql: "SELECT total_changes()") ?? 0
+        }
+        let unchanged = await database.replaceViews([movies])
+        let afterSameViews = await database.writeResult { database in
+            try Int64.fetchOne(database, sql: "SELECT total_changes()") ?? 0
+        }
+        #expect(!unchanged)
+        #expect(afterSameViews == afterViews)
+    }
 }

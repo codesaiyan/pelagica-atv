@@ -2,10 +2,11 @@
 
 Audit date: 2026-12-21
 Updated: 2026-12-22
+Rechecked: 2026-12-22 against `3f720b6`
 Scope: `Pelagica/Shared/Mirror/` and the SQLite mirror schema
-Method: static code review
+Method: static code review before and after fixes
 
-This audit covers the mirror schema, indexes, read and write paths, storage choices, and database file lifecycle safety. It does not measure runtime timings. No code changed. UI and player runtime findings live in `docs/runtime-audit.md`.
+This audit covers the mirror schema, indexes, read and write paths, storage choices, and database file lifecycle safety. It does not measure runtime timings. The original audit changed no code; fixes were applied later. UI and player runtime findings live in `docs/runtime-audit.md`.
 
 ## Status
 
@@ -16,19 +17,30 @@ Fixed on 2026-12-22:
 - Finding 3: `MirrorDatabase` counts in-flight calls. `stop` waits for tasks and
   calls before file removal.
 - Finding 4: `setCollectionMembers` skips unchanged lists and writes only the delta.
-- Finding 8: Resume index fixed, `season_id` and `collection_members(item_id)`
+- Finding 8 (partly fixed): Resume index fixed, `season_id` and `collection_members(item_id)`
   indexes added, deferred index check covers every expected name, and old index
   names drop on open. `EXPLAIN QUERY PLAN` runs on a synthetic 5,000 item mirror
   confirmed: grid uses `idx_items_grid`, resume uses `idx_items_resume_rank`,
   box set pages use `idx_collection_members_sorted` as a covering index, and
   `nextEpisode` ranked lookup used `idx_items_series` plus a temp B-tree sort.
   The `idx_items_next_up_series(series_id, next_up_rank, id)` partial index now
-  removes that sort. `localLeafState` still scans the full table (finding 7).
+  removes that sort. Still open: no partial index for TV in-progress episodes,
+  and `played`, `playback_position_ticks` and `location_type` are not in
+  `idx_items_grid`.
 - Finding 9: `PRAGMA optimize` and a passive WAL checkpoint run after sync and
   on stop, only while the app is active.
+- Phase 1 findings 2, 6, 12, 15, 16, 18, 21 and 22 are fixed. The upsert is one
+  guarded statement with `RETURNING`. JSON encoders and decoders are shared per
+  page or query. Batch writes use temp tables or chunked inserts. Unchanged
+  views, metadata and ranks are skipped. `pruneLibrary` deletes in SQL from a
+  temp kept-ID table, and delete chunks use 400 IDs.
 
-Open: findings 2, 6, 7, 10, 11, 12, 13 and 14. Measurements used a synthetic
-mirror; no real Jellyfin library measurements were taken.
+Open: findings 7, 8 (remaining index sub-items), 10, 11, 13, 17, 19 and 20.
+Finding 14 is closed: keep Jellyfin IDs as `TEXT`. Finding 13 is mostly
+current: live WebSocket updates and local writes change only user-data
+columns, but the user-state sweep still rewrites the DTO. Baseline
+measurements came from a copied simulator mirror; no app-level before/after
+timings were recorded.
 
 ## 1. Executive Summary
 
@@ -46,6 +58,8 @@ The largest wins are in four areas:
 Fix those before adding more indexes or filter-specific indexes. Measure first with `EXPLAIN QUERY PLAN` and real library data.
 
 Tables are `meta`, `views`, `items`, `collection_members`, and `sync_seen`. Search is server-only, so FTS5 is not used and not needed.
+
+The 2026-12-22 GRDB recheck adds findings 15-22: per-record JSON coder allocation, user-state sweep round trips, missing `PRAGMA` tuning, no-op view, meta and rank writes, no scene-transition drain before suspension, WAL growth during a long cold sync, residual full-library ID arrays in `pruneLibrary`, and a 1,000-parameter delete chunk.
 
 ## 2. Prioritized Findings
 
@@ -79,6 +93,14 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Optimization Goal:** No file removal while any database call can still run.
 - **Production-Safe Fix:** Track every read and write in one helper on the coordinator, or hold an in-flight counter on the database actor. Make `stop()` wait for that count to reach zero before the lifecycle queue removes files. Keep the existing generation check, so a late result is ignored.
 
+#### 15. Every read and write creates a new JSON encoder or decoder
+
+- **Layer & Category:** Swift / Memory and decoding.
+- **Where:** `MirrorJSON.swift`, `MirrorModels.swift`, `MirrorRows.swift`.
+- **What Happens Under the Hood:** `MirrorItemRecord.init` creates a new `JSONEncoder` for every synced item and encodes the full DTO with sorted keys. `MirrorRows.item` creates a new `JSONDecoder` for every returned row and decodes the full DTO. A 500-item page pays this cost 500 times on write, and a 60-item page pays it 60 times on read.
+- **Optimization Goal:** Lower RAM and CPU on sync and page reads.
+- **Production-Safe Fix:** Create one encoder and decoder per page or query. Keep lightweight projections for rows that only need card fields. Measure before changing the DTO layout.
+
 ### [MEDIUM]
 
 #### 4. `setCollectionMembers` rewrites unchanged members
@@ -111,9 +133,11 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Where:** `MirrorDatabase+UserData.swift` (`localLeafState`).
 - **What Happens Under the Hood:** The user-state sweep runs every 15 minutes. It reads every Movie and Episode row and builds three ID sets in memory. No index covers `item_type IN ('Movie', 'Episode')`. On a large library this is a full table scan plus large sets.
 - **Optimization Goal:** Bounded read and bounded memory per sweep.
-- **Production-Safe Fix:** Add a covering index on `(item_type, id, played, playback_position_ticks)`, or a partial index for leaf rows. Measure memory and time on a real library first. If the result is still large, page the sweep by `id`.
+- **Production-Safe Fix:** Add a covering partial index on `(item_type, id, played, playback_position_ticks)` for Movie and Episode rows, then stream rows with `Row.fetchCursor` instead of `Row.fetchAll`. Measure memory and time on a real library first. If the sets are still large, page the sweep by `id` and compare against temporary server sets.
 
 #### 8. Index mismatch, missing indexes, and deferred index rollout gap
+
+**Status:** Partly fixed. The Resume mismatch, missing `season_id` and `collection_members(item_id)` indexes, deferred-index name check, and `next_up_series` sort are fixed. The TV in-progress partial index and sparse grid filters remain open.
 
 - **Layer & Category:** Database / Indexes.
 - **Where:** `MirrorDatabaseSchema.swift` (immediate and deferred indexes), `MirrorDatabase.swift` (`ensureDeferredIndexes`), `MirrorLibraryPagePlan.swift` (filters and cursors).
@@ -144,7 +168,47 @@ None. Database work already runs off the main thread. Writes use one actor and o
 - **Where:** `MirrorDatabaseSchema.swift`.
 - **What Happens Under the Hood:** Tables accept any column type. Small lookup tables such as `meta`, `views`, `collection_members`, and `sync_seen` still carry a rowid and an extra primary-key index.
 - **Optimization Goal:** Type safety and less storage on small tables.
-- **Production-Safe Fix:** Use `STRICT` for all tables. Use `WITHOUT ROWID` for small lookup tables. Keep rowid on `items`, because the code uses `rowid` for row identity and pagination. Any schema change needs a version bump and a full resync.
+- **Production-Safe Fix:** Use `STRICT` for all tables. Use `WITHOUT ROWID` for small lookup tables. Keep rowid on `items`, because the code uses `rowid` for row identity and pagination. Set `PRAGMA auto_vacuum = INCREMENTAL` before creating tables on a new database and run `PRAGMA incremental_vacuum` in maintenance. Any schema change needs a version bump and a full resync.
+
+#### 16. User-state sweep runs SELECT, upsert and SELECT for each record
+
+- **Layer & Category:** Database / Query planning and write amplification.
+- **Where:** `MirrorDatabase+UserData.swift` (`acceptedUserStateRecords`, `writeAcceptedUserState`).
+- **What Happens Under the Hood:** The sweep reads each incoming DTO's row one at a time, runs one upsert per accepted record, then reads the row again to compare user-data columns. Large drift sets create many round trips and statements.
+- **Optimization Goal:** Lower query time and write amplification during user-state sync.
+- **Production-Safe Fix:** Load incoming IDs into a temp table, fetch existing rows in one query, upsert in batches, and use `RETURNING` for changed columns. Use `cachedStatement` for any repeated fixed SQL.
+
+#### 17. `prepareDatabase` lacks common SQLite tuning
+
+- **Layer & Category:** GRDB config and lifecycle.
+- **Where:** `MirrorDatabase.swift` (`open`).
+- **What Happens Under the Hood:** `prepareDatabase` sets only `mmap_size` for read-only connections. SQLite uses default cache size, temp storage and synchronous settings. Large sorts and temporary tables may use disk. The writer may do more sync work than needed for a disposable cache.
+- **Optimization Goal:** Lower query latency and RAM spikes.
+- **Production-Safe Fix:** Set `PRAGMA temp_store = MEMORY`, a measured `PRAGMA cache_size` (start with `-8000`), and `PRAGMA synchronous = NORMAL` for WAL. Measure on a real device. No foreign key constraints exist, so `foreignKeysEnabled` has no effect until foreign keys are added.
+
+#### 18. Unchanged views, metadata and ranks are still written
+
+- **Layer & Category:** Sync / Unnecessary work.
+- **Where:** `MirrorDatabase.swift` (`replaceViews`, `setMeta`), `MirrorDatabase+Writes.swift` (`setCollectionMembers`, `upsertRanked`).
+- **What Happens Under the Hood:** `replaceViews` upserts every view row even when `previous == views`. `setCollectionMembers` always writes the `boxset_synced` meta row. `upsertRanked` resets all ranks and rewrites every record with `skipUnchanged: false`. `setMeta` always writes. These writes grow the WAL and can bump change revisions without new data.
+- **Optimization Goal:** Lower disk writes and UI refresh noise.
+- **Production-Safe Fix:** Skip the view upsert loop when `changed` is false. Write the box-set meta row only when members changed. Compare old and new ranks and update only changed rows. Make `setMeta` a no-op when the stored value already matches.
+
+#### 19. `pauseSync` does not wait for in-flight writes before suspension
+
+- **Layer & Category:** GRDB config and lifecycle.
+- **Where:** `MirrorCoordinator.swift` (`pauseSync`), `MainView.swift` (`scenePhase`).
+- **What Happens Under the Hood:** `MainView` calls `pauseSync()` when the scene leaves active. `pauseSync` cancels tasks but does not wait for an active write transaction or maintenance call. If tvOS suspends the app during that write, the app can be stopped with an open SQLite file lock (`0xdead10cc`). Short transactions and `stop()` waiting on idle reduce the risk, but the risk remains.
+- **Optimization Goal:** Prevent background suspension crashes.
+- **Production-Safe Fix:** Drain the sync task and wait for database idle during scene deactivation. If the drain can take time, wrap it in a background task assertion. A UIKit exception in `AGENTS.md` is needed for that assertion.
+
+#### 20. WAL can grow during a long cold sync
+
+- **Layer & Category:** GRDB config and lifecycle.
+- **Where:** `MirrorCoordinator.swift` (`runSync`), `MirrorDatabase.swift` (`runMaintenance`).
+- **What Happens Under the Hood:** A passive checkpoint and `PRAGMA optimize` run only after a full sync finishes or when stopping. A cold sync with many slices can grow the WAL for a long time before that checkpoint runs.
+- **Optimization Goal:** Bound disk use during cold sync.
+- **Production-Safe Fix:** Set `PRAGMA journal_size_limit = 8388608` and run a passive checkpoint between cold slices or when the WAL grows past a threshold. Do not checkpoint inside a write transaction.
 
 ### [LOW]
 
@@ -168,17 +232,35 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 - **Layer & Category:** Database / Storage.
 - **Where:** `MirrorModels.swift`, `MirrorRows.swift`.
-- **What Happens Under the Hood:** The JSON `dto` repeats `name`, `sort_name`, `overview`, `path`, image tags, and more. It is likely the largest storage and write cost. A user-data-only change can still rewrite the DTO.
+- **What Happens Under the Hood:** The JSON `dto` repeats `name`, `sort_name`, `overview`, `path`, image tags, and more. It is likely the largest storage and write cost. The user-state sweep still rewrites the DTO. Live WebSocket updates and local writes change only user-data columns.
 - **Optimization Goal:** Less storage and less write cost.
 - **Production-Safe Fix:** Do not rewrite the DTO for user-data-only changes. Consider moving rarely used fields to a sidecar `item_details` table or trimming unused fields. Measure file size and write time first.
 
 #### 14. ID fields stay as `TEXT`
 
+**Status:** Closed. Keep `TEXT`. Do not add internal integer keys.
+
 - **Layer & Category:** Database / Key design.
 - **Where:** All mirror tables.
 - **What Happens Under the Hood:** Jellyfin IDs are 32-character hex GUIDs, which are 128-bit values. SQLite `INTEGER` is signed 64-bit, and `BIGINT` uses the same storage. A 128-bit ID cannot fit without truncation or hashing.
-- **Optimization Goal:** Keep IDs correct while making joins cheap if measurements show string keys are slow.
-- **Production-Safe Fix:** Keep the Jellyfin ID fields as `TEXT`. If integer joins are needed later, add an internal integer key and keep the external ID in a unique `jellyfin_id TEXT` column. Map server IDs at the API boundary. This is a schema redesign, not a type change.
+- **Optimization Goal:** Keep IDs correct without a schema redesign.
+- **Production-Safe Fix:** Keep the Jellyfin ID fields as `TEXT`. No change.
+
+#### 21. `pruneLibrary` builds full-library ID arrays in Swift
+
+- **Layer & Category:** Database / Memory and pagination.
+- **Where:** `MirrorDatabase+Writes.swift` (`pruneLibrary`).
+- **What Happens Under the Hood:** `pruneLibrary` reads `rowid, id` for every row in a library into a Swift array, then builds a delete-ID array for `deleteItems`. The DTO is no longer loaded, so the old large read is fixed. Huge libraries still create large ID arrays.
+- **Optimization Goal:** Lower RAM spikes during prune.
+- **Production-Safe Fix:** Load kept IDs into a temp table and delete in SQL, or stream rows with a cursor and delete in batches.
+
+#### 22. `deleteItems` can bind up to 1,000 parameters per chunk
+
+- **Layer & Category:** Database / Query bounds.
+- **Where:** `MirrorDatabaseSQL.swift` (`deleteItems`).
+- **What Happens Under the Hood:** `deleteItems` chunks IDs by 500, then binds the same list twice in the `collection_members` delete. Modern SQLite allows far more than 999 parameters, but older SQLite builds can fail.
+- **Optimization Goal:** Avoid query build failures on older SQLite.
+- **Production-Safe Fix:** Use chunk size 400, or delete through a temp table.
 
 ## Index review
 
@@ -190,31 +272,89 @@ Good matches:
 - `idx_items_latest` matches the Home latest row.
 - `idx_items_browse` and `idx_items_series` match parent and child lookups.
 
-See finding 8 for the Resume mismatch, the missing `season_id` and `collection_members` indexes, the deferred-index rollout gap, and write cost.
+See finding 8 for the remaining TV in-progress partial index and sparse grid filters.
 
 ## Search and FTS5
 
 Search is server-only. The old FTS table is dropped on open, and the schema does not need FTS5. Keep it that way unless offline search is added later.
 
-## Suggested order
+## Implementation Plan
 
-1. Fix DTO reads in prune, delete and view replace. Fix `removeItems`, then `setCollectionMembers`.
-2. Close the file-lifecycle gap in `stop`, `delete`, and `clearCache`.
-3. Add the background guard, `PRAGMA optimize`, and the passive checkpoint.
-4. Fix the Resume index mismatch and add the `season_id` and `collection_members` indexes. Fix the deferred-index check. Then test the `nextEpisode` `(series_id, next_up_rank)` partial index with `EXPLAIN QUERY PLAN`.
-5. Change `upsert` and favorite updates only after measuring with `EXPLAIN QUERY PLAN` and real library data.
-6. Add a covering index for `localLeafState`, or page the sweep if measurements show it is slow.
-7. Change `STRICT`, `WITHOUT ROWID`, and the DTO layout in one schema version bump, with a planned resync.
+The work is split into 5 phases. Make one commit per phase. Run focused tests and SwiftLint before each commit. Finding 14 is closed: ID columns stay `TEXT`, and no phase adds integer keys.
 
-UI, player, and background sync lifecycle findings are outside this database audit. See `docs/runtime-audit.md`.
+### Phase 1: Baseline and safe write-path fixes
+
+**Status:** Done on 2026-12-22.
+
+- Copy a real profile mirror for diagnostics. If none exists, use a large test database and say so.
+- Record `EXPLAIN QUERY PLAN`, timings, DB size, DTO size, WAL size, page count and freelist count.
+- Run the existing mirror tests as the baseline.
+- Finding 15: make one JSON encoder and decoder per page or query.
+- Finding 2: replace the SELECT plus UPSERT with one guarded UPSERT and `RETURNING`.
+- Findings 6, 12 and 16: batch favorites, `sync_seen`, user-data events and user-state sweep writes. Use temp tables, chunked inserts and `cachedStatement` where useful.
+- Findings 18, 21 and 22: skip unchanged views, metadata and ranks; make `pruneLibrary` use a temp table or cursor; lower delete chunks to 400.
+- Add focused tests for changed, unchanged, stale, empty and large-batch cases.
+- Measure before and after. Keep a fix only if it helps or is neutral.
+
+Baseline from a copied simulator mirror (schema v3): 7,143 items, 47 views,
+11,027 collection members, 214 meta keys, 42,213,376 bytes DB, 263,712 bytes
+WAL before copy, 10,306 pages of 4,096 bytes, 76 freelist pages, and
+27,239,171 bytes of DTO blobs. `journal_mode=wal`, `synchronous=1`. Existing
+mirror tests: 27 passed. `EXPLAIN QUERY PLAN` showed favorites scans
+`idx_items_favorite`, `sync_seen` uses its covering autoindex, prune scans
+`idx_items_grid`, and `localLeafState` full-scans `items`.
+
+Phase 1 verification: 35 tests in 7 mirror suites pass, SwiftLint reports 0
+violations on the changed files, and the app builds, installs and launches on
+the booted simulator. No schema change, so DB size is unchanged. No app-level
+before/after timing was recorded; measure it in Phase 5.
+
+### Phase 2: Index and query fixes
+
+- Finding 7: add the covering partial index for Movie and Episode rows. Stream `localLeafState` with `fetchCursor`.
+- Finding 8: add the TV in-progress partial index and sparse grid index only if the real plan shows a scan win.
+- Add new deferred index names to `deferredIndexNames`, so existing v3 mirrors pick them up.
+- Finding 11: change box-set paging from `OFFSET` to a keyset cursor. Update callers and tests, including first page, middle page and end page.
+- Check write cost from extra indexes after each full sync.
+
+### Phase 3: Config, WAL and lifecycle
+
+- Finding 17: set `temp_store`, `cache_size` and `synchronous` in `prepareDatabase`. Measure cache size on a simulator or device.
+- Finding 20: add `journal_size_limit` and a passive checkpoint between cold slices or over a WAL threshold. Never checkpoint inside a write transaction.
+- Finding 19: add a `pauseSyncAndDrain()` path that waits for tasks and `waitUntilIdle()`. Use a background task assertion if the drain can be slow. This needs UIKit approval and an `AGENTS.md` exception. If not approved, document the remaining risk.
+
+### Phase 4: Schema version bump
+
+- Do this once, after all schema decisions are made, because a version bump deletes and resyncs every mirror.
+- Findings 10 and 13: add `STRICT` to all tables, `WITHOUT ROWID` to `meta`, `views`, `collection_members` and `sync_seen`, and `auto_vacuum = INCREMENTAL`. Run `incremental_vacuum` in maintenance.
+- Keep all Jellyfin ID columns as `TEXT` (finding 14).
+- Decide the DTO layout before the bump: keep the BLOB, trim fields, or move detail fields to a sidecar table. Use measurements from Phase 1.
+- Add schema tests: open a v3 file, verify the resync path, verify pragmas, verify all indexes, and verify a fresh database.
+
+### Phase 5: Final verification
+
+- Run all mirror database, sync, user-state and coordinator tests.
+- Run SwiftLint on changed files.
+- Build, install and launch on the booted simulator.
+- Run one full resync and one favorites sync. Compare size, WAL, memory and timings against Phase 1.
+- Update `docs/mirror-database-audit.md`: mark fixed findings, record measurements and note any open decisions.
+
+### Blockers
+
+- Phase 1 can start without real library data. Keep changes small and testable.
+- Phase 2 index choices and schema decisions need real measurements first.
+- Finding 19 needs a product decision about UIKit use.
+- Finding 14 is closed: keep `TEXT` IDs.
+
+UI, player and background sync lifecycle findings are outside this database audit. See `docs/runtime-audit.md`.
 
 ## Verification gaps
 
 - No real Jellyfin library measurements were taken.
-- No `EXPLAIN QUERY PLAN` output was checked.
+- Only synthetic 5,000 item mirror `EXPLAIN QUERY PLAN` output was checked.
 - No runtime profiling of mirror operations was done.
 - No simulator or device test of mirror flows was run.
-- No code changed.
+- Fixes were applied after the original audit; this recheck is static only.
 
 ## 3. Diagnostic & Profiling Snippet (If Telemetry is Missing)
 

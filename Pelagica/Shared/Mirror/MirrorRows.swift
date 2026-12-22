@@ -8,9 +8,9 @@ import GRDB
 import JellyfinAPI
 
 nonisolated enum MirrorRows {
-    static func item(_ row: Row) -> BaseItemDto? {
+    static func item(_ row: Row, decoder: JSONDecoder? = nil) -> BaseItemDto? {
         let data: Data = row["dto"]
-        guard let decoded = try? MirrorJSON.decode(data) else { return nil }
+        guard let decoded = try? MirrorJSON.decode(data, using: decoder) else { return nil }
         let rowID: String? = row["id"]
         let id = rowID ?? decoded.id ?? ""
         let existingUserData = decoded.userData

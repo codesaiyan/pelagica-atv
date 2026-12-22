@@ -53,10 +53,11 @@ nonisolated struct MirrorItemRecord: Sendable {
         libraryID: String? = nil,
         flattenParentTo: String? = nil,
         resumeRank: Int? = nil,
-        nextUpRank: Int? = nil
+        nextUpRank: Int? = nil,
+        encoder: JSONEncoder? = nil
     ) {
         guard let itemID = item.id, !itemID.isEmpty else { return nil }
-        guard let encoded = try? MirrorJSON.encode(item) else { return nil }
+        guard let encoded = try? MirrorJSON.encode(item, using: encoder) else { return nil }
 
         id = itemID
         dto = encoded

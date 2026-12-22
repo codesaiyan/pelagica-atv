@@ -15,9 +15,12 @@ extension MirrorSyncEngine {
         setup: LibrarySliceSetup,
         fetchStartedAt: Date
     ) async -> Bool {
+        let encoder = MirrorJSON.makeEncoder()
         let records = items.compactMap { item in
             let flatten = item.type == setup.rootKind ? viewID : nil
-            return MirrorItemRecord(dto: item, libraryID: viewID, flattenParentTo: flatten)
+            return MirrorItemRecord(
+                dto: item, libraryID: viewID, flattenParentTo: flatten, encoder: encoder
+            )
         }
         guard await database.upsert(records, fetchStartedAt: fetchStartedAt) else { return false }
         return await database.addSeenIDs(libraryID: viewID, itemIDs: records.map(\.id))
@@ -118,9 +121,12 @@ extension MirrorSyncEngine {
             }
             guard !Task.isCancelled else { return false }
             let items = result.items ?? []
+            let encoder = MirrorJSON.makeEncoder()
             let records = items.compactMap { item in
                 let flatten = item.type == rootKind ? view.id : nil
-                return MirrorItemRecord(dto: item, libraryID: view.id, flattenParentTo: flatten)
+                return MirrorItemRecord(
+                    dto: item, libraryID: view.id, flattenParentTo: flatten, encoder: encoder
+                )
             }
             guard await database.upsert(records, fetchStartedAt: startedAt) else { return false }
             seen.formUnion(records.map(\.id))
@@ -223,7 +229,8 @@ extension MirrorSyncEngine {
             do {
                 let result = try await client.send(Paths.getItems(parameters: parameters)).value
                 let items = result.items ?? []
-                let records = items.compactMap { MirrorItemRecord(dto: $0) }
+                let encoder = MirrorJSON.makeEncoder()
+                let records = items.compactMap { MirrorItemRecord(dto: $0, encoder: encoder) }
                 guard await database.upsert(records, fetchStartedAt: startedAt) else { return }
                 favoriteIDs.formUnion(records.map(\.id))
                 if items.count < Self.pageSize {
