@@ -10,7 +10,7 @@ import SwiftUI
 /// Track panel and transport bar stacked above the bottom edge of the player.
 struct PlayerTransportStackView: View {
     let controller: PlayerEngineController
-    let trickplay: TrickplayProvider?
+    let scrubPreview: ScrubPreviewProvider
     let controlsVisible: Bool
     let scan: SeekScan?
     let pressBurst: PlayerTransportReadout.PressBurst?
@@ -53,7 +53,7 @@ struct PlayerTransportStackView: View {
             }
             PlayerControlsTransportBarView(
                 controller: controller,
-                trickplay: trickplay,
+                scrubPreview: scrubPreview,
                 controlsVisible: controlsVisible,
                 scan: scan,
                 pressBurst: pressBurst,

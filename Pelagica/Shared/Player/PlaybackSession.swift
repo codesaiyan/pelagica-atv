@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import AetherEngine
 import Foundation
 import Get
 import JellyfinAPI
@@ -30,7 +31,9 @@ final class PlaybackSession {
     var outroRange: ClosedRange<TimeInterval>?
     var recapRange: ClosedRange<TimeInterval>?
     var commercialRanges: [ClosedRange<TimeInterval>] = []
-    var trickplay: TrickplayProvider?
+    let scrubPreview = ScrubPreviewProvider()
+    @ObservationIgnored var frameExtractor: FrameExtractor?
+    @ObservationIgnored var isScrubPreviewActive = false
     var currentMediaSourceID: String?
 
     let initialItemID: String?
@@ -153,6 +156,7 @@ final class PlaybackSession {
         controller.onPlaybackFailed = { [weak self] in self?.handlePlaybackFailed() }
         controller.onRestart = { [weak self] in self?.reportRestart() }
         controller.onTimeTick = { [weak self] in self?.handleTimeTick($0) }
+        controller.onScrubPreviewPosition = { [weak self] in self?.handleScrubPreviewPosition($0) }
     }
 
     var client: JellyfinClient? { appState?.client }
@@ -169,6 +173,7 @@ final class PlaybackSession {
         outroRange = nil
         recapRange = nil
         commercialRanges = []
+        resetScrubPreview()
         lastReportedSeconds = 0
         resetNextEpisodeForLoad()
         selectedSubtitleStreamIndex = nil
@@ -199,6 +204,8 @@ final class PlaybackSession {
         subtitleSearchVisible = false
         subtitleDeleteState = .hidden
         endNextEpisode()
+        controller.onScrubPreviewPosition = nil
+        resetScrubPreview()
         appState?.remoteControl.unregister(self)
         reportStopped(seconds: controller.currentSeconds)
         controller.stop()

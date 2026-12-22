@@ -193,6 +193,13 @@ nonisolated enum Strings {
         static let large = "Large"
         static let medium = "Medium"
         static let openSourceLicensesTitle = "Open Source Licenses"
+        static let playback = "Playback"
+        static let scrubPreview = "Scrub Preview"
+        static let scrubPreviewSubtitle = "Show a thumbnail of the frame while scrubbing"
+        static let serverTrickplay = "Server Trickplay Images"
+        static let serverTrickplaySubtitle =
+            "Use the server's pre-generated scrub thumbnails when available. " +
+            "Otherwise decode the frames on this device."
         static func pelagicaLicenseNotice(_ license: Any, _ url: Any) -> String {
             "Pelagica is free software licensed under the \(license). Source code: \(url)"
         }

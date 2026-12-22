@@ -166,7 +166,7 @@ struct SecondarySubtitleTests {
             subtitleDeleteState: .hidden,
             introRange: nil,
             outroRange: nil,
-            trickplay: nil,
+            scrubPreview: ScrubPreviewProvider(),
             playbackInfo: nil,
             nextEpisode: nil,
             nextEpisodeCountdownProgress: nil,

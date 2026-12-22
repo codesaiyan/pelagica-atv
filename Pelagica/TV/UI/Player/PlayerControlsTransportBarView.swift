@@ -10,7 +10,7 @@ import SwiftUI
 /// Sodalite-style transport: a trailing row of chips, then the timeline and the time row.
 struct PlayerControlsTransportBarView: View {
     let controller: PlayerEngineController
-    let trickplay: TrickplayProvider?
+    let scrubPreview: ScrubPreviewProvider
     let controlsVisible: Bool
     let scan: SeekScan?
     let pressBurst: PlayerTransportReadout.PressBurst?
@@ -46,7 +46,7 @@ struct PlayerControlsTransportBarView: View {
             if controlsVisible, let scrubSeconds = controller.clock.scrubSeconds {
                 PlayerScrubPreviewArea(
                     seconds: scrubSeconds,
-                    trickplay: trickplay,
+                    preview: scrubPreview,
                     progress: ScrubberBar.fraction(
                         of: scrubSeconds,
                         duration: controller.clock.durationSeconds

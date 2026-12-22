@@ -53,6 +53,7 @@ final class AppState {
 
     let keychain = KeychainStore()
     let defaults = UserDefaults.standard
+    let playbackPreferences = PlaybackPreferences()
 
     enum DefaultsKey {
         static let profiles = "pelagica.profiles"

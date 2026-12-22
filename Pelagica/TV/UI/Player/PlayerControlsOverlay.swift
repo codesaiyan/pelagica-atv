@@ -28,7 +28,7 @@ struct PlayerControlsOverlay: View {
     let outroRange: ClosedRange<TimeInterval>?
     var recapRange: ClosedRange<TimeInterval>?
     var commercialRanges: [ClosedRange<TimeInterval>] = []
-    let trickplay: TrickplayProvider?
+    let scrubPreview: ScrubPreviewProvider
     let playbackInfo: PlaybackInfoDetails?
     let nextEpisode: NextEpisodePrompt?
     let nextEpisodeCountdownProgress: Double?
@@ -83,7 +83,7 @@ struct PlayerControlsOverlay: View {
 
             PlayerTransportStackView(
                 controller: controller,
-                trickplay: trickplay,
+                scrubPreview: scrubPreview,
                 controlsVisible: controlsVisible,
                 scan: scan,
                 pressBurst: burst,

@@ -3,47 +3,18 @@
 //  Pelagica
 //
 
-import JellyfinAPI
-import SwiftUI
+import CoreGraphics
 
-/// Trickplay thumbnail shown above the timeline while scrubbing, in the tvOS system player style.
-struct ScrubPreview: View {
-    let seconds: TimeInterval
-    let trickplay: TrickplayProvider?
-
-    @State private var image: CGImage?
-
+/// Layout math for the scrub preview card.
+nonisolated enum ScrubPreview {
     static let cardWidth: CGFloat = 320
-    private static let cornerRadius: CGFloat = 10
 
-    var body: some View {
-        Group {
-            if let trickplay {
-                let size = Self.previewSize(
-                    thumbnailWidth: trickplay.thumbnailWidth,
-                    thumbnailHeight: trickplay.thumbnailHeight
-                )
-                ZStack {
-                    Color.black
-                    if let image {
-                        Image(decorative: image, scale: 1)
-                            .resizable().scaledToFill()
-                    }
-                }
-                .frame(width: size.width, height: size.height)
-                .clipShape(.rect(cornerRadius: Self.cornerRadius))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Self.cornerRadius)
-                        .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
-            }
-        }
-        .task(id: trickplay?.thumbnailIndex(at: seconds)) {
-            guard let trickplay else { return }
-            let loaded = await trickplay.thumbnail(at: trickplay.thumbnailIndex(at: seconds))
-            if !Task.isCancelled, let loaded { image = loaded }
-        }
+    /// Preview height at the fixed card width from the frame's own aspect, so a 4:3 frame stays
+    /// 4:3 instead of stretching to 16:9. Clamped; degenerate frames use 16:9.
+    static func previewImageHeight(for image: CGImage) -> CGFloat {
+        guard image.width > 0, image.height > 0 else { return cardWidth * 9 / 16 }
+        let height = cardWidth * CGFloat(image.height) / CGFloat(image.width)
+        return min(max(height, cardWidth * 9 / 21), cardWidth)
     }
 
     static func previewSize(thumbnailWidth: Int, thumbnailHeight: Int) -> CGSize {

@@ -26,6 +26,9 @@ nonisolated enum HTTPCaching {
         return config
     }()
 
+    /// One session for trickplay sprite downloads, so the prefetch reuses connections and cache entries.
+    static let session: URLSession = URLSession(configuration: sessionConfiguration)
+
     /// Bytes the disk stores hold, for the Settings row. The image cache reads disk metadata,
     /// so this runs off the main actor.
     @concurrent nonisolated static func diskUsage() async -> Int {

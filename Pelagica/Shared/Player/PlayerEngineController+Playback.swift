@@ -23,6 +23,7 @@ extension PlayerEngineController {
         didApplyInitialTracks = false
         didReachEnd = false
         hasStartedPlayback = false
+        if clock.scrubSeconds != nil { onScrubPreviewPosition?(nil) }
         clock.scrubSeconds = nil
         durationSeconds = knownDurationSeconds ?? 0
         currentSeconds = startSeconds
@@ -112,16 +113,19 @@ extension PlayerEngineController {
     /// Moves the scrub position to an absolute time without touching playback; call `commitScrub()` to seek there
     func scrub(to seconds: TimeInterval) {
         clock.scrubSeconds = PlaybackScrubPolicy.seekTarget(seconds: seconds, duration: durationSeconds)
+        onScrubPreviewPosition?(clock.scrubSeconds)
     }
 
     func commitScrub() {
         guard let target = clock.scrubSeconds else { return }
         clock.scrubSeconds = nil
+        onScrubPreviewPosition?(nil)
         seek(to: target)
     }
 
     func cancelScrub() {
         clock.scrubSeconds = nil
+        onScrubPreviewPosition?(nil)
     }
 
     // MARK: Tracks

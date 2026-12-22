@@ -74,7 +74,7 @@ struct VideoPlayerView: View {
                     outroRange: session.outroRange,
                     recapRange: session.recapRange,
                     commercialRanges: session.commercialRanges,
-                    trickplay: session.trickplay,
+                    scrubPreview: session.scrubPreview,
                     playbackInfo: session.playbackInfo,
                     nextEpisode: session.activeNextEpisodePrompt,
                     nextEpisodeCountdownProgress: session.nextEpisodeCountdownProgress,

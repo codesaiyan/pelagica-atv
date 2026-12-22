@@ -36,6 +36,8 @@ final class PlayerEngineController {
     var onPlaybackEnded: (() -> Void)?
     var onPlaybackFailed: (() -> Void)?
     var onRestart: (() -> Void)?
+    /// The scrub position, or nil when the scrub ends.
+    var onScrubPreviewPosition: ((TimeInterval?) -> Void)?
     /// True once playback reached the playing state for the loaded item.
     var hasStartedPlayback = false
 

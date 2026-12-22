@@ -242,6 +242,9 @@ extension PlaybackSession {
             selectedSubtitleStreamIndex = nil
         }
 
+        if let client {
+            configureScrubPreview(mediaSource: mediaSource, sourceID: sourceID, client: client)
+        }
         controller.load(
             url: descriptor.url,
             startSeconds: Double(context.ticks) / 10_000_000,
@@ -357,20 +360,6 @@ extension PlaybackSession {
                 .compactMap(range)
         } catch {
         }
-    }
-
-    /// Call from `.task(id: currentMediaSourceID)`.
-    func loadTrickplay() async {
-        trickplay = nil
-        guard let client, let itemID = currentItem.id, let mediaSourceID = currentMediaSourceID else { return }
-        var source = currentItem
-        if source.trickplay == nil {
-            let request = Paths.getItem(itemID: itemID, userID: userID)
-            guard let fetched = try? await client.send(request).value else { return }
-            source = fetched
-        }
-        guard !Task.isCancelled else { return }
-        trickplay = TrickplayProvider(item: source, mediaSourceID: mediaSourceID, client: client)
     }
 
     func loadNowPlayingArtwork() async {

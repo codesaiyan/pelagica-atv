@@ -28,6 +28,10 @@ struct SettingsContent: View {
                         SubtitleStyleSettings()
                     }
 
+                    SettingsSection(title: Strings.Settings.playback) {
+                        SettingsPlaybackSection()
+                    }
+
                     SettingsSection(title: Strings.Sidebar.appIcon) {
                         HStack(spacing: LayoutSpacing.large) {
                             ForEach(icons) { icon in
