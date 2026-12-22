@@ -139,15 +139,39 @@ extension PlayerControlsOverlay {
         case .subtitles:
             var options: [TrackOption] = []
             if showsSecondaryHeader {
-                options.append(TrackOption(kind: .secondaryHeader, title: secondaryMenuLabel))
+                options.append(TrackOption(
+                    kind: .secondaryHeader,
+                    title: secondaryMenuLabel,
+                    isPinnedHeader: true,
+                    separatorBelow: true
+                ))
             }
             options.append(TrackOption(streamIndex: nil, title: Strings.Player.off))
-            options += subtitleStreams.map {
-                TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.subtitleTitle(for: $0))
+            options += subtitleStreams.map { stream in
+                let isExternal = stream.isExternal == true
+                return TrackOption(
+                    kind: .track(stream.index),
+                    title: PlayerTrackLabels.subtitleTitle(for: stream),
+                    hint: isExternal ? Strings.Player.subtitleDeleteHint : nil,
+                    isExternal: isExternal
+                )
+            }
+            if supportsSubtitleSearch {
+                options.append(TrackOption(
+                    kind: .searchOnline,
+                    title: Strings.Player.subtitleSearchOnline,
+                    isPinnedFooter: true,
+                    separatorAbove: true
+                ))
             }
             return options
         case .secondarySubtitles:
-            return [TrackOption(kind: .back, title: Strings.Common.back)]
+            return [TrackOption(
+                kind: .back,
+                title: Strings.Common.back,
+                isPinnedHeader: true,
+                separatorBelow: true
+            )]
                 + [TrackOption(streamIndex: nil, title: Strings.Player.off)]
                 + secondarySubtitleCandidates.map {
                     TrackOption(streamIndex: $0.index, title: PlayerTrackLabels.subtitleTitle(for: $0))
@@ -214,7 +238,7 @@ extension PlayerControlsOverlay {
             ),
             skip: activeSkipSegment != nil,
             audio: audioStreams.count > 1,
-            subtitles: !subtitleStreams.isEmpty,
+            subtitles: supportsSubtitleSearch || !subtitleStreams.isEmpty,
             playbackInfo: playbackInfo != nil
         )
     }
@@ -227,25 +251,92 @@ extension PlayerControlsOverlay {
             }
             closePanel(panel)
         case .subtitles:
-            switch option.kind {
-            case .secondaryHeader:
-                openSecondaryPanel()
-            case .track:
-                onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
-                closePanel(panel)
-            case .back:
-                break
-            }
+            selectSubtitleOption(option, in: panel)
         case .secondarySubtitles:
-            switch option.kind {
-            case .back:
-                returnToSubtitlePanel()
-            case .track:
-                onSelectSecondarySubtitle(secondarySubtitleCandidates.first { $0.index == option.streamIndex })
-                closePanel(panel)
-            case .secondaryHeader:
-                break
-            }
+            selectSecondaryOption(option, in: panel)
+        }
+    }
+
+    private func selectSubtitleOption(_ option: TrackOption, in panel: TrackPanel) {
+        switch option.kind {
+        case .secondaryHeader:
+            openSecondaryPanel()
+        case .searchOnline:
+            // The search overlay takes focus itself; don't send focus back to the chip first.
+            openPanel = nil
+            onPresentSubtitleSearch()
+        case .track:
+            onSelectSubtitle(subtitleStreams.first { $0.index == option.streamIndex })
+            closePanel(panel)
+        case .back:
+            break
+        }
+    }
+
+    private func selectSecondaryOption(_ option: TrackOption, in panel: TrackPanel) {
+        switch option.kind {
+        case .back:
+            returnToSubtitlePanel()
+        case .track:
+            onSelectSecondarySubtitle(secondarySubtitleCandidates.first { $0.index == option.streamIndex })
+            closePanel(panel)
+        case .secondaryHeader, .searchOnline:
+            break
+        }
+    }
+
+    func handleSubtitleSearchVisibilityChange(_ visible: Bool) {
+        if visible {
+            let index = SubtitleSearchLanguages.index(of: subtitleSearchLanguage)
+            Task { @MainActor in focusedField = .searchLanguage(index) }
+        } else {
+            restoreFocusAfterOverlay()
+        }
+    }
+
+    func handleSubtitleDeleteStateChange(_ state: PlaybackSession.SubtitleDeleteState) {
+        switch state {
+        case .confirm:
+            Task { @MainActor in focusedField = .deleteCancel }
+        case .error:
+            Task { @MainActor in focusedField = .deleteDismiss }
+        case .deleting:
+            focusedField = nil
+        case .hidden:
+            if !subtitleSearchVisible { restoreFocusAfterOverlay() }
+        }
+    }
+
+    /// Hold on an external subtitle row asks to delete it and closes the menu.
+    func requestSubtitleDeletion(_ option: TrackOption) {
+        guard option.isExternal, let index = option.streamIndex else { return }
+        openPanel = nil
+        onRequestSubtitleDelete(index)
+    }
+
+    var isSubtitleDeletePromptVisible: Bool {
+        if case .hidden = subtitleDeleteState { return false }
+        return true
+    }
+
+    static func isSubtitleSearchField(_ field: Field?) -> Bool {
+        switch field {
+        case .searchLanguage, .searchResult, .searchRetry: true
+        default: false
+        }
+    }
+
+    static func isSubtitleDeleteField(_ field: Field?) -> Bool {
+        switch field {
+        case .deleteCancel, .deleteDelete, .deleteDismiss: true
+        default: false
+        }
+    }
+
+    func restoreFocusAfterOverlay() {
+        let fallback = Self.focusFallback(preferred: .subtitles, visibility: chipVisibility())
+        Task { @MainActor in
+            focusedField = fallback
         }
     }
 

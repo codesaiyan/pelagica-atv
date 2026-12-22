@@ -7,7 +7,7 @@ import Foundation
 import JellyfinAPI
 
 /// Stable identity of a subtitle stream across a server renumbering.
-nonisolated struct SubtitleStreamSignature: Equatable, Sendable {
+nonisolated struct SubtitleStreamSignature: Hashable, Sendable {
     let language: String?
     let codec: String?
     let title: String?
@@ -61,6 +61,28 @@ nonisolated enum SubtitleStreamMapping {
             isText(stream)
         else { return nil }
         return selected
+    }
+
+    static func externalSignatures(in streams: [MediaStream]) -> [SubtitleStreamSignature] {
+        streams.filter { $0.isExternal == true }.map(SubtitleStreamSignature.init)
+    }
+
+    /// The external stream that is new in `after`: the first one whose signature occurs more often
+    /// than in `before`. Works whichever way Jellyfin orders the externals.
+    static func newlyAttached(
+        before: [SubtitleStreamSignature],
+        after: [MediaStream]
+    ) -> MediaStream? {
+        var remaining = before.reduce(into: [SubtitleStreamSignature: Int]()) { $0[$1, default: 0] += 1 }
+        for stream in after where stream.isExternal == true {
+            let signature = SubtitleStreamSignature(stream)
+            if let left = remaining[signature], left > 0 {
+                remaining[signature] = left - 1
+            } else {
+                return stream
+            }
+        }
+        return nil
     }
 
     /// Where the stream that carried `index` in `old` sits in `new`: the same kind of stream,

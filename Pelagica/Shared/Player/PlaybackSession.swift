@@ -51,6 +51,39 @@ final class PlaybackSession {
     var didFallBackToTranscode = false
     var currentMediaSource: MediaSourceInfo?
 
+    // MARK: - Subtitle search and deletion
+
+    enum SubtitleSearchState: Equatable {
+        case idle
+        case loading
+        case results([RemoteSubtitleInfo])
+        case empty
+        case downloading(id: String)
+        case error(String)
+        /// Download accepted but the track was not attached by the time polling stopped (slow CDN).
+        /// "Try again" re-checks without re-issuing the download.
+        case downloadTimedOut(
+            info: RemoteSubtitleInfo,
+            before: [SubtitleStreamSignature],
+            message: String
+        )
+    }
+
+    enum SubtitleDeleteState: Equatable {
+        case hidden
+        case confirm(streamIndex: Int)
+        case deleting
+        case error(String)
+    }
+
+    var subtitleSearchVisible = false
+    var subtitleSearchState: SubtitleSearchState = .idle
+    /// Three-letter ISO language for the next search, seeded from the device language.
+    var subtitleSearchLanguage = "eng"
+    /// Bumped by every search and by dismissing the overlay; a late result that finds it moved is stale.
+    @ObservationIgnored var subtitleSearchGeneration = 0
+    var subtitleDeleteState: SubtitleDeleteState = .hidden
+
     var appState: AppState?
 
     /// One report waiting for the serial reporter.
@@ -122,6 +155,10 @@ final class PlaybackSession {
         selectedSubtitleStreamIndex = nil
         selectedSecondarySubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
+        subtitleSearchGeneration += 1
+        subtitleSearchVisible = false
+        subtitleSearchState = .idle
+        subtitleDeleteState = .hidden
         controller.setNowPlayingArtwork(nil)
         let isInitial = currentItem.id == initialItemID && queueIndex == initialQueueIndex
         let ticks = isInitial ? startTicks : 0
@@ -139,6 +176,9 @@ final class PlaybackSession {
 
     /// Call when the player goes away.
     func end() {
+        subtitleSearchGeneration += 1
+        subtitleSearchVisible = false
+        subtitleDeleteState = .hidden
         appState?.remoteControl.unregister(self)
         reportStopped(seconds: controller.currentSeconds)
         controller.stop()

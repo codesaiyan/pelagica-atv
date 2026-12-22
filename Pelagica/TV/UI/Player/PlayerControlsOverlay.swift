@@ -17,8 +17,13 @@ struct PlayerControlsOverlay: View {
     let selectedAudioIndex: Int?
     let subtitleStreams: [MediaStream]
     let selectedSubtitleIndex: Int?
+    let supportsSubtitleSearch: Bool
     let secondarySubtitleCandidates: [MediaStream]
     let selectedSecondarySubtitleIndex: Int?
+    let subtitleSearchVisible: Bool
+    let subtitleSearchState: PlaybackSession.SubtitleSearchState
+    let subtitleSearchLanguage: String
+    let subtitleDeleteState: PlaybackSession.SubtitleDeleteState
     let introRange: ClosedRange<TimeInterval>?
     let outroRange: ClosedRange<TimeInterval>?
     let trickplay: TrickplayProvider?
@@ -26,20 +31,15 @@ struct PlayerControlsOverlay: View {
     let onSelectAudio: (MediaStream) -> Void
     let onSelectSubtitle: (MediaStream?) -> Void
     let onSelectSecondarySubtitle: (MediaStream?) -> Void
+    let onPresentSubtitleSearch: () -> Void
+    let onDismissSubtitleSearch: () -> Void
+    let onSelectSubtitleSearchLanguage: (String) -> Void
+    let onDownloadRemoteSubtitle: (RemoteSubtitleInfo) -> Void
+    let onRetrySubtitleDownload: () -> Void
+    let onRequestSubtitleDelete: (Int) -> Void
+    let onConfirmSubtitleDelete: () -> Void
+    let onDismissSubtitleDelete: () -> Void
     let onClose: () -> Void
-
-    enum Field: Hashable {
-        case scrubber
-        case restart
-        case audio
-        case subtitles
-        case playbackInfo
-        case skip
-        /// A row in the open track panel, keyed by stream index (`nil` for "Off").
-        case trackOption(Int?)
-        case secondaryHeader
-        case secondaryBack
-    }
 
     @FocusState var focusedField: Field?
     @State var controlsVisible = true
@@ -52,26 +52,6 @@ struct PlayerControlsOverlay: View {
     @State var touchScrubActivity: ContinuousClock.Instant?
     @State var isTouchScrubbing = false
     @State var contentSize: CGSize = .zero
-
-    static let jumpSeconds: TimeInterval = 10
-    static let autoHideDelay: Duration = .seconds(3)
-    /// How long the scrub position rests before it's committed
-    static let scrubCommitDelay: Duration = .seconds(0.8)
-    static let holdTickInterval: Duration = .milliseconds(80)
-    static let swipeMoveCommandGrace: Duration = .milliseconds(400)
-
-    static let controlScrimStops: [Gradient.Stop] = [
-        .init(color: .clear, location: 0.00),
-        .init(color: .black.opacity(0.45), location: 0.45),
-        .init(color: .black.opacity(0.88), location: 1.00)
-    ]
-    static let titleScrimStops: [Gradient.Stop] = [
-        .init(color: .black.opacity(0.75), location: 0.00),
-        .init(color: .black.opacity(0.35), location: 0.55),
-        .init(color: .clear, location: 1.00)
-    ]
-    static let controlScrimHeightFraction: CGFloat = 0.34
-    static let titleScrimHeightFraction: CGFloat = 0.22
 
     var body: some View {
         ZStack {
@@ -102,7 +82,8 @@ struct PlayerControlsOverlay: View {
                             options: trackOptions(for: openPanel),
                             selected: selectedIndex(for: openPanel),
                             focusedField: $focusedField,
-                            onSelect: { select($0, in: openPanel) }
+                            onSelect: { select($0, in: openPanel) },
+                            onDelete: { requestSubtitleDeletion($0) }
                         )
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)))
                     }
@@ -117,6 +98,7 @@ struct PlayerControlsOverlay: View {
                     selectedAudioIndex: selectedAudioIndex,
                     subtitleStreams: subtitleStreams,
                     selectedSubtitleIndex: selectedSubtitleIndex,
+                    supportsSubtitleSearch: supportsSubtitleSearch,
                     hasPlaybackInfo: playbackInfo != nil,
                     showsPlaybackInfo: $showsPlaybackInfo,
                     activeSkipSegment: activeSkipSegment,
@@ -130,12 +112,12 @@ struct PlayerControlsOverlay: View {
                     onScrubberSelect: { handleScrubberSelect() },
                     onScanPress: { handleScanPress(direction: $0) }
                 )
-                .disabled(openPanel != nil)
+                .disabled(openPanel != nil || subtitleSearchVisible || isSubtitleDeletePromptVisible)
             }
             .padding(.horizontal, LayoutSpacing.screenEdge)
             .padding(.bottom, LayoutSpacing.page)
 
-            if let activeSkipSegment, !controlsVisible {
+            if let activeSkipSegment, !controlsVisible, !subtitleSearchVisible, !isSubtitleDeletePromptVisible {
                 VStack(spacing: LayoutSpacing.none) {
                     Spacer(minLength: 0)
                     HStack(spacing: LayoutSpacing.none) {
@@ -154,6 +136,20 @@ struct PlayerControlsOverlay: View {
                 .padding(.horizontal, LayoutSpacing.screenEdge)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+
+            PlayerSubtitleDialogsView(
+                searchVisible: subtitleSearchVisible,
+                searchState: subtitleSearchState,
+                searchLanguage: subtitleSearchLanguage,
+                deleteState: subtitleDeleteState,
+                focusedField: $focusedField,
+                onSelectLanguage: onSelectSubtitleSearchLanguage,
+                onDownload: onDownloadRemoteSubtitle,
+                onRetry: onRetrySubtitleDownload,
+                onCancelDelete: onDismissSubtitleDelete,
+                onConfirmDelete: onConfirmSubtitleDelete,
+                onDismissError: onDismissSubtitleDelete
+            )
         }
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size
@@ -164,7 +160,11 @@ struct PlayerControlsOverlay: View {
         .animation(.easeInOut(duration: 0.2), value: openPanel)
         .animation(.easeInOut(duration: 0.2), value: showsPlaybackInfo)
         .animation(.easeInOut(duration: 0.25), value: activeSkipSegment)
+        .animation(.easeInOut(duration: 0.3), value: subtitleSearchVisible)
+        .animation(.easeInOut(duration: 0.25), value: isSubtitleDeletePromptVisible)
         .onPlayPauseCommand {
+            // The search and delete overlays capture remote input.
+            guard !subtitleSearchVisible, !isSubtitleDeletePromptVisible else { return }
             if scan != nil || controller.isScrubbing {
                 finishScan(commit: true)
             } else {
@@ -175,6 +175,10 @@ struct PlayerControlsOverlay: View {
         .onExitCommand {
             if scan != nil || controller.isScrubbing {
                 finishScan(commit: false)
+            } else if isSubtitleDeletePromptVisible {
+                onDismissSubtitleDelete()
+            } else if subtitleSearchVisible {
+                onDismissSubtitleSearch()
             } else if let openPanel {
                 closePanel(openPanel)
             } else if controlsVisible {
@@ -199,7 +203,10 @@ struct PlayerControlsOverlay: View {
             scheduleAutoHide()
             if field == nil {
                 Task { @MainActor in
-                    guard focusedField == nil else { return }
+                    guard focusedField == nil,
+                        !subtitleSearchVisible,
+                        !isSubtitleDeletePromptVisible
+                    else { return }
                     if let openPanel {
                         focusedField = .trackOption(initialRow(for: openPanel))
                     } else {
@@ -207,6 +214,12 @@ struct PlayerControlsOverlay: View {
                     }
                 }
             }
+        }
+        .onChange(of: subtitleSearchVisible) { _, visible in
+            handleSubtitleSearchVisibilityChange(visible)
+        }
+        .onChange(of: subtitleDeleteState) { _, state in
+            handleSubtitleDeleteStateChange(state)
         }
         .onChange(of: controller.isPlaying) { _, _ in scheduleAutoHide() }
         .task(id: hideGeneration) {
@@ -248,10 +261,5 @@ struct PlayerControlsOverlay: View {
             guard !Task.isCancelled else { return }
             controller.commitScrub()
         }
-    }
-
-    struct ActiveSkipSegment: Equatable {
-        let kind: SkipSegmentKind
-        let endSeconds: TimeInterval
     }
 }

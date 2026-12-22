@@ -143,7 +143,10 @@ struct SecondarySubtitleTests {
         subtitleStreams: [MediaStream],
         selectedSubtitleIndex: Int? = nil,
         secondarySubtitleCandidates: [MediaStream] = [],
-        selectedSecondarySubtitleIndex: Int? = nil
+        selectedSecondarySubtitleIndex: Int? = nil,
+        supportsSubtitleSearch: Bool = true,
+        onPresentSubtitleSearch: @escaping () -> Void = {},
+        onRequestSubtitleDelete: @escaping (Int) -> Void = { _ in }
     ) -> PlayerControlsOverlay {
         PlayerControlsOverlay(
             controller: PlayerEngineController(),
@@ -154,8 +157,13 @@ struct SecondarySubtitleTests {
             selectedAudioIndex: nil,
             subtitleStreams: subtitleStreams,
             selectedSubtitleIndex: selectedSubtitleIndex,
+            supportsSubtitleSearch: supportsSubtitleSearch,
             secondarySubtitleCandidates: secondarySubtitleCandidates,
             selectedSecondarySubtitleIndex: selectedSecondarySubtitleIndex,
+            subtitleSearchVisible: false,
+            subtitleSearchState: .idle,
+            subtitleSearchLanguage: "eng",
+            subtitleDeleteState: .hidden,
             introRange: nil,
             outroRange: nil,
             trickplay: nil,
@@ -163,6 +171,14 @@ struct SecondarySubtitleTests {
             onSelectAudio: { _ in },
             onSelectSubtitle: { _ in },
             onSelectSecondarySubtitle: { _ in },
+            onPresentSubtitleSearch: onPresentSubtitleSearch,
+            onDismissSubtitleSearch: {},
+            onSelectSubtitleSearchLanguage: { _ in },
+            onDownloadRemoteSubtitle: { _ in },
+            onRetrySubtitleDownload: {},
+            onRequestSubtitleDelete: onRequestSubtitleDelete,
+            onConfirmSubtitleDelete: {},
+            onDismissSubtitleDelete: {},
             onClose: {}
         )
     }
@@ -178,7 +194,7 @@ struct SecondarySubtitleTests {
             selectedSecondarySubtitleIndex: 2
         )
         let primaryOptions = overlay.trackOptions(for: .subtitles)
-        #expect(primaryOptions.map(\.kind) == [.secondaryHeader, .track(nil), .track(1), .track(2)])
+        #expect(primaryOptions.map(\.kind) == [.secondaryHeader, .track(nil), .track(1), .track(2), .searchOnline])
         #expect(primaryOptions.first?.title == "Secondary: Spanish")
 
         let secondaryOptions = overlay.trackOptions(for: .secondarySubtitles)
@@ -192,8 +208,62 @@ struct SecondarySubtitleTests {
     @Test func subtitlePanelHidesSecondaryHeaderWhenNoneAvailable() {
         let english = stream(index: 1, language: "eng", title: "English")
         let overlay = makeOverlay(subtitleStreams: [english], selectedSubtitleIndex: 1)
-        #expect(overlay.trackOptions(for: .subtitles).map(\.kind) == [.track(nil), .track(1)])
+        #expect(overlay.trackOptions(for: .subtitles).map(\.kind) == [.track(nil), .track(1), .searchOnline])
         #expect(overlay.secondaryMenuLabel == "Secondary: Off")
         #expect(overlay.initialRow(for: .secondarySubtitles) == nil)
+    }
+
+    // MARK: Delete hints and online search row
+
+    @MainActor
+    @Test func subtitlePanelMarksExternalRowsAndSearchFooter() {
+        let embedded = stream(index: 1, language: "eng", title: "English", external: false)
+        let external = stream(index: 2, language: "spa", title: "Spanish", external: true)
+        let overlay = makeOverlay(subtitleStreams: [embedded, external])
+        let options = overlay.trackOptions(for: .subtitles)
+        #expect(options.map(\.kind) == [.track(nil), .track(1), .track(2), .searchOnline])
+        #expect(options[1].hint == nil)
+        #expect(!options[1].isExternal)
+        #expect(options[2].hint == "Hold to delete")
+        #expect(options[2].isExternal)
+        #expect(options[3].title == "Search online...")
+        #expect(options[3].isPinnedFooter)
+        #expect(options[3].separatorAbove)
+    }
+
+    @MainActor
+    @Test func subtitlePanelOmitsSearchFooterAndChipWithoutSearch() {
+        let overlay = makeOverlay(subtitleStreams: [], supportsSubtitleSearch: false)
+        #expect(overlay.trackOptions(for: .subtitles).map(\.kind) == [.track(nil)])
+        #expect(!overlay.chipVisibility().subtitles)
+
+        let withSearch = makeOverlay(subtitleStreams: [], supportsSubtitleSearch: true)
+        #expect(withSearch.chipVisibility().subtitles)
+    }
+
+    @MainActor
+    @Test func selectingSearchOnlinePresentsSearch() {
+        var presented = false
+        let overlay = makeOverlay(subtitleStreams: [], onPresentSubtitleSearch: { presented = true })
+        let option = overlay.trackOptions(for: .subtitles).last!
+        #expect(option.kind == .searchOnline)
+        overlay.select(option, in: .subtitles)
+        #expect(presented)
+    }
+
+    @MainActor
+    @Test func holdingExternalRowRequestsDeletion() {
+        var deletedIndex: Int?
+        let embedded = stream(index: 1, language: "eng", title: "English", external: false)
+        let external = stream(index: 2, language: "spa", title: "Spanish", external: true)
+        let overlay = makeOverlay(
+            subtitleStreams: [embedded, external],
+            onRequestSubtitleDelete: { deletedIndex = $0 }
+        )
+        let options = overlay.trackOptions(for: .subtitles)
+        overlay.requestSubtitleDeletion(options[1])
+        #expect(deletedIndex == nil)
+        overlay.requestSubtitleDeletion(options[2])
+        #expect(deletedIndex == 2)
     }
 }

@@ -118,6 +118,17 @@ extension PlayerEngineController {
         }
     }
 
+    /// Drops every registered sidecar track. After a server renumbering the cached URLs carry
+    /// stale stream indices, so the active picks are re-applied against the fresh stream list.
+    func removeAllExternalSubtitles() {
+        if let engine {
+            for id in externalSubtitleTrackIDs.values {
+                engine.removeExternalSubtitleTrack(id: id)
+            }
+        }
+        externalSubtitleTrackIDs = [:]
+    }
+
     func registerExternalSubtitle(_ stream: MediaStream, url: URL) -> Int? {
         if let existing = externalSubtitleTrackIDs[url] { return existing }
         guard let engine else { return nil }

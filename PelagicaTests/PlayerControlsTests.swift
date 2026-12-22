@@ -32,8 +32,13 @@ struct PlayerControlsTests {
             selectedAudioIndex: selectedAudioIndex,
             subtitleStreams: subtitleStreams,
             selectedSubtitleIndex: selectedSubtitleIndex,
+            supportsSubtitleSearch: true,
             secondarySubtitleCandidates: secondarySubtitleCandidates,
             selectedSecondarySubtitleIndex: selectedSecondarySubtitleIndex,
+            subtitleSearchVisible: false,
+            subtitleSearchState: .idle,
+            subtitleSearchLanguage: "eng",
+            subtitleDeleteState: .hidden,
             introRange: nil,
             outroRange: nil,
             trickplay: nil,
@@ -41,6 +46,14 @@ struct PlayerControlsTests {
             onSelectAudio: { _ in },
             onSelectSubtitle: { _ in },
             onSelectSecondarySubtitle: { _ in },
+            onPresentSubtitleSearch: {},
+            onDismissSubtitleSearch: {},
+            onSelectSubtitleSearchLanguage: { _ in },
+            onDownloadRemoteSubtitle: { _ in },
+            onRetrySubtitleDownload: {},
+            onRequestSubtitleDelete: { _ in },
+            onConfirmSubtitleDelete: {},
+            onDismissSubtitleDelete: {},
             onClose: {}
         )
     }
@@ -174,9 +187,9 @@ struct PlayerControlsTests {
             secondarySubtitleCandidates: [subtitleStream(index: 2, language: "eng")]
         )
         let options = overlay.trackOptions(for: .subtitles)
-        #expect(options.map(\.kind) == [.secondaryHeader, .track(nil), .track(2), .track(3)])
-        #expect(options.map(\.title) == ["Secondary: Off", "Off", "eng", "Subtitle 3"])
-        #expect(options.map(\.id) == [-2, -1, 2, 3])
+        #expect(options.map(\.kind) == [.secondaryHeader, .track(nil), .track(2), .track(3), .searchOnline])
+        #expect(options.map(\.title) == ["Secondary: Off", "Off", "eng", "Subtitle 3", "Search online..."])
+        #expect(options.map(\.id) == [-2, -1, 2, 3, -4])
         #expect(overlay.selectedIndex(for: .subtitles) == 3)
         #expect(overlay.initialRow(for: .subtitles) == 3)
     }

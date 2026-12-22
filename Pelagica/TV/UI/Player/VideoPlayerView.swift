@@ -63,8 +63,13 @@ struct VideoPlayerView: View {
                     selectedAudioIndex: session.selectedAudioStreamIndex,
                     subtitleStreams: session.subtitleStreams,
                     selectedSubtitleIndex: session.selectedSubtitleStreamIndex,
+                    supportsSubtitleSearch: session.supportsSubtitleSearch,
                     secondarySubtitleCandidates: session.secondarySubtitleCandidates,
                     selectedSecondarySubtitleIndex: session.selectedSecondarySubtitleStreamIndex,
+                    subtitleSearchVisible: session.subtitleSearchVisible,
+                    subtitleSearchState: session.subtitleSearchState,
+                    subtitleSearchLanguage: session.subtitleSearchLanguage,
+                    subtitleDeleteState: session.subtitleDeleteState,
                     introRange: session.introRange,
                     outroRange: session.outroRange,
                     trickplay: session.trickplay,
@@ -72,6 +77,18 @@ struct VideoPlayerView: View {
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
                     onSelectSecondarySubtitle: session.selectSecondarySubtitleTrack,
+                    onPresentSubtitleSearch: { session.presentSubtitleSearch() },
+                    onDismissSubtitleSearch: { session.dismissSubtitleSearch() },
+                    onSelectSubtitleSearchLanguage: { session.setSubtitleSearchLanguage($0) },
+                    onDownloadRemoteSubtitle: { info in
+                        Task { await session.downloadRemoteSubtitle(info) }
+                    },
+                    onRetrySubtitleDownload: {
+                        Task { await session.retryTimedOutSubtitleDownload() }
+                    },
+                    onRequestSubtitleDelete: { session.requestSubtitleDeletion(streamIndex: $0) },
+                    onConfirmSubtitleDelete: { session.confirmSubtitleDeletion() },
+                    onDismissSubtitleDelete: { session.dismissSubtitleDeletionPrompt() },
                     onClose: { dismiss() }
                 )
             case .loading:

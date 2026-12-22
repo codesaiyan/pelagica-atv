@@ -10,6 +10,7 @@ import Foundation
 nonisolated enum Strings {
     enum Common {
         static let back = "Back"
+        static let cancel = "Cancel"
         static let close = "Close"
         static func endsAt(_ date: Any) -> String {
             "Ends at \(date)"
@@ -132,6 +133,24 @@ nonisolated enum Strings {
             "Secondary: \(track)"
         }
         static let chipSubtitlesOff = "Subtitles: Off"
+        static let subtitleDeleteConfirm = "Delete"
+        static let subtitleDeleteDeleting = "Deleting subtitle..."
+        static let subtitleDeleteFailed = "Could not delete the subtitle. You may not have permission."
+        static let subtitleDeleteHint = "Hold to delete"
+        static let subtitleDeleteTitle = "Delete this subtitle?"
+        static let subtitleSearchDownloadFailed = "Could not download this subtitle. Please try another one."
+        static let subtitleSearchDownloading = "Downloading subtitle..."
+        static let subtitleSearchDownloadPending =
+            "The download is taking longer than expected. The server may still be fetching it on a " +
+            "slow connection. Wait a moment, then tap Try again."
+        static let subtitleSearchError =
+            "Subtitle search failed. The server may not have a subtitle provider installed."
+        static let subtitleSearchExactMatch = "Exact match"
+        static let subtitleSearchNoResults = "No subtitles found"
+        static let subtitleSearchNoResultsHint = "Your server may need a subtitle provider configured."
+        static let subtitleSearchOnline = "Search online..."
+        static let subtitleSearchTitle = "Search subtitles"
+        static let subtitleSearchTryAgain = "Try again"
     }
 
     enum Profiles {

@@ -76,6 +76,17 @@ extension Font {
     static var playerScrubClockCard: Font { .system(size: 22, weight: .semibold).monospacedDigit() }
     /// Device clock in the player's top-right corner.
     static var playerClock: Font { .system(size: 24, weight: .semibold).monospacedDigit() }
+    /// Player dialog titles, such as subtitle search and delete prompts.
+    static var playerPanelTitle: Font { .system(size: 48, weight: .semibold) }
+    /// Body text inside player dialogs, such as search results and prompt buttons.
+    static var playerPanelBody: Font { .system(size: 29, weight: .regular) }
+    static var playerPanelBodyBold: Font { .system(size: 29, weight: .bold) }
+    static var playerPanelBodySemibold: Font { .system(size: 29, weight: .semibold) }
+    /// Secondary lines inside player dialogs.
+    static var playerPanelCaption: Font { .system(size: 23, weight: .regular) }
+    static var playerPanelCaptionSemibold: Font { .system(size: 23, weight: .semibold) }
+    /// Trailing row hints in the player track menu, such as "Hold to delete".
+    static var playerPanelHint: Font { .system(size: 20, weight: .regular) }
 
     // MARK: - Icons
 

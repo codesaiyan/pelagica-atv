@@ -192,11 +192,12 @@ Sodalite's player UI used UIKit for reasons that do not apply to Pelagica:
 
 ### Remaining gaps
 
-- Online subtitle search (`Search online...`) and hold-to-delete for external subtitle tracks.
 - Picture mode picker chip.
 - Next-episode chip, prompt, and countdown ring in the transport (Pelagica auto-advances at the end). The pure `NextEpisodePolicy` helper is implemented; the UI is not.
 - Optional device polish (focus movement order between chips and timeline).
-- Full side-by-side review of slices 1-4 against `~/code/Sodalite` (started, not finished).
+- Full side-by-side review of slices 1-6 against `~/code/Sodalite` (started, not finished).
+
+Online subtitle search and hold-to-delete are implemented in slice 6. The SwiftUI long-press gesture on external subtitle rows has not been checked on a device or with remote interaction; if it conflicts with Select, stop and ask before adding UIKit.
 
 See "Deferred port plan" below for the implementation plan for these gaps.
 
@@ -214,15 +215,15 @@ Completed and committed:
 - Slice 4: restart chip and focus order (`9356285`).
 - Sodalite alignment for slices 1-4 rules and scan timing (`3353c9c`).
 - Slice 5: secondary subtitles: candidates, conflict handling, sidecar selection, cue overlay, pinned menu header and submenu (`a3f4b03`).
+- Slice 6: online subtitle search (`Search online...`), language rows, result sort, download polling and timeout retry, delete prompt, external-row hint, hold-to-delete, stream refresh and signature remap. No commit yet.
 
-Checks: focused Swift Testing suites pass for the added and changed logic; SwiftLint has 0 violations on changed files. The UI has not been viewed in the simulator.
+Checks: focused Swift Testing suites pass for the added and changed logic (40 tests in `SubtitleSearchTests`, `SecondarySubtitleTests`, `PlayerControlsTests`); SwiftLint has 0 violations on changed files. The UI has not been viewed in the simulator. Hold-to-delete uses a SwiftUI long press and was not tested with remote input.
 
 Remaining slices, in order:
 
-1. Slice 6: online subtitle search (`Search online...`) and hold-to-delete for external subtitle tracks. `~/code/Sodalite` is the reference. Code not started.
-2. Slice 7: picture mode picker chip.
-3. Slice 8: Next Episode chip, prompt, and countdown ring. The pure policy helper is already in place.
-4. Optional device polish: focus movement order between chips and timeline.
+1. Slice 7: picture mode picker chip.
+2. Slice 8: Next Episode chip, prompt, and countdown ring. The pure policy helper is already in place.
+3. Optional device polish: focus movement order between chips and timeline.
 
 The detailed plan below is kept for reference.
 
@@ -380,4 +381,4 @@ After changes: regenerate the project, build, run focused unit tests, lint, inst
 
 ## Status
 
-Player skin port implemented in SwiftUI. Deferred port slices 1-5 are committed. Slice 6 (online subtitle search and hold-to-delete) is next and not started. See "Progress" above for commits and remaining work.
+Player skin port implemented in SwiftUI. Deferred port slices 1-5 are committed. Slice 6 (online subtitle search and hold-to-delete) is implemented and awaiting commit. Slice 7 (picture mode picker chip) is next. See "Progress" above for commits and remaining work.

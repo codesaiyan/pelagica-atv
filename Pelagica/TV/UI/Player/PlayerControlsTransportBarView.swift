@@ -17,6 +17,7 @@ struct PlayerControlsTransportBarView: View {
     let selectedAudioIndex: Int?
     let subtitleStreams: [MediaStream]
     let selectedSubtitleIndex: Int?
+    let supportsSubtitleSearch: Bool
     let hasPlaybackInfo: Bool
     @Binding var showsPlaybackInfo: Bool
     let activeSkipSegment: PlayerControlsOverlay.ActiveSkipSegment?
@@ -73,7 +74,7 @@ struct PlayerControlsTransportBarView: View {
                         )
                         .focused(focusedField, equals: .audio)
                     }
-                    if !subtitleStreams.isEmpty {
+                    if supportsSubtitleSearch || !subtitleStreams.isEmpty {
                         PlayerTransportChipView(
                             face: .subtitles(trackName: subtitleStreams
                                 .first { $0.index == selectedSubtitleIndex }
