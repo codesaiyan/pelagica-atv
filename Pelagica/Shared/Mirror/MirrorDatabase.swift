@@ -14,6 +14,8 @@ actor MirrorDatabase {
     let pool: DatabasePool
     var pendingLocalWrites: [String: Date] = [:]
     var changeContinuation: AsyncStream<MirrorChange.Kind>.Continuation?
+    private var inFlightCalls = 0
+    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(profileID: UUID) throws {
         let url = Self.fileURL(profileID)
@@ -84,10 +86,34 @@ actor MirrorDatabase {
 
     // MARK: - Access
 
+    private func beginCall() {
+        inFlightCalls += 1
+    }
+
+    private func endCall() {
+        inFlightCalls -= 1
+        guard inFlightCalls == 0 else { return }
+        let waiters = idleWaiters
+        idleWaiters.removeAll()
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    /// Waits for every read, write and maintenance call that already started.
+    func waitUntilIdle() async {
+        guard inFlightCalls > 0 else { return }
+        await withCheckedContinuation { continuation in
+            idleWaiters.append(continuation)
+        }
+    }
+
     func read<T: Sendable>(
         _ body: @escaping @Sendable (Database) throws -> T,
         fallback: T
     ) async -> T {
+        beginCall()
+        defer { endCall() }
         do {
             return try await pool.read(body)
         } catch {
@@ -98,6 +124,8 @@ actor MirrorDatabase {
 
     /// Runs one write transaction. GRDB commits on success and rolls back on error.
     func write(_ body: @escaping @Sendable (Database) throws -> Void) async -> Bool {
+        beginCall()
+        defer { endCall() }
         do {
             try await pool.write(body)
             return true
@@ -109,11 +137,28 @@ actor MirrorDatabase {
 
     /// Runs one write transaction and returns its result, or nil on failure.
     func writeResult<T: Sendable>(_ body: @escaping @Sendable (Database) throws -> T) async -> T? {
+        beginCall()
+        defer { endCall() }
         do {
             return try await pool.write(body)
         } catch {
             MirrorLog.error(error)
             return nil
+        }
+    }
+
+    /// Runs after sync and before file removal. Outside a transaction, so the
+    /// passive checkpoint can run; optimize refreshes planner statistics.
+    func runMaintenance() async {
+        beginCall()
+        defer { endCall() }
+        do {
+            try await pool.writeWithoutTransaction { database in
+                _ = try Row.fetchAll(database, sql: "PRAGMA wal_checkpoint(PASSIVE)")
+                try database.execute(sql: "PRAGMA optimize")
+            }
+        } catch {
+            MirrorLog.error(error)
         }
     }
 
@@ -215,15 +260,18 @@ extension MirrorDatabase {
         await meta("last_favorites_sync") != nil
     }
 
-    /// Builds the deferred secondary indexes once after sync lands.
+    /// Builds every missing deferred secondary index after sync lands.
     func ensureDeferredIndexes() async -> Bool {
+        let expected = MirrorSchema.deferredIndexNames
+        let marks = expected.map { _ in "?" }.joined(separator: ", ")
         let exists = await read({ database in
             try Int.fetchOne(
                 database,
-                sql: "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_grid'"
+                sql: "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name IN (\(marks))",
+                arguments: StatementArguments(expected)
             ) ?? 0
-        }, fallback: 1)
-        guard exists == 0 else { return false }
+        }, fallback: expected.count)
+        guard exists < expected.count else { return false }
         let result = await writeResult { database -> Bool in
             try database.execute(sql: MirrorSchema.deferredIndexes)
             return true
@@ -259,16 +307,7 @@ extension MirrorDatabase {
                     arguments: [view.id, view.name, view.collectionType, view.itemType, view.sortIndex]
                 )
             }
-            let revoked = try Row.fetchAll(
-                database,
-                sql: """
-                    SELECT rowid, id, dto FROM items
-                    WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)
-                    """
-            )
-            for row in revoked {
-                _ = try MirrorSQL.deleteItemRow(database, row: row)
-            }
+            try MirrorSQL.deleteRevokedItems(in: database)
             for id in removedIDs {
                 for key in ["library_synced_", "library_detail_synced_", "library_home_ready_"] {
                     try database.execute(sql: "DELETE FROM meta WHERE key = ?", arguments: [key + id])

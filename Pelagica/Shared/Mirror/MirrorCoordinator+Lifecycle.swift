@@ -54,13 +54,17 @@ extension MirrorCoordinator {
         eventTasks.removeAll()
         running.forEach { $0.cancel() }
         finishOpening()
+        let stopping = database
         database = nil
         setSyncing(false)
-        // Cancelled tasks can still hold a database handle. Wait for them before any file removal.
+        // Cancelled tasks and view-started calls can still hold the database.
+        // Wait for all of them before any file removal.
         enqueueLifecycle {
             for task in running {
                 await task.value
             }
+            await stopping?.waitUntilIdle()
+            await stopping?.runMaintenance()
         }
     }
 

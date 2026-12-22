@@ -148,15 +148,56 @@ nonisolated enum MirrorSQL {
         ) != nil
     }
 
-    static func deleteItemRow(_ database: Database, row: Row) throws -> Bool {
-        let id: String = row["id"]
-        try database.execute(sql: "DELETE FROM items WHERE id = ?", arguments: [id])
-        let deleted = database.changesCount > 0
+    /// Deletes items and their collection members in chunks, returning ids that existed.
+    /// Deletes items from revoked libraries and their collection member rows.
+    static func deleteRevokedItems(in database: Database) throws {
         try database.execute(
-            sql: "DELETE FROM collection_members WHERE collection_id = ? OR item_id = ?",
-            arguments: [id, id]
+            sql: """
+                DELETE FROM collection_members
+                WHERE collection_id IN (
+                    SELECT id FROM items
+                    WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)
+                ) OR item_id IN (
+                    SELECT id FROM items
+                    WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)
+                )
+                """
         )
-        return deleted
+        try database.execute(
+            sql: """
+                DELETE FROM items
+                WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)
+                """
+        )
+    }
+
+    static func deleteItems(_ ids: [String], in database: Database) throws -> [String] {
+        guard !ids.isEmpty else { return [] }
+        var removed: [String] = []
+        for start in stride(from: 0, to: ids.count, by: 500) {
+            let chunk = Array(ids[start..<min(start + 500, ids.count)])
+            let marks = chunk.map { _ in "?" }.joined(separator: ", ")
+            let existing = try String.fetchAll(
+                database,
+                sql: "SELECT id FROM items WHERE id IN (\(marks))",
+                arguments: StatementArguments(chunk)
+            )
+            guard !existing.isEmpty else { continue }
+            removed.append(contentsOf: existing)
+            let existingMarks = existing.map { _ in "?" }.joined(separator: ", ")
+            try database.execute(
+                sql: """
+                    DELETE FROM collection_members
+                    WHERE collection_id IN (\(existingMarks)) OR item_id IN (\(existingMarks))
+                    """,
+                arguments: StatementArguments(existing + existing)
+            )
+            try database.execute(
+                sql: "DELETE FROM items WHERE id IN (\(existingMarks))",
+                arguments: StatementArguments(existing)
+            )
+        }
+        return removed
     }
 
     static func bindings(_ record: MirrorItemRecord, updatedAt: Int64) -> [(any DatabaseValueConvertible)?] {

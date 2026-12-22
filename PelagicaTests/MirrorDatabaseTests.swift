@@ -85,6 +85,11 @@ struct MirrorDatabaseTests {
         #expect(first)
         let second = await database.ensureDeferredIndexes()
         #expect(!second)
+        _ = await database.write { database in
+            try database.execute(sql: "DROP INDEX IF EXISTS idx_items_resume_rank")
+        }
+        let rebuilt = await database.ensureDeferredIndexes()
+        #expect(rebuilt)
     }
 
     @Test func testLocalUserDataWritesUpdateLeafState() async throws {

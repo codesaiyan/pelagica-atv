@@ -111,8 +111,8 @@ extension MirrorDatabase {
         guard !ids.isEmpty else { return [] }
         let result = await writeResult { database -> [String] in
             var toDelete = Set(ids)
-            while true {
-                let frontier = Array(toDelete)
+            var frontier = Array(ids)
+            while !frontier.isEmpty {
                 var found = Set<String>()
                 for column in ["parent_id", "series_id", "season_id"] {
                     for start in stride(from: 0, to: frontier.count, by: 500) {
@@ -126,21 +126,10 @@ extension MirrorDatabase {
                         found.formUnion(rows)
                     }
                 }
-                if found.isSubset(of: toDelete) { break }
-                toDelete.formUnion(found)
+                frontier = Array(found.subtracting(toDelete))
+                toDelete.formUnion(frontier)
             }
-            var removed: [String] = []
-            for id in toDelete {
-                guard let row = try Row.fetchOne(
-                    database,
-                    sql: "SELECT rowid, id, dto FROM items WHERE id = ?",
-                    arguments: [id]
-                ) else { continue }
-                if try MirrorSQL.deleteItemRow(database, row: row) {
-                    removed.append(id)
-                }
-            }
-            return removed
+            return try MirrorSQL.deleteItems(Array(toDelete), in: database)
         }
         let removed = result ?? []
         if !removed.isEmpty { emit(.items) }
@@ -163,19 +152,17 @@ extension MirrorDatabase {
             }
             let local = try Row.fetchAll(
                 database,
-                sql: "SELECT rowid, id, dto FROM items WHERE library_id = ?" + typeClause,
+                sql: "SELECT rowid, id FROM items WHERE library_id = ?" + typeClause,
                 arguments: StatementArguments(bindings)
             )
-            var removed = 0
+            var deleteIDs: [String] = []
             for row in local {
                 let rowid: Int64 = row["rowid"]
                 let id: String = row["id"]
                 if ids.contains(id) || rowid > sinceRowID { continue }
-                if try MirrorSQL.deleteItemRow(database, row: row) {
-                    removed += 1
-                }
+                deleteIDs.append(id)
             }
-            return removed
+            return try MirrorSQL.deleteItems(deleteIDs, in: database).count
         }
         if let removed = result, removed > 0 { emit(.library(libraryID)) }
         return result != nil
@@ -227,28 +214,41 @@ extension MirrorDatabase {
     /// Replaces one BoxSet's complete member list in server curation order.
     func setCollectionMembers(collectionID: String, members: [(String, Int)]) async -> Bool {
         let result = await writeResult { database -> Bool in
-            let existing = try String.fetchAll(
+            let existingRows = try Row.fetchAll(
                 database,
-                sql: """
-                    SELECT item_id || ':' || COALESCE(sort_index, -1)
-                    FROM collection_members WHERE collection_id = ?
-                    ORDER BY item_id
-                    """,
+                sql: "SELECT item_id, sort_index FROM collection_members WHERE collection_id = ?",
                 arguments: [collectionID]
             )
-            let incoming = members.map { "\($0.0):\($0.1)" }.sorted()
-            try database.execute(
-                sql: "DELETE FROM collection_members WHERE collection_id = ?",
-                arguments: [collectionID]
-            )
+            var existing: [String: Int] = [:]
+            for row in existingRows {
+                let itemID: String = row["item_id"]
+                let sortIndex: Int? = row["sort_index"]
+                existing[itemID] = sortIndex ?? -1
+            }
+            var incoming: [String: Int] = [:]
             for (itemID, sortIndex) in members {
-                try database.execute(
-                    sql: """
-                    INSERT INTO collection_members (collection_id, item_id, sort_index) VALUES (?, ?, ?)
-                    ON CONFLICT(collection_id, item_id) DO UPDATE SET sort_index = excluded.sort_index
-                    """,
-                    arguments: [collectionID, itemID, sortIndex]
-                )
+                incoming[itemID] = sortIndex
+            }
+            let changed = existing != incoming
+            if changed {
+                let removed = existing.keys.filter { incoming[$0] == nil }
+                for start in stride(from: 0, to: removed.count, by: 500) {
+                    let chunk = Array(removed[start..<min(start + 500, removed.count)])
+                    let marks = chunk.map { _ in "?" }.joined(separator: ", ")
+                    try database.execute(
+                        sql: "DELETE FROM collection_members WHERE collection_id = ? AND item_id IN (\(marks))",
+                        arguments: StatementArguments([collectionID] + chunk)
+                    )
+                }
+                for (itemID, sortIndex) in members where existing[itemID] != sortIndex {
+                    try database.execute(
+                        sql: """
+                            INSERT INTO collection_members (collection_id, item_id, sort_index) VALUES (?, ?, ?)
+                            ON CONFLICT(collection_id, item_id) DO UPDATE SET sort_index = excluded.sort_index
+                            """,
+                        arguments: [collectionID, itemID, sortIndex]
+                    )
+                }
             }
             try database.execute(
                 sql: """
@@ -257,7 +257,7 @@ extension MirrorDatabase {
                     """,
                 arguments: ["boxset_synced_\(collectionID)", "1"]
             )
-            return existing != incoming
+            return changed
         }
         if result == true { emit(.items) }
         return result != nil

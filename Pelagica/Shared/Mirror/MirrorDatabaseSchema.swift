@@ -72,6 +72,8 @@ nonisolated enum MirrorSchema {
         ON items(series_id, parent_index_number, index_number);
     CREATE INDEX IF NOT EXISTS idx_items_parent_order
         ON items(parent_id, parent_index_number, index_number);
+    CREATE INDEX IF NOT EXISTS idx_items_season
+        ON items(season_id);
 
     CREATE TABLE IF NOT EXISTS collection_members (
         collection_id TEXT NOT NULL,
@@ -79,25 +81,42 @@ nonisolated enum MirrorSchema {
         sort_index INTEGER,
         PRIMARY KEY (collection_id, item_id)
     );
+    CREATE INDEX IF NOT EXISTS idx_collection_members_item
+        ON collection_members(item_id);
 
     CREATE TABLE IF NOT EXISTS sync_seen (
         library_id TEXT NOT NULL,
         item_id TEXT NOT NULL,
         PRIMARY KEY (library_id, item_id)
     );
+
+    DROP INDEX IF EXISTS idx_items_resume;
+    DROP INDEX IF EXISTS idx_collection_members_order;
     """
 
     /// Built off the launch path after sync, like Jellybeam's deferred index groups.
+    /// New names let existing v3 mirrors roll over to the fixed definitions.
     static let deferredIndexes = """
-    CREATE INDEX IF NOT EXISTS idx_items_resume
-        ON items(last_played_date DESC, id) WHERE resume_rank IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_items_resume_rank
+        ON items(resume_rank ASC, id) WHERE resume_rank IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_items_next_up
         ON items(next_up_rank ASC, id) WHERE next_up_rank IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_items_grid
         ON items(library_id, item_type, sort_name COLLATE NOCASE, id);
     CREATE INDEX IF NOT EXISTS idx_items_favorite
         ON items(item_type, sort_name COLLATE NOCASE, id) WHERE is_favorite = 1;
-    CREATE INDEX IF NOT EXISTS idx_collection_members_order
-        ON collection_members(collection_id, sort_index);
+    CREATE INDEX IF NOT EXISTS idx_collection_members_sorted
+        ON collection_members(collection_id, sort_index, item_id);
+    CREATE INDEX IF NOT EXISTS idx_items_next_up_series
+        ON items(series_id, next_up_rank, id) WHERE next_up_rank IS NOT NULL;
     """
+
+    static let deferredIndexNames = [
+        "idx_items_resume_rank",
+        "idx_items_next_up",
+        "idx_items_grid",
+        "idx_items_favorite",
+        "idx_collection_members_sorted",
+        "idx_items_next_up_series"
+    ]
 }

@@ -248,7 +248,12 @@ final class MirrorCoordinator {
         lastError = nil
         let engine = makeEngine(database: database, client: client, userID: profile.userID)
         let hasMoreColdWork = await engine.runSync()
-        guard !Task.isCancelled, generation == lifecycleGeneration, hasMoreColdWork else { return }
+        guard !Task.isCancelled, generation == lifecycleGeneration, !isPaused else { return }
+        if !hasMoreColdWork {
+            await database.runMaintenance()
+            guard !Task.isCancelled, generation == lifecycleGeneration, !isPaused else { return }
+        }
+        guard hasMoreColdWork else { return }
         scheduleColdContinuation()
     }
 

@@ -6,6 +6,14 @@ Method: static code review
 
 This audit covers application runtime findings that do not belong to the mirror database audit. It does not measure runtime timings. No code changed. Database findings live in `docs/mirror-database-audit.md`.
 
+## Status
+
+Resolved in `8fb728f` (`perf: trim runtime work and add test clocks`). All six
+findings are implemented: scoped `homeRevision`, pause and resume sync on scene
+phase, cached hero slide exclusions with an empty media bar guard, early
+next-episode tick exit, cached player track options, and merged box set pages.
+Runtime profiling is still not done.
+
 ## Prioritized Findings
 
 ### [MEDIUM]

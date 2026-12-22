@@ -7,6 +7,29 @@ Method: static code review
 
 This audit covers the mirror schema, indexes, read and write paths, storage choices, and database file lifecycle safety. It does not measure runtime timings. No code changed. UI and player runtime findings live in `docs/runtime-audit.md`.
 
+## Status
+
+Fixed on 2026-12-22:
+
+- Findings 1 and 5: prune, delete and view replace read only IDs and delete set-wise.
+  `removeItems` walks only new IDs per pass.
+- Finding 3: `MirrorDatabase` counts in-flight calls. `stop` waits for tasks and
+  calls before file removal.
+- Finding 4: `setCollectionMembers` skips unchanged lists and writes only the delta.
+- Finding 8: Resume index fixed, `season_id` and `collection_members(item_id)`
+  indexes added, deferred index check covers every expected name, and old index
+  names drop on open. `EXPLAIN QUERY PLAN` runs on a synthetic 5,000 item mirror
+  confirmed: grid uses `idx_items_grid`, resume uses `idx_items_resume_rank`,
+  box set pages use `idx_collection_members_sorted` as a covering index, and
+  `nextEpisode` ranked lookup used `idx_items_series` plus a temp B-tree sort.
+  The `idx_items_next_up_series(series_id, next_up_rank, id)` partial index now
+  removes that sort. `localLeafState` still scans the full table (finding 7).
+- Finding 9: `PRAGMA optimize` and a passive WAL checkpoint run after sync and
+  on stop, only while the app is active.
+
+Open: findings 2, 6, 7, 10, 11, 12, 13 and 14. Measurements used a synthetic
+mirror; no real Jellyfin library measurements were taken.
+
 ## 1. Executive Summary
 
 The mirror is a disposable local cache with one SQLite file per profile. It uses WAL, a GRDB `DatabasePool`, and schema version 3. A version mismatch deletes the file and starts a full resync. The schema is reasonable for this job. The main reads are indexed well, and all database work runs on the `MirrorDatabase` actor, off the main actor.
