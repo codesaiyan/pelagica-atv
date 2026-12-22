@@ -1,7 +1,7 @@
 # Handover
 
 Date: 2026-12-22
-Last commit: `refactor(timers): inject clocks into playback timers`
+Last commit: `refactor(timers): inject clock into remote control service`
 Working tree: clean
 
 ## Current State
@@ -25,7 +25,7 @@ Working tree: clean
   - Findings 2, 6, 7, 10-14 remain open. They need real library measurements first.
 - `swift-clocks` is integrated for test timing. See `docs/swift-clocks.md`.
   - Linked to `PelagicaTests` only.
-  - Migrated timers: `ScrubPreviewProvider`, `TrickplayTileStore`, `HomeFocusModel`, `HomeModel`, `SearchModel`, `QuickConnectModel`, `MirrorCoordinator`, `PlaybackInfoPanel`, `MirrorSyncEngine`, `PlayerControlsOverlay`, `PlaybackSession`, and `SubtitleSearchService`.
+  - Migrated timers: `ScrubPreviewProvider`, `TrickplayTileStore`, `HomeFocusModel`, `HomeModel`, `SearchModel`, `QuickConnectModel`, `MirrorCoordinator`, `PlaybackInfoPanel`, `MirrorSyncEngine`, `PlayerControlsOverlay`, `PlaybackSession`, `SubtitleSearchService`, and `RemoteControlService`.
   - Player control sleeps use the injected clock through testable helpers in `PlayerControlsOverlay+Timers.swift`.
   - `PlaybackSession` uses the injected clock for the next-episode countdown tick and subtitle download polling; `SubtitleSearchService` uses it for the search retry delay.
   - Hold/touch instants in `SeekScan` and `PlayerControlsOverlay` remain on `ContinuousClock`.
@@ -34,7 +34,8 @@ Working tree: clean
 
 ### Recent Commits
 
-- refactor(timers): inject clocks into playback timers
+- refactor(timers): inject clock into remote control service
+- `5d33fe9` refactor(timers): inject clocks into playback timers
 - `e7b436c` refactor(timers): inject clock into player controls
 - `078a0f5` refactor(timers): inject clocks into panel and sync engine
 - `ce4cc76` refactor(timers): inject clock into mirror coordinator
@@ -74,6 +75,7 @@ Verified in the latest work:
 - Mirror audit fixes and clock migrations passed their focused tests, including `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `MirrorSyncEngineTests`, and `PlaybackInfoPanelTests`.
 - Player control timer migration passed `PlayerControlTimerTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, and `SeekScanTests`.
 - Playback timer migration passed `PlaybackSessionTests`, `SubtitleSearchTests`, and `SubtitleSearchTimerTests`.
+- Remote control user-data debounce passed `RemoteControlServiceTests`.
 - SwiftLint passed on changed files.
 - App built, installed, and launched on the booted simulator before the player timer change.
 

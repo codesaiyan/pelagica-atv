@@ -27,6 +27,7 @@ final class RemoteControlService {
     var onReconnect: (() -> Void)?
 
     private weak var activePlayback: PlaybackSession?
+    private let clock: any Clock<Duration>
     private var socket: JellyfinSocket.Session?
     private var listenTask: Task<Void, Never>?
     private var userDataTask: Task<Void, Never>?
@@ -34,6 +35,11 @@ final class RemoteControlService {
     private var currentUserID: String?
 
     private static let defaultMessageDuration: Duration = .seconds(5)
+    private static let userDataDebounce: Duration = .seconds(1)
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     // MARK: - Connection
 
@@ -134,14 +140,19 @@ final class RemoteControlService {
 
     private func handleUserDataChanged(_ message: UserDataChangedMessage) {
         guard message.data?.userID == currentUserID else { return }
-        for update in message.data?.userDataList ?? [] {
+        receiveUserDataChanges(message.data?.userDataList ?? [])
+    }
+
+    func receiveUserDataChanges(_ updates: [UserItemDataDto]) {
+        for update in updates {
             let id = update.itemID ?? update.key
             if !id.isEmpty { pendingUserData[id] = update }
         }
         // Bursts arrive during playback, so wait for them to settle.
         userDataTask?.cancel()
+        let clock = clock
         userDataTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            try? await clock.sleep(for: Self.userDataDebounce)
             guard !Task.isCancelled, let self else { return }
             let updates = Array(self.pendingUserData.values)
             self.pendingUserData.removeAll()
