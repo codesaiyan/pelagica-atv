@@ -23,6 +23,5 @@ struct PlayerControlsHeaderView: View {
                     .lineLimit(1)
             }
         }
-        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
     }
 }

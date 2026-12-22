@@ -36,6 +36,21 @@ struct PlaybackQueuePolicyTests {
         ) == nil)
     }
 
+    @Test func nextItemReturnsTheNextQueueEntry() {
+        let first = BaseItemDto(id: "first", type: .movie)
+        let second = BaseItemDto(id: "second", type: .movie)
+        #expect(PlaybackQueuePolicy.nextItem(
+            queue: [first, second],
+            after: 0,
+            currentItemID: "first"
+        )?.id == "second")
+        #expect(PlaybackQueuePolicy.nextItem(
+            queue: [first],
+            after: 0,
+            currentItemID: "first"
+        ) == nil)
+    }
+
     @Test func nextIndexSkipsDuplicateIDsAndKeepsOrder() {
         let first = BaseItemDto(id: "first", type: .movie)
         let second = BaseItemDto(id: "second", type: .movie)

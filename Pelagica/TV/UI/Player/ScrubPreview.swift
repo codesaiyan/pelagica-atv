@@ -13,8 +13,7 @@ struct ScrubPreview: View {
 
     @State private var image: CGImage?
 
-    private static let previewHeight: CGFloat = 200
-    private static let maxWidth: CGFloat = 420
+    static let cardWidth: CGFloat = 320
     private static let cornerRadius: CGFloat = 10
 
     var body: some View {
@@ -35,9 +34,9 @@ struct ScrubPreview: View {
                 .clipShape(.rect(cornerRadius: Self.cornerRadius))
                 .overlay {
                     RoundedRectangle(cornerRadius: Self.cornerRadius)
-                        .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                        .strokeBorder(.white.opacity(0.18), lineWidth: 1)
                 }
-                .shadow(color: .black.opacity(DeviceCapabilities.usesSolidEffects ? 0.2 : 0.5), radius: 12, y: 4)
+                .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
             }
         }
         .task(id: trickplay?.thumbnailIndex(at: seconds)) {
@@ -48,10 +47,12 @@ struct ScrubPreview: View {
     }
 
     static func previewSize(thumbnailWidth: Int, thumbnailHeight: Int) -> CGSize {
-        let aspect = thumbnailHeight > 0
-            ? CGFloat(thumbnailWidth) / CGFloat(thumbnailHeight)
-            : 16 / 9
-        let width = min(previewHeight * aspect, maxWidth)
-        return CGSize(width: width, height: width / aspect)
+        let aspect: CGFloat = if thumbnailWidth > 0, thumbnailHeight > 0 {
+            CGFloat(thumbnailWidth) / CGFloat(thumbnailHeight)
+        } else {
+            16 / 9
+        }
+        let height = min(max(cardWidth / aspect, cardWidth * 9 / 21), cardWidth)
+        return CGSize(width: cardWidth, height: height)
     }
 }

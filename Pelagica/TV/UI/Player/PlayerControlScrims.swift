@@ -7,24 +7,26 @@ import SwiftUI
 
 /// Top and bottom gradients that carry the title and the transport over the picture.
 struct PlayerControlScrims: View {
-    let size: CGSize
     let visible: Bool
 
     var body: some View {
-        VStack(spacing: LayoutSpacing.none) {
-            LinearGradient(
-                stops: PlayerControlsOverlay.titleScrimStops,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: size.height * PlayerControlsOverlay.titleScrimHeightFraction)
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: PlayerControlsOverlay.controlScrimStops,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: size.height * PlayerControlsOverlay.controlScrimHeightFraction)
+        GeometryReader { proxy in
+            VStack(spacing: LayoutSpacing.none) {
+                LinearGradient(
+                    stops: PlayerControlsOverlay.titleScrimStops,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: proxy.size.height * PlayerControlsOverlay.titleScrimHeightFraction)
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: PlayerControlsOverlay.controlScrimStops,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: proxy.size.height * PlayerControlsOverlay.controlScrimHeightFraction)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .ignoresSafeArea()
         .opacity(visible ? 1 : 0)

@@ -61,21 +61,25 @@ extension Font {
     // MARK: - Player chrome
 
     /// Player title header in the top-left corner.
-    static var playerTitleHeader: Font { .system(size: 30, weight: .semibold) }
+    static var playerTitleHeader: Font { .system(size: 48, weight: .semibold) }
     /// Second line under the player title header.
-    static var playerTitleSubtitle: Font { .system(size: 26, weight: .regular) }
-    /// Transport chip glyph and revealed label.
-    static var playerChipLabel: Font { .system(size: 22, weight: .regular) }
+    static var playerTitleSubtitle: Font { .system(size: 29, weight: .regular) }
+    /// Transport chip glyph and revealed label, and track menu rows.
+    static var playerChipLabel: Font { .system(size: 31, weight: .regular) }
+    /// Floating player pill label, such as Skip Intro or Next Episode.
+    static var playerPillLabel: Font { .system(size: 29, weight: .semibold) }
+    /// Episode metadata line above the floating next-episode pill.
+    static var playerPillMetadata: Font { .system(size: 25, weight: .medium) }
     /// Elapsed and remaining clocks in the transport time row.
-    static var playerTimeRow: Font { .system(size: 22, weight: .medium).monospacedDigit() }
+    static var playerTimeRow: Font { .system(size: 31, weight: .medium).monospacedDigit() }
     /// Seek readout beside the timeline.
-    static var playerReadout: Font { .system(size: 22, weight: .regular) }
+    static var playerReadout: Font { .system(size: 31, weight: .regular) }
     /// Clock shown when no scrub preview frame is available.
     static var playerScrubClockLarge: Font { .system(size: 56, weight: .medium).monospacedDigit() }
     /// Clock under the scrub preview card.
     static var playerScrubClockCard: Font { .system(size: 22, weight: .semibold).monospacedDigit() }
     /// Device clock in the player's top-right corner.
-    static var playerClock: Font { .system(size: 24, weight: .semibold).monospacedDigit() }
+    static var playerClock: Font { .system(size: 48, weight: .semibold).monospacedDigit() }
     /// Player dialog titles, such as subtitle search and delete prompts.
     static var playerPanelTitle: Font { .system(size: 48, weight: .semibold) }
     /// Body text inside player dialogs, such as search results and prompt buttons.
@@ -86,7 +90,15 @@ extension Font {
     static var playerPanelCaption: Font { .system(size: 23, weight: .regular) }
     static var playerPanelCaptionSemibold: Font { .system(size: 23, weight: .semibold) }
     /// Trailing row hints in the player track menu, such as "Hold to delete".
-    static var playerPanelHint: Font { .system(size: 20, weight: .regular) }
+    static var playerPanelHint: Font { .system(size: 23, weight: .regular) }
+    /// Active-row checkmark in the player track menu.
+    static var playerPanelCheckmark: Font { .system(size: 25, weight: .bold) }
+    /// Playback info panel title.
+    static var playerStatsTitle: Font { .system(size: 48, weight: .bold) }
+    /// Playback info panel section headings.
+    static var playerStatsSection: Font { .system(size: 25, weight: .semibold) }
+    /// Playback info panel row labels and values.
+    static var playerStatsRow: Font { .system(size: 25, weight: .regular) }
 
     // MARK: - Icons
 

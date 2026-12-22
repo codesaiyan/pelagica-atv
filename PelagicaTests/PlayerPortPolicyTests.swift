@@ -133,12 +133,93 @@ struct NextEpisodePolicyTests {
             outroStartSeconds: 1_200, sourceTime: 1_080, remainingSeconds: 500))
     }
 
+    private func state(
+        hasStartedPlaying: Bool = true,
+        hasNextEpisode: Bool = true,
+        advanceCancelled: Bool = false,
+        overlayDismissed: Bool = false,
+        countdownRunning: Bool = false,
+        overlayVisible: Bool = false
+    ) -> NextEpisodePolicy.EndOfPlaybackState {
+        NextEpisodePolicy.EndOfPlaybackState(
+            hasStartedPlaying: hasStartedPlaying,
+            hasNextEpisode: hasNextEpisode,
+            advanceCancelled: advanceCancelled,
+            overlayDismissed: overlayDismissed,
+            countdownRunning: countdownRunning,
+            overlayVisible: overlayVisible
+        )
+    }
+
+    @Test func endOfMediaAdvancesWhenPromptWasDismissed() {
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(
+            state(overlayDismissed: true)
+        ) == .advanceWithoutOverlay)
+    }
+
+    @Test func endOfMediaShowsPromptWhenNothingOwnsTheSwitch() {
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(state()) == .showOverlayAndAdvance)
+    }
+
+    @Test func endOfMediaIgnoresWhileCountdownIsRunning() {
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(
+            state(countdownRunning: true, overlayVisible: true)
+        ) == .ignore)
+    }
+
+    @Test func endOfMediaDismissesWithoutSuccessorOrAfterCancel() {
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(
+            state(hasNextEpisode: false)
+        ) == .dismissPlayer)
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(
+            state(advanceCancelled: true)
+        ) == .dismissPlayer)
+        #expect(NextEpisodePolicy.endOfPlaybackOutcome(
+            state(hasStartedPlaying: false)
+        ) == .ignore)
+    }
+
     @Test func ringTargetDepletesAndClamps() {
-        #expect(NextEpisodeCountdown.ringTarget(remaining: 10, total: 10) == 1)
-        #expect(NextEpisodeCountdown.ringTarget(remaining: 5, total: 10) == 0.5)
-        #expect(NextEpisodeCountdown.ringTarget(remaining: -1, total: 10) == 0)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: 10, total: 10) == 0.9)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: 5, total: 10) == 0.4)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: 1, total: 10) == 0)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: 0, total: 10) == nil)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: -1, total: 10) == nil)
         #expect(NextEpisodeCountdown.ringTarget(remaining: 20, total: 10) == 1)
-        #expect(NextEpisodeCountdown.ringTarget(remaining: 5, total: 0) == 0)
+        #expect(NextEpisodeCountdown.ringTarget(remaining: 5, total: 0) == nil)
+    }
+}
+
+@Suite("Next episode prompt")
+struct NextEpisodePromptTests {
+    @Test func episodeUsesSeasonEpisodeMetadataAndNextLabel() {
+        let episode = BaseItemDto(
+            id: "ep-3",
+            indexNumber: 3,
+            name: "Episode Three",
+            parentIndexNumber: 1,
+            type: .episode
+        )
+        let prompt = NextEpisodePrompt.make(for: episode)
+        #expect(prompt.label == "Next Episode")
+        #expect(prompt.metadata == "S1, E3 · Episode Three")
+    }
+
+    @Test func episodeWithoutNumbersUsesItsNameOnly() {
+        let episode = BaseItemDto(id: "ep-4", name: "Special", type: .episode)
+        let prompt = NextEpisodePrompt.make(for: episode)
+        #expect(prompt.label == "Next Episode")
+        #expect(prompt.metadata == "Special")
+        #expect(NextEpisodePrompt.seasonEpisode(season: 2, episode: nil) == "S2")
+        #expect(NextEpisodePrompt.seasonEpisode(season: nil, episode: 4) == "E4")
+    }
+
+    @Test func movieInQueueUsesUpNextAndTitle() {
+        let movie = BaseItemDto(id: "movie-2", name: "Next Movie", type: .movie)
+        let prompt = NextEpisodePrompt.make(for: movie)
+        #expect(prompt.label == "Up Next")
+        #expect(prompt.metadata == "Next Movie")
+        #expect(NextEpisodePrompt.make(for: BaseItemDto(id: "movie-3", type: .movie)).metadata == nil)
     }
 }
 

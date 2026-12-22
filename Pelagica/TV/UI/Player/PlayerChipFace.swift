@@ -38,4 +38,5 @@ nonisolated struct PlayerChipFace: Equatable, Sendable {
     static let restart = PlayerChipFace(label: Strings.Player.restart, icon: "arrow.counterclockwise")
 
     static let skipSegmentIcon = "forward.end.fill"
+    static let nextEpisodeIcon = "play.fill"
 }

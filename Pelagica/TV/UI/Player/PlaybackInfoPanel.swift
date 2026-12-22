@@ -31,13 +31,16 @@ struct PlaybackInfoPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: LayoutSpacing.section) {
+            VStack(alignment: .leading, spacing: LayoutSpacing.panelSectionGap) {
+                Text(Strings.Player.statsTitle)
+                    .font(.playerStatsTitle)
+                    .foregroundStyle(.white)
                 ForEach(serverSections + playerSections) { section in
                     SectionView(section: section)
                 }
             }
-            .padding(LayoutSpacing.large)
-            .frame(width: Self.panelWidth, alignment: .leading)
+            .padding(LayoutSpacing.panelInset)
+            .frame(width: Self.panelWidth, alignment: .topLeading)
         }
         .scrollIndicators(.hidden)
         .frame(maxHeight: .infinity)
@@ -49,7 +52,7 @@ struct PlaybackInfoPanel: View {
         .environment(\.colorScheme, .dark)
         .overlay(
             RoundedRectangle(cornerRadius: Self.panelCornerRadius)
-                .strokeBorder(.white.opacity(0.15), lineWidth: 1)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.4), radius: 18, y: 6)
         .task {
@@ -236,20 +239,23 @@ struct PlaybackInfoPanel: View {
         var body: some View {
             VStack(alignment: .leading, spacing: LayoutSpacing.compact) {
                 Text(section.title.uppercased())
-                    .font(.eyebrow)
+                    .font(.playerStatsSection)
                     .foregroundStyle(.tint)
+                    .padding(.bottom, LayoutSpacing.hairline)
                 ForEach(section.rows) { row in
                     HStack(alignment: .firstTextBaseline, spacing: LayoutSpacing.medium) {
                         Text(row.label)
-                            .font(.bodySmall)
+                            .font(.playerStatsRow)
                             .foregroundStyle(.white.opacity(0.55))
                             .frame(width: 180, alignment: .leading)
                             .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(row.value)
-                            .font(.bodySmall)
+                            .font(.playerStatsRow)
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

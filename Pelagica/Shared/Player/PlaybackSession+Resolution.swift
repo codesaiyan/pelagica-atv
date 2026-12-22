@@ -335,21 +335,26 @@ extension PlaybackSession {
     func fetchSkippableSegments() async {
         guard let client, let itemID = currentItem.id else { return }
         do {
-            let request = Paths.getItemSegments(itemID: itemID, includeSegmentTypes: [.intro, .outro])
+            let request = Paths.getItemSegments(
+                itemID: itemID,
+                includeSegmentTypes: [.intro, .outro, .recap, .commercial]
+            )
             let result = try await client.send(request).value
-            for segment in result.items ?? [] {
-                guard
-                    let startTicks = segment.startTicks,
-                    let endTicks = segment.endTicks,
-                    endTicks > startTicks
-                else { continue }
-                let range = (Double(startTicks) / 10_000_000) ... (Double(endTicks) / 10_000_000)
-                switch segment.type {
-                case .intro: introRange = range
-                case .outro: outroRange = range
-                default: break
-                }
+            let segments = result.items ?? []
+            func range(_ segment: MediaSegmentDto) -> ClosedRange<TimeInterval>? {
+                guard let startTicks = segment.startTicks else { return nil }
+                let endTicks = max(startTicks, segment.endTicks ?? startTicks)
+                return (Double(startTicks) / 10_000_000) ... (Double(endTicks) / 10_000_000)
             }
+            introRange = segments.first { $0.type == .intro }.flatMap(range)
+            recapRange = segments.first { $0.type == .recap }.flatMap(range)
+            let outro = segments.filter { $0.type == .outro }
+                .max { ($0.startTicks ?? 0) < ($1.startTicks ?? 0) }
+            let runtime = currentItem.runTimeTicks.map { Double($0) / 10_000_000 }
+            outroRange = outro.flatMap(range).flatMap { NextEpisodePolicy.endCredits($0, runtime: runtime) }
+            commercialRanges = segments.filter { $0.type == .commercial }
+                .sorted { ($0.startTicks ?? 0) < ($1.startTicks ?? 0) }
+                .compactMap(range)
         } catch {
         }
     }

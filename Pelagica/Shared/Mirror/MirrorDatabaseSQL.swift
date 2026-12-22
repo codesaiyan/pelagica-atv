@@ -148,7 +148,7 @@ nonisolated enum MirrorSQL {
         ) != nil
     }
 
-    static func deleteItemRow(_ database: Database, row row: Row) throws -> Bool {
+    static func deleteItemRow(_ database: Database, row: Row) throws -> Bool {
         let id: String = row["id"]
         try database.execute(sql: "DELETE FROM items WHERE id = ?", arguments: [id])
         let deleted = database.changesCount > 0

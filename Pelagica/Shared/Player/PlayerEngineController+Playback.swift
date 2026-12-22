@@ -335,6 +335,7 @@ extension PlayerEngineController {
             currentSeconds = seconds
             updateRemainingSample()
         }
+        onTimeTick?(currentSeconds)
         // The first report comes two seconds in, so a short look still reaches the server. After
         // that it is every ten seconds. A pause reports on its own, from the state change.
         let isDue = PlaybackProgressPolicy.isReportDue(

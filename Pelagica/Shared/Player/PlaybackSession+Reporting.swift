@@ -36,7 +36,6 @@ extension PlaybackSession {
     }
 
     func reportProgress(seconds: TimeInterval, isPaused: Bool, allowZero: Bool = false) {
-        warmNextEpisodeIfNeeded(at: seconds)
         guard let client, let itemID = activeItemID, let mediaSourceID = currentMediaSourceID else { return }
         // A position of 0 is the item's own resume point, so a pause before the first tick must not send it.
         guard seconds > 0 || allowZero else { return }
@@ -60,48 +59,6 @@ extension PlaybackSession {
             itemID: itemID,
             positionTicks: positionTicks
         ))
-    }
-
-    /// Asks for the next episode's PlaybackInfo while this one still plays, so the change costs no
-    /// request and no wait. Episodes only, in the last 90 seconds.
-    func warmNextEpisodeIfNeeded(at seconds: TimeInterval) {
-        guard PlaybackQueuePolicy.shouldWarmNextEpisode(
-            isWarming: isWarmingNextEpisode,
-            hasWarmed: warmedNextEpisode != nil,
-            isEpisode: currentItem.type == .episode,
-            runtime: currentItem.runTimeTicks.map { Double($0) / 10_000_000 },
-            seconds: seconds
-        ), let client else { return }
-        isWarmingNextEpisode = true
-        Task { [weak self] in
-            guard let self else { return }
-            defer { self.isWarmingNextEpisode = false }
-            guard let next = await self.fetchNextEpisode(), let id = next.id else { return }
-            let info = try? await client.send(Paths.getPostedPlaybackInfo(
-                itemID: id,
-                parameters: .init(
-                    userID: self.userID,
-                    maxStreamingBitrate: Self.maxStreamingBitrate,
-                    startTimeTicks: 0,
-                    enableDirectPlay: true,
-                    enableDirectStream: true,
-                    enableTranscoding: true,
-                    allowVideoStreamCopy: true,
-                    allowAudioStreamCopy: true
-                ),
-                PlaybackInfoDto(
-                    allowAudioStreamCopy: true,
-                    allowVideoStreamCopy: true,
-                    deviceProfile: Self.deviceProfile,
-                    enableDirectPlay: true,
-                    enableDirectStream: true,
-                    enableTranscoding: true,
-                    maxStreamingBitrate: Self.maxStreamingBitrate,
-                    userID: self.userID
-                )
-            )).value
-            if let info { self.warmedNextEpisode = (id, info) }
-        }
     }
 
     func reportStopped(seconds: TimeInterval) {

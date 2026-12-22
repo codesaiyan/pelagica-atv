@@ -26,8 +26,12 @@ struct PlayerControlsOverlay: View {
     let subtitleDeleteState: PlaybackSession.SubtitleDeleteState
     let introRange: ClosedRange<TimeInterval>?
     let outroRange: ClosedRange<TimeInterval>?
+    var recapRange: ClosedRange<TimeInterval>?
+    var commercialRanges: [ClosedRange<TimeInterval>] = []
     let trickplay: TrickplayProvider?
     let playbackInfo: PlaybackInfoDetails?
+    let nextEpisode: NextEpisodePrompt?
+    let nextEpisodeCountdownProgress: Double?
     let onSelectAudio: (MediaStream) -> Void
     let onSelectSubtitle: (MediaStream?) -> Void
     let onSelectSecondarySubtitle: (MediaStream?) -> Void
@@ -39,23 +43,28 @@ struct PlayerControlsOverlay: View {
     let onRequestSubtitleDelete: (Int) -> Void
     let onConfirmSubtitleDelete: () -> Void
     let onDismissSubtitleDelete: () -> Void
+    let onPlayNextEpisode: () -> Void
+    let onCancelNextEpisode: () -> Void
     let onClose: () -> Void
 
     @FocusState var focusedField: Field?
-    @State var controlsVisible = true
+    @State var controlsVisible = false
     @State var hideGeneration = 0
     @State var activeSkipSegment: ActiveSkipSegment?
     @State var openPanel: TrackPanel?
     @State var scrubGeneration = 0
+    @State var burst: PlayerTransportReadout.PressBurst?
+    @State var burstClearTask: Task<Void, Never>?
     @State var scan: SeekScan?
     @State var showsPlaybackInfo = false
     @State var touchScrubActivity: ContinuousClock.Instant?
     @State var isTouchScrubbing = false
-    @State var contentSize: CGSize = .zero
 
     var body: some View {
+        let optionsForPanel = openPanel.map { trackOptions(for: $0) } ?? []
+        let selectedTrackIndex = openPanel.flatMap { selectedIndex(for: $0) }
         ZStack {
-            PlayerControlScrims(size: contentSize, visible: controlsVisible)
+            PlayerControlScrims(visible: controlsVisible)
 
             if controller.isBuffering {
                 PlayerBufferingIndicator()
@@ -72,70 +81,57 @@ struct PlayerControlsOverlay: View {
 
             PlayerControlsTopBar(title: title, subtitle: subtitle, visible: controlsVisible)
 
-            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
-                Spacer(minLength: 0)
-                if let openPanel, controlsVisible {
-                    HStack(spacing: LayoutSpacing.none) {
-                        Spacer(minLength: 0)
-                        PlayerTrackPanelView(
-                            title: openPanel.title,
-                            options: trackOptions(for: openPanel),
-                            selected: selectedIndex(for: openPanel),
-                            focusedField: $focusedField,
-                            onSelect: { select($0, in: openPanel) },
-                            onDelete: { requestSubtitleDeletion($0) }
-                        )
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)))
-                    }
-                    .padding(.bottom, LayoutSpacing.section)
+            PlayerTransportStackView(
+                controller: controller,
+                trickplay: trickplay,
+                controlsVisible: controlsVisible,
+                scan: scan,
+                pressBurst: burst,
+                audioStreams: audioStreams,
+                selectedAudioIndex: selectedAudioIndex,
+                subtitleStreams: subtitleStreams,
+                selectedSubtitleIndex: selectedSubtitleIndex,
+                supportsSubtitleSearch: supportsSubtitleSearch,
+                hasPlaybackInfo: playbackInfo != nil,
+                showsPlaybackInfo: $showsPlaybackInfo,
+                activeSkipSegment: activeSkipSegment,
+                nextEpisode: nextEpisode,
+                nextEpisodeCountdownProgress: nextEpisodeCountdownProgress,
+                focusedField: $focusedField,
+                openPanel: openPanel,
+                trackOptions: optionsForPanel,
+                selectedTrackIndex: selectedTrackIndex,
+                isDisabled: openPanel != nil || subtitleSearchVisible || isSubtitleDeletePromptVisible,
+                onSelectTrack: { (option: PlayerControlsOverlay.TrackOption) in
+                    guard let openPanel else { return }
+                    select(option, in: openPanel)
+                },
+                onDeleteTrack: { (option: PlayerControlsOverlay.TrackOption) in
+                    requestSubtitleDeletion(option)
+                },
+                onTogglePanel: { (panel: PlayerControlsOverlay.TrackPanel) in
+                    togglePanel(panel)
+                },
+                onSkipSegment: { skipActiveSegment() },
+                onRestart: { restartPlayback() },
+                onPlayNextEpisode: onPlayNextEpisode,
+                onScrubberSelect: { handleScrubberSelect() },
+                onMoveCommand: { (direction: MoveCommandDirection) in
+                    handleMoveCommand(direction)
                 }
-                PlayerControlsTransportBarView(
-                    controller: controller,
-                    trickplay: trickplay,
-                    controlsVisible: controlsVisible,
-                    scan: scan,
-                    audioStreams: audioStreams,
-                    selectedAudioIndex: selectedAudioIndex,
-                    subtitleStreams: subtitleStreams,
-                    selectedSubtitleIndex: selectedSubtitleIndex,
-                    supportsSubtitleSearch: supportsSubtitleSearch,
-                    hasPlaybackInfo: playbackInfo != nil,
-                    showsPlaybackInfo: $showsPlaybackInfo,
-                    activeSkipSegment: activeSkipSegment,
-                    focusedField: $focusedField,
-                    scrubGeneration: $scrubGeneration,
-                    isSwipeMoveCommand: { isSwipeMoveCommand },
-                    showControls: { showControls() },
-                    onTogglePanel: { togglePanel($0) },
-                    onSkipSegment: { skipActiveSegment() },
-                    onRestart: { restartPlayback() },
-                    onScrubberSelect: { handleScrubberSelect() },
-                    onScanPress: { handleScanPress(direction: $0) }
-                )
-                .disabled(openPanel != nil || subtitleSearchVisible || isSubtitleDeletePromptVisible)
-            }
-            .padding(.horizontal, LayoutSpacing.screenEdge)
-            .padding(.bottom, LayoutSpacing.page)
+            )
 
-            if let activeSkipSegment, !controlsVisible, !subtitleSearchVisible, !isSubtitleDeletePromptVisible {
-                VStack(spacing: LayoutSpacing.none) {
-                    Spacer(minLength: 0)
-                    HStack(spacing: LayoutSpacing.none) {
-                        Spacer(minLength: 0)
-                        Button {
-                            skipActiveSegment()
-                        } label: {
-                            PlayerSkipHintView(title: activeSkipSegment.kind.title)
-                        }
-                        .buttonStyle(PlainActionButtonStyle())
-                        .focusEffectDisabled()
-                        .focused($focusedField, equals: .skip)
-                    }
-                    .padding(.bottom, LayoutSpacing.page)
+            PlayerFloatingPillsView(
+                activeSkipSegment: activeSkipSegment,
+                nextEpisode: nextEpisode,
+                nextEpisodeCountdownProgress: nextEpisodeCountdownProgress,
+                visible: !controlsVisible && !subtitleSearchVisible && !isSubtitleDeletePromptVisible,
+                focusedField: $focusedField,
+                onSelect: { handleHiddenSelect() },
+                onMoveCommand: { (direction: MoveCommandDirection) in
+                    handleMoveCommand(direction)
                 }
-                .padding(.horizontal, LayoutSpacing.screenEdge)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            )
 
             PlayerSubtitleDialogsView(
                 searchVisible: subtitleSearchVisible,
@@ -151,15 +147,12 @@ struct PlayerControlsOverlay: View {
                 onDismissError: onDismissSubtitleDelete
             )
         }
-        .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
-        } action: { newSize in
-            contentSize = newSize
-        }
+        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.3), value: controlsVisible)
-        .animation(.easeInOut(duration: 0.2), value: openPanel)
+        .animation(.smooth(duration: 0.32), value: openPanel)
         .animation(.easeInOut(duration: 0.2), value: showsPlaybackInfo)
         .animation(.easeInOut(duration: 0.25), value: activeSkipSegment)
+        .animation(.easeInOut(duration: 0.3), value: nextEpisode)
         .animation(.easeInOut(duration: 0.3), value: subtitleSearchVisible)
         .animation(.easeInOut(duration: 0.25), value: isSubtitleDeletePromptVisible)
         .onPlayPauseCommand {
@@ -183,6 +176,8 @@ struct PlayerControlsOverlay: View {
                 closePanel(openPanel)
             } else if controlsVisible {
                 hideControls()
+            } else if nextEpisode != nil {
+                onCancelNextEpisode()
             } else {
                 onClose()
             }
@@ -191,30 +186,12 @@ struct PlayerControlsOverlay: View {
             focusedField = .scrubber
             scheduleAutoHide()
         }
-        .onChange(of: activeSkipSegment?.kind) { _, kind in
-            if kind != nil {
-                focusedField = .skip
-            } else if focusedField == .skip || focusedField == nil {
-                focusedField = .scrubber
-            }
-        }
+        .onChange(of: activeSkipSegment?.kind) { _, kind in handleActiveSkipChange(kind) }
+        .onChange(of: nextEpisode) { _, prompt in handleNextEpisodeChange(prompt) }
+        .onChange(of: controlsVisible) { _, visible in handleControlsVisibilityChange(visible) }
         .onChange(of: controller.clock.currentSeconds, initial: true) { _, now in updateSkipSegment(at: now) }
-        .onChange(of: focusedField) { _, field in
-            scheduleAutoHide()
-            if field == nil {
-                Task { @MainActor in
-                    guard focusedField == nil,
-                        !subtitleSearchVisible,
-                        !isSubtitleDeletePromptVisible
-                    else { return }
-                    if let openPanel {
-                        focusedField = .trackOption(initialRow(for: openPanel))
-                    } else {
-                        focusedField = .scrubber
-                    }
-                }
-            }
-        }
+        .onChange(of: skipSegmentRanges) { _, _ in updateSkipSegment(at: controller.clock.currentSeconds) }
+        .onChange(of: focusedField) { _, field in handleFocusedFieldChange(field) }
         .onChange(of: subtitleSearchVisible) { _, visible in
             handleSubtitleSearchVisibilityChange(visible)
         }

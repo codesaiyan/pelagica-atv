@@ -39,26 +39,30 @@ struct PlaybackSessionTests {
         #expect(movieWithYear.subtitle == "2020")
     }
 
-    @Test func testQueueAdvancesAndSkipsCurrentItem() {
+    @Test func testQueueResolvesThenAdvancesAndSkipsCurrentItem() {
         let first = BaseItemDto(id: "first", name: "First", type: .movie)
         let second = BaseItemDto(id: "second", name: "Second", type: .movie)
         let third = BaseItemDto(id: "third", name: "Third", type: .movie)
         let session = PlaybackSession(item: second, queue: [first, second, third], queueIndex: 0)
-        #expect(session.nextQueuedItem()?.id == "third")
+        session.resolveNextItem()
+        #expect(session.nextItem?.id == "third")
+        #expect(session.queueIndex == 0)
+        session.advanceToNextItem()
+        #expect(session.currentItem.id == "third")
         #expect(session.queueIndex == 2)
-        #expect(session.nextQueuedItem() == nil)
+        #expect(session.nextItem == nil)
     }
 
-    @Test func testFetchNextItemUsesQueueOrReturnsNilWithoutClient() async {
+    @Test func testResolveNextItemUsesQueueOrStaysNilWithoutSuccessor() {
         let queued = BaseItemDto(id: "queued", type: .movie)
         let item = BaseItemDto(id: "current", type: .movie)
         let session = PlaybackSession(item: item, queue: [item, queued], queueIndex: 0)
-        let next = await session.fetchNextItem()
-        #expect(next?.id == "queued")
+        session.resolveNextItem()
+        #expect(session.nextItem?.id == "queued")
 
         let empty = PlaybackSession(item: item)
-        let fetched = await empty.fetchNextItem()
-        #expect(fetched == nil)
+        empty.resolveNextItem()
+        #expect(empty.nextItem == nil)
     }
 
     @Test func testBurnInOnlyForImageSubtitles() {

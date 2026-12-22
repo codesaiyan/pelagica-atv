@@ -3,13 +3,11 @@
 //  Pelagica
 //
 
-import JellyfinAPI
 import SwiftUI
 
 /// Sodalite-style timeline: scrub preview card or clock, progress bar with seek trail, and the time row.
 struct ScrubberBar: View {
     let clock: PlaybackClock
-    let trickplay: TrickplayProvider?
     var isFocused = true
     var isPaused = false
     var readout: SeekReadout?
@@ -26,9 +24,6 @@ struct ScrubberBar: View {
 
     var body: some View {
         VStack(spacing: LayoutSpacing.close) {
-            if let scrubSeconds = clock.scrubSeconds {
-                PlayerScrubPreviewArea(seconds: scrubSeconds, trickplay: trickplay)
-            }
             PlayerProgressBarView(
                 progress: progress,
                 bufferedProgress: CGFloat(PlaybackBufferPolicy.fraction(

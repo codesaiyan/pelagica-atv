@@ -114,15 +114,20 @@ nonisolated enum Strings {
     enum Player {
         static let audiotracks = "Audio Tracks"
         static let buffering = "Buffering"
+        static let nextEpisode = "Next Episode"
         static let off = "Off"
-        static let playbackinfo = "Playback Info"
+        static let playbackinfo = "Stats"
+        static let statsTitle = "Stats for Nerds"
         static let playbackdecodeerrorfailed = "This video could not be played on your device."
         static let restart = "Restart"
         static let secondaryOff = "Secondary: Off"
         static let secondaryTracks = "Secondary Subtitles"
+        static let skipcommercial = "Skip Commercial"
         static let skipintro = "Skip Intro"
         static let skipoutro = "Skip Outro"
+        static let skiprecap = "Skip Recap"
         static let unknown = "Unknown"
+        static let upNext = "Up Next"
         static func chipAudio(_ track: Any) -> String {
             "Audio: \(track)"
         }

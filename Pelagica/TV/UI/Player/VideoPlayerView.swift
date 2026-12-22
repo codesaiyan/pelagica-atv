@@ -72,8 +72,12 @@ struct VideoPlayerView: View {
                     subtitleDeleteState: session.subtitleDeleteState,
                     introRange: session.introRange,
                     outroRange: session.outroRange,
+                    recapRange: session.recapRange,
+                    commercialRanges: session.commercialRanges,
                     trickplay: session.trickplay,
                     playbackInfo: session.playbackInfo,
+                    nextEpisode: session.activeNextEpisodePrompt,
+                    nextEpisodeCountdownProgress: session.nextEpisodeCountdownProgress,
                     onSelectAudio: session.selectAudioTrack,
                     onSelectSubtitle: session.selectSubtitleTrack,
                     onSelectSecondarySubtitle: session.selectSecondarySubtitleTrack,
@@ -89,6 +93,8 @@ struct VideoPlayerView: View {
                     onRequestSubtitleDelete: { session.requestSubtitleDeletion(streamIndex: $0) },
                     onConfirmSubtitleDelete: { session.confirmSubtitleDeletion() },
                     onDismissSubtitleDelete: { session.dismissSubtitleDeletionPrompt() },
+                    onPlayNextEpisode: { session.advanceToNextItem() },
+                    onCancelNextEpisode: { session.cancelNextEpisode() },
                     onClose: { dismiss() }
                 )
             case .loading:

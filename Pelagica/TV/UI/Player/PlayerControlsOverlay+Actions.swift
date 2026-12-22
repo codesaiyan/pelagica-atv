@@ -11,14 +11,12 @@ extension PlayerControlsOverlay {
     /// Driven from the clock without observing it, so this view only re-renders when a segment
     /// starts or ends rather than on every position update.
     func updateSkipSegment(at now: TimeInterval) {
-        let segment: ActiveSkipSegment?
-        if let introRange, introRange.contains(now) {
-            segment = ActiveSkipSegment(kind: .intro, endSeconds: introRange.upperBound)
-        } else if let outroRange, outroRange.contains(now) {
-            segment = ActiveSkipSegment(kind: .outro, endSeconds: outroRange.upperBound)
-        } else {
-            segment = nil
-        }
+        let segment = SkipSegmentResolver.active(
+            recap: recapRange,
+            intro: introRange,
+            commercials: commercialRanges,
+            time: now
+        )
         if segment != activeSkipSegment {
             activeSkipSegment = segment
         }
@@ -48,6 +46,7 @@ extension PlayerControlsOverlay {
 
     func skipActiveSegment() {
         guard let activeSkipSegment else { return }
+        self.activeSkipSegment = nil
         controller.seek(to: activeSkipSegment.endSeconds)
     }
 
@@ -64,6 +63,7 @@ extension PlayerControlsOverlay {
         var fields: [Field] = []
         if visibility.restart { fields.append(.restart) }
         if visibility.skip { fields.append(.skip) }
+        if visibility.nextEpisode { fields.append(.nextEpisode) }
         if visibility.audio { fields.append(.audio) }
         if visibility.subtitles { fields.append(.subtitles) }
         if visibility.playbackInfo { fields.append(.playbackInfo) }
@@ -91,6 +91,8 @@ extension PlayerControlsOverlay {
             current.hold(direction: sign, at: now)
             scan = current
         } else {
+            burstClearTask?.cancel()
+            burst = nil
             scan = SeekScan(duration: controller.durationSeconds, direction: sign, heldAt: now)
             controller.scrub(by: 0)
         }
@@ -101,15 +103,6 @@ extension PlayerControlsOverlay {
         guard var current = scan, !current.isHeld else { return }
         current.press(direction: direction, at: .now)
         scan = current
-        showControls()
-    }
-
-    func handleScrubberSelect() {
-        if scan != nil || controller.isScrubbing {
-            finishScan(commit: true)
-        } else if controlsVisible {
-            controller.togglePlayPause()
-        }
         showControls()
     }
 
@@ -236,7 +229,11 @@ extension PlayerControlsOverlay {
                 hasStarted: controller.hasStartedPlayback,
                 position: position
             ),
-            skip: activeSkipSegment != nil,
+            skip: Self.showsSkipSegment(
+                hasActiveSkipSegment: activeSkipSegment != nil,
+                hasNextEpisode: nextEpisode != nil
+            ),
+            nextEpisode: nextEpisode != nil,
             audio: audioStreams.count > 1,
             subtitles: supportsSubtitleSearch || !subtitleStreams.isEmpty,
             playbackInfo: playbackInfo != nil
@@ -357,6 +354,20 @@ extension PlayerControlsOverlay {
 
     // MARK: Visibility
 
+    func handleControlsVisibilityChange(_ visible: Bool) {
+        if visible {
+            if focusedField == .skip || focusedField == .nextEpisode {
+                focusedField = .scrubber
+            }
+            return
+        }
+        if hiddenPromptFocus != nil {
+            focusHiddenPromptIfNeeded()
+        } else if focusedField != .scrubber {
+            focusedField = .scrubber
+        }
+    }
+
     func showControls() {
         controlsVisible = true
         scheduleAutoHide()
@@ -365,7 +376,9 @@ extension PlayerControlsOverlay {
     func hideControls() {
         controlsVisible = false
         openPanel = nil
-        if focusedField != .skip {
+        if hiddenPromptFocus != nil {
+            focusHiddenPromptIfNeeded()
+        } else if focusedField != .scrubber {
             focusedField = .scrubber
         }
     }

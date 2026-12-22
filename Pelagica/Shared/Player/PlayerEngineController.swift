@@ -31,6 +31,8 @@ final class PlayerEngineController {
     var externalSubtitleTrackIDs: [URL: Int] = [:]
 
     var onProgress: ((TimeInterval, Bool) -> Void)?
+    /// Every engine clock tick while an item is loaded, for prompt and warm checks.
+    var onTimeTick: ((TimeInterval) -> Void)?
     var onPlaybackEnded: (() -> Void)?
     var onPlaybackFailed: (() -> Void)?
     var onRestart: (() -> Void)?

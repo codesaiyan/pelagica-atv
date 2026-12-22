@@ -29,6 +29,19 @@ nonisolated enum PlaybackQueuePolicy {
         queue.indices.first { $0 > queueIndex && queue[$0].id != currentItemID }
     }
 
+    static func nextItem(
+        queue: [BaseItemDto],
+        after queueIndex: Int,
+        currentItemID: String?
+    ) -> BaseItemDto? {
+        guard let index = nextIndex(
+            queue: queue,
+            after: queueIndex,
+            currentItemID: currentItemID
+        ) else { return nil }
+        return queue[index]
+    }
+
     static func stopPosition(
         seconds: TimeInterval,
         lastReported: TimeInterval,

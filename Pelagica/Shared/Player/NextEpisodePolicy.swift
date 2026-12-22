@@ -8,7 +8,9 @@ import Foundation
 /// Pure rules for the next-episode prompt, countdown and successor warm timing.
 nonisolated enum NextEpisodePolicy {
     /// Default countdown length while Pelagica has no playback settings screen.
-    static let countdownSeconds: TimeInterval = 10
+    static let countdownSeconds: Int = 10
+    /// Default countdown anchor: the credits marker, or the end without one.
+    static let defaultCountdownAnchor: CountdownAnchor = .outro
     /// How far from the end the prompt opens when the server has no outro marker.
     static let fallbackWindowSeconds: TimeInterval = 30
     /// How far ahead of the switch the successor is warmed.
@@ -33,14 +35,14 @@ nonisolated enum NextEpisodePolicy {
     /// Neither anchor lets the countdown outlive the source.
     static func countdownStart(
         anchor: CountdownAnchor,
-        lengthSeconds: TimeInterval,
+        lengthSeconds: Int,
         remainingSeconds: TimeInterval
     ) -> Int? {
         guard lengthSeconds > 0, remainingSeconds.isFinite, remainingSeconds > 0 else { return nil }
         let left = max(1, Int(ceil(remainingSeconds)))
         switch anchor {
-        case .outro: return min(Int(lengthSeconds), left)
-        case .end: return remainingSeconds <= lengthSeconds ? left : nil
+        case .outro: return min(lengthSeconds, left)
+        case .end: return remainingSeconds <= Double(lengthSeconds) ? left : nil
         }
     }
 
@@ -84,20 +86,52 @@ nonisolated enum NextEpisodePolicy {
         }
         return remainingSeconds < successorWarmLeadSeconds
     }
-}
 
-/// Remaining and total seconds of the next-episode countdown.
-nonisolated struct NextEpisodeCountdown: Equatable, Sendable {
-    let remaining: TimeInterval
-    let total: TimeInterval
-
-    /// Depleting arc fraction around the play glyph, in 0...1.
-    static func ringTarget(remaining: TimeInterval, total: TimeInterval) -> Double {
-        guard total > 0 else { return 0 }
-        return min(max(remaining / total, 0), 1)
+    /// What the session does when the engine reports end-of-media.
+    enum EndOfPlaybackOutcome: Equatable {
+        /// Playback never produced a frame, or the countdown already owns the switch.
+        case ignore
+        /// Show the prompt and start the countdown.
+        case showOverlayAndAdvance
+        /// Switch now without showing the prompt again: it was dismissed earlier, or its
+        /// countdown was cancelled after the episode was allowed to play out.
+        case advanceWithoutOverlay
+        /// Nothing follows, or the viewer rejected the successor. Close the player.
+        case dismissPlayer
     }
 
-    var ringTarget: Double {
-        Self.ringTarget(remaining: remaining, total: total)
+    /// State the session contributes when the engine reports end-of-media.
+    struct EndOfPlaybackState: Equatable, Sendable {
+        let hasStartedPlaying: Bool
+        let hasNextEpisode: Bool
+        let advanceCancelled: Bool
+        let overlayDismissed: Bool
+        let countdownRunning: Bool
+        let overlayVisible: Bool
+    }
+
+    /// Routes end-of-media. A prompt dismissed while the source still runs keeps the advance:
+    /// it clears the card off the credits, then the successor follows at the real end.
+    static func endOfPlaybackOutcome(_ state: EndOfPlaybackState) -> EndOfPlaybackOutcome {
+        guard state.hasStartedPlaying else { return .ignore }
+        let willAdvance = state.hasNextEpisode && !state.advanceCancelled
+        if willAdvance {
+            if state.countdownRunning { return .ignore }
+            if state.overlayDismissed { return .advanceWithoutOverlay }
+            return .showOverlayAndAdvance
+        }
+        return state.overlayVisible ? .ignore : .dismissPlayer
+    }
+}
+
+/// The depleting arc fraction around the next-episode play glyph.
+nonisolated enum NextEpisodeCountdown {
+    /// The fraction the ring must arrive at during this tick, or nil when no countdown is
+    /// running. `total` is what the countdown started from, not a fixed default. Returning the
+    /// tick's own fraction would draw the ring a second behind, so the target is the next
+    /// second's value and the arc lands on zero exactly when the next episode starts.
+    static func ringTarget(remaining: Int, total: Int) -> Double? {
+        guard total > 0, remaining > 0 else { return nil }
+        return min(1, Double(remaining - 1) / Double(total))
     }
 }

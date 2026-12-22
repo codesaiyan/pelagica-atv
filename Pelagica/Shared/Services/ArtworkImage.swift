@@ -59,15 +59,3 @@ nonisolated enum ArtworkImage {
         return values.max()
     }
 }
-
-extension CacheGuard: ImagePipeline.Delegate {
-    @ImagePipelineActor
-    func willCache(
-        data: Data,
-        image: ImageContainer?,
-        for request: ImageRequest,
-        pipeline: ImagePipeline
-    ) async -> Data? {
-        ImagePayload.isComplete(data) ? data : nil
-    }
-}

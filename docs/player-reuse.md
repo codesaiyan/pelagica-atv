@@ -215,15 +215,16 @@ Completed and committed:
 - Slice 4: restart chip and focus order (`9356285`).
 - Sodalite alignment for slices 1-4 rules and scan timing (`3353c9c`).
 - Slice 5: secondary subtitles: candidates, conflict handling, sidecar selection, cue overlay, pinned menu header and submenu (`a3f4b03`).
-- Slice 6: online subtitle search (`Search online...`), language rows, result sort, download polling and timeout retry, delete prompt, external-row hint, hold-to-delete, stream refresh and signature remap. No commit yet.
+- Slice 6: online subtitle search (`Search online...`), language rows, result sort, download polling and timeout retry, delete prompt, external-row hint, hold-to-delete, stream refresh and signature remap (`428092f`).
+- Slice 7: picture mode picker chip. Skipped by request.
+- Slice 8: next-episode successor resolution from the queue or adjacent episode, warm PlaybackInfo moved to time ticks, prompt trigger window and credits filter, countdown anchor and ring, transport chip between Skip and Audio, floating glass pill with metadata line, Menu/Back cancel, scrub-back reset, and one shared advance function. No commit yet.
 
-Checks: focused Swift Testing suites pass for the added and changed logic (40 tests in `SubtitleSearchTests`, `SecondarySubtitleTests`, `PlayerControlsTests`); SwiftLint has 0 violations on changed files. The UI has not been viewed in the simulator. Hold-to-delete uses a SwiftUI long press and was not tested with remote input.
+Checks: focused Swift Testing suites pass (59 tests in `NextEpisodePolicyTests`, `NextEpisodePromptTests`, `PlaybackQueuePolicyTests`, `PlayerChipFocusOrderTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, `PlaybackSessionTests`); SwiftLint has 0 violations on changed files. The UI has not been viewed in the simulator. Hold-to-delete uses a SwiftUI long press and was not tested with remote input. The next-episode chip, floating pill, ring and focus handover were not tested with remote input.
 
-Remaining slices, in order:
+Remaining work:
 
-1. Slice 7: picture mode picker chip.
-2. Slice 8: Next Episode chip, prompt, and countdown ring. The pure policy helper is already in place.
-3. Optional device polish: focus movement order between chips and timeline.
+1. Optional device polish: focus movement order between chips and timeline.
+2. Device check of the slice 6 hold-to-delete gesture and the slice 8 prompt/countdown focus flow.
 
 The detailed plan below is kept for reference.
 
@@ -381,4 +382,4 @@ After changes: regenerate the project, build, run focused unit tests, lint, inst
 
 ## Status
 
-Player skin port implemented in SwiftUI. Deferred port slices 1-5 are committed. Slice 6 (online subtitle search and hold-to-delete) is implemented and awaiting commit. Slice 7 (picture mode picker chip) is next. See "Progress" above for commits and remaining work.
+Player skin port implemented in SwiftUI. Deferred port slices 1-6 are committed. Slice 7 (picture mode picker chip) was skipped by request. Slice 8 (next episode chip, prompt and countdown ring) is implemented and uncommitted. See "Progress" above for checks and remaining work.

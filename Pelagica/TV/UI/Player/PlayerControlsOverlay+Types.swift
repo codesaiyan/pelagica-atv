@@ -16,6 +16,7 @@ extension PlayerControlsOverlay {
         case subtitles
         case playbackInfo
         case skip
+        case nextEpisode
         /// A row in the open track panel, keyed by stream index (`nil` for "Off").
         case trackOption(Int?)
         case secondaryHeader
@@ -31,7 +32,18 @@ extension PlayerControlsOverlay {
 
     struct ActiveSkipSegment: Equatable {
         let kind: SkipSegmentKind
+        let startSeconds: TimeInterval
         let endSeconds: TimeInterval
+    }
+
+    struct SkipSegmentRanges: Equatable {
+        let intro: ClosedRange<TimeInterval>?
+        let recap: ClosedRange<TimeInterval>?
+        let commercials: [ClosedRange<TimeInterval>]
+    }
+
+    var skipSegmentRanges: SkipSegmentRanges {
+        SkipSegmentRanges(intro: introRange, recap: recapRange, commercials: commercialRanges)
     }
 
     static let jumpSeconds: TimeInterval = 10
@@ -40,6 +52,7 @@ extension PlayerControlsOverlay {
     static let scrubCommitDelay: Duration = .seconds(0.8)
     static let holdTickInterval: Duration = .milliseconds(80)
     static let swipeMoveCommandGrace: Duration = .milliseconds(400)
+    static let burstWindow: Duration = .seconds(1.2)
 
     static let controlScrimStops: [Gradient.Stop] = [
         .init(color: .clear, location: 0.00),
@@ -57,6 +70,7 @@ extension PlayerControlsOverlay {
     struct ChipVisibility: Equatable {
         let restart: Bool
         let skip: Bool
+        let nextEpisode: Bool
         let audio: Bool
         let subtitles: Bool
         let playbackInfo: Bool

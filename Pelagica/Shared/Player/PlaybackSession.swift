@@ -28,6 +28,8 @@ final class PlaybackSession {
     var selectedSecondarySubtitleStreamIndex: Int?
     var introRange: ClosedRange<TimeInterval>?
     var outroRange: ClosedRange<TimeInterval>?
+    var recapRange: ClosedRange<TimeInterval>?
+    var commercialRanges: [ClosedRange<TimeInterval>] = []
     var trickplay: TrickplayProvider?
     var currentMediaSourceID: String?
 
@@ -43,8 +45,22 @@ final class PlaybackSession {
     var burnedInSubtitleStreamIndex: Int?
     var activeItemID: String?
     /// Next episode's PlaybackInfo, asked for near the end so the swap needs no request.
-    var warmedNextEpisode: (itemID: String, info: PlaybackInfoResponse)?
-    var isWarmingNextEpisode = false
+    @ObservationIgnored var warmedNextEpisode: (itemID: String, info: PlaybackInfoResponse)?
+    @ObservationIgnored var isWarmingNextEpisode = false
+    /// Resolved successor for this item, from the queue or the series episode list.
+    var nextItem: BaseItemDto?
+    @ObservationIgnored var hasResolvedNextItem = false
+    @ObservationIgnored var nextQueueIndex: Int?
+    var showNextEpisodePrompt = false
+    var nextEpisodeCountdownRemaining = 0
+    var nextEpisodeCountdownTotal = 0
+    var isNextEpisodeCountdownActive = false
+    var nextEpisodeCancelled = false
+    var nextEpisodePromptDismissed = false
+    @ObservationIgnored var lastPlaybackTimeForNextEpisode: TimeInterval = 0
+    @ObservationIgnored var isAdvancingNextEpisode = false
+    @ObservationIgnored var nextEpisodeCountdownTask: Task<Void, Never>?
+    @ObservationIgnored var nextEpisodeWarmGeneration = 0
     var currentPlaySessionID: String?
     /// Last position sent for the item that plays, so a stop off a cold clock keeps the resume point.
     var lastReportedSeconds: TimeInterval = 0
@@ -136,6 +152,7 @@ final class PlaybackSession {
         controller.onPlaybackEnded = { [weak self] in self?.handlePlaybackEnded() }
         controller.onPlaybackFailed = { [weak self] in self?.handlePlaybackFailed() }
         controller.onRestart = { [weak self] in self?.reportRestart() }
+        controller.onTimeTick = { [weak self] in self?.handleTimeTick($0) }
     }
 
     var client: JellyfinClient? { appState?.client }
@@ -150,8 +167,10 @@ final class PlaybackSession {
         didFallBackToTranscode = false
         introRange = nil
         outroRange = nil
+        recapRange = nil
+        commercialRanges = []
         lastReportedSeconds = 0
-        warmedNextEpisode = nil
+        resetNextEpisodeForLoad()
         selectedSubtitleStreamIndex = nil
         selectedSecondarySubtitleStreamIndex = nil
         burnedInSubtitleStreamIndex = nil
@@ -179,6 +198,7 @@ final class PlaybackSession {
         subtitleSearchGeneration += 1
         subtitleSearchVisible = false
         subtitleDeleteState = .hidden
+        endNextEpisode()
         appState?.remoteControl.unregister(self)
         reportStopped(seconds: controller.currentSeconds)
         controller.stop()
@@ -222,18 +242,6 @@ final class PlaybackSession {
 
     // MARK: - End of playback
 
-    func handlePlaybackEnded() {
-        reportStopped(seconds: controller.currentSeconds)
-        activeItemID = nil
-        Task {
-            if let next = await fetchNextItem() {
-                currentItem = next
-            } else {
-                isFinished = true
-            }
-        }
-    }
-
     /// The engine can decode almost anything, so a direct-play failure usually means a broken file
     /// or an unreachable static stream.
     /// Give the server one chance to transcode before giving up.
@@ -252,20 +260,6 @@ final class PlaybackSession {
                 mediaSourceID: currentMediaSourceID
             )
         }
-    }
-
-    func fetchNextItem() async -> BaseItemDto? {
-        queue.isEmpty ? await fetchNextEpisode() : nextQueuedItem()
-    }
-
-    func nextQueuedItem() -> BaseItemDto? {
-        guard let nextIndex = PlaybackQueuePolicy.nextIndex(
-            queue: queue,
-            after: queueIndex,
-            currentItemID: currentItem.id
-        ) else { return nil }
-        queueIndex = nextIndex
-        return queue[nextIndex]
     }
 
     func fetchNextEpisode() async -> BaseItemDto? {

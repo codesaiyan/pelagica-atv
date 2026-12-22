@@ -26,6 +26,7 @@ struct PlayerChipFocusOrderTests {
     private let all = PlayerControlsOverlay.ChipVisibility(
         restart: true,
         skip: true,
+        nextEpisode: true,
         audio: true,
         subtitles: true,
         playbackInfo: true
@@ -33,7 +34,7 @@ struct PlayerChipFocusOrderTests {
 
     @Test func chipOrderStartsWithRestart() {
         #expect(PlayerControlsOverlay.chipFields(all) == [
-            .restart, .skip, .audio, .subtitles, .playbackInfo
+            .restart, .skip, .nextEpisode, .audio, .subtitles, .playbackInfo
         ])
     }
 
@@ -41,14 +42,16 @@ struct PlayerChipFocusOrderTests {
         let noRestart = PlayerControlsOverlay.ChipVisibility(
             restart: false,
             skip: true,
+            nextEpisode: true,
             audio: true,
             subtitles: false,
             playbackInfo: true
         )
-        #expect(PlayerControlsOverlay.chipFields(noRestart) == [.skip, .audio, .playbackInfo])
+        #expect(PlayerControlsOverlay.chipFields(noRestart) == [.skip, .nextEpisode, .audio, .playbackInfo])
         let none = PlayerControlsOverlay.ChipVisibility(
             restart: false,
             skip: false,
+            nextEpisode: false,
             audio: false,
             subtitles: false,
             playbackInfo: false
@@ -58,9 +61,11 @@ struct PlayerChipFocusOrderTests {
 
     @Test func focusFallbackDropsHiddenRestart() {
         #expect(PlayerControlsOverlay.focusFallback(preferred: .restart, visibility: all) == .restart)
+        #expect(PlayerControlsOverlay.focusFallback(preferred: .nextEpisode, visibility: all) == .nextEpisode)
         let noRestart = PlayerControlsOverlay.ChipVisibility(
             restart: false,
             skip: true,
+            nextEpisode: true,
             audio: true,
             subtitles: true,
             playbackInfo: true
@@ -69,5 +74,59 @@ struct PlayerChipFocusOrderTests {
         #expect(PlayerControlsOverlay.focusFallback(preferred: .scrubber, visibility: noRestart) == .scrubber)
         #expect(PlayerControlsOverlay.focusFallback(preferred: .skip, visibility: noRestart) == .skip)
         #expect(PlayerControlsOverlay.focusFallback(preferred: nil, visibility: noRestart) == .scrubber)
+        let noNext = PlayerControlsOverlay.ChipVisibility(
+            restart: false,
+            skip: true,
+            nextEpisode: false,
+            audio: true,
+            subtitles: true,
+            playbackInfo: true
+        )
+        #expect(PlayerControlsOverlay.focusFallback(preferred: .nextEpisode, visibility: noNext) == .scrubber)
+    }
+
+    @Test func hiddenPromptFocusFollowsVisiblePill() {
+        #expect(PlayerControlsOverlay.hiddenPromptFocusTarget(
+            hasSkipSegment: true, hasNextEpisode: false
+        ) == .skip)
+        #expect(PlayerControlsOverlay.hiddenPromptFocusTarget(
+            hasSkipSegment: false, hasNextEpisode: true
+        ) == .nextEpisode)
+        #expect(PlayerControlsOverlay.hiddenPromptFocusTarget(
+            hasSkipSegment: true, hasNextEpisode: true
+        ) == .nextEpisode)
+        #expect(PlayerControlsOverlay.hiddenPromptFocusTarget(
+            hasSkipSegment: false, hasNextEpisode: false
+        ) == nil)
+    }
+
+    @Test func nextEpisodeReplacesSkipSegment() {
+        #expect(PlayerControlsOverlay.showsSkipSegment(
+            hasActiveSkipSegment: true, hasNextEpisode: false
+        ))
+        #expect(!PlayerControlsOverlay.showsSkipSegment(
+            hasActiveSkipSegment: true, hasNextEpisode: true
+        ))
+        #expect(!PlayerControlsOverlay.showsSkipSegment(
+            hasActiveSkipSegment: false, hasNextEpisode: true
+        ))
+        #expect(!PlayerControlsOverlay.showsSkipSegment(
+            hasActiveSkipSegment: false, hasNextEpisode: false
+        ))
+    }
+
+    @Test func hiddenSelectPrefersNextEpisodeThenSkipThenToggles() {
+        #expect(PlayerControlsOverlay.hiddenSelectAction(
+            hasSkipSegment: true, hasNextEpisode: true
+        ) == .playNextEpisode)
+        #expect(PlayerControlsOverlay.hiddenSelectAction(
+            hasSkipSegment: true, hasNextEpisode: false
+        ) == .skipSegment)
+        #expect(PlayerControlsOverlay.hiddenSelectAction(
+            hasSkipSegment: false, hasNextEpisode: true
+        ) == .playNextEpisode)
+        #expect(PlayerControlsOverlay.hiddenSelectAction(
+            hasSkipSegment: false, hasNextEpisode: false
+        ) == .togglePlayback)
     }
 }

@@ -10,11 +10,16 @@ import SwiftUI
 struct PlayerTransportChipView: View {
     let face: PlayerChipFace
     var alwaysShowsLabel = false
+    var countdownProgress: Double?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            PlayerTransportChipLabel(face: face, alwaysShowsLabel: alwaysShowsLabel)
+            PlayerTransportChipLabel(
+                face: face,
+                alwaysShowsLabel: alwaysShowsLabel,
+                countdownProgress: countdownProgress
+            )
         }
         .buttonStyle(PlainActionButtonStyle())
         .focusEffectDisabled()
@@ -24,9 +29,13 @@ struct PlayerTransportChipView: View {
 private struct PlayerTransportChipLabel: View {
     let face: PlayerChipFace
     let alwaysShowsLabel: Bool
+    let countdownProgress: Double?
 
     @Environment(\.isFocused) private var isFocused
     @State private var labelWidth: CGFloat = 0
+
+    /// Matches the callout line height the chip glyphs use.
+    private static let countdownRingDiameter: CGFloat = 37
 
     private var showsLabel: Bool { alwaysShowsLabel || isFocused }
 
@@ -37,10 +46,20 @@ private struct PlayerTransportChipLabel: View {
 
     var body: some View {
         HStack(spacing: LayoutSpacing.none) {
-            Image(systemName: face.icon)
-                .font(.playerChipLabel)
+            if let countdownProgress {
+                CountdownRingIcon(
+                    progress: countdownProgress,
+                    diameter: Self.countdownRingDiameter,
+                    color: isFocused ? .black : .white
+                )
+            } else {
+                Image(systemName: face.icon)
+                    .font(.playerChipLabel)
+                    .modifier(SnappedChipForeground(style: foreground, isFocused: isFocused))
+            }
             Text(face.label)
                 .font(.playerChipLabel)
+                .modifier(SnappedChipForeground(style: foreground, isFocused: isFocused))
                 .lineLimit(1)
                 .padding(.leading, LayoutSpacing.snug)
                 .fixedSize()
@@ -56,20 +75,34 @@ private struct PlayerTransportChipLabel: View {
                         .hidden()
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.size.width
-                        } action: { width in
-                            labelWidth = width
+                        } action: { newWidth in
+                            if labelWidth != newWidth { labelWidth = newWidth }
                         }
                 }
         }
-        .foregroundStyle(foreground)
         .padding(.horizontal, showsLabel ? LayoutSpacing.regular : LayoutSpacing.medium)
         .padding(.vertical, LayoutSpacing.snug)
         .fixedSize(horizontal: true, vertical: false)
         .background {
             RoundedRectangle(cornerRadius: 8)
                 .fill(.white)
-                .opacity(isFocused ? 1 : 0)
+                .animation(nil) { $0.opacity(isFocused ? 1 : 0) }
         }
+        .scaleEffect(isFocused ? 1.08 : 1)
+        .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 10, y: 5)
         .animation(.smooth(duration: 0.32), value: isFocused)
+    }
+}
+
+private struct SnappedChipForeground: ViewModifier {
+    let style: Color
+    let isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(style)
+            .transaction(value: isFocused) { transaction in
+                transaction.animation = nil
+            }
     }
 }

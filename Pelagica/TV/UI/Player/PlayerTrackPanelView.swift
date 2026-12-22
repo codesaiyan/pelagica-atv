@@ -16,7 +16,7 @@ struct PlayerTrackPanelView: View {
     let onSelect: (PlayerControlsOverlay.TrackOption) -> Void
     let onDelete: (PlayerControlsOverlay.TrackOption) -> Void
 
-    private static let panelWidth: CGFloat = 560
+    private static let maxPanelWidth: CGFloat = 800
     private static let panelCornerRadius: CGFloat = 12
     private static let maxVisibleRows = 6
     private static let separatorHeight: CGFloat = 1
@@ -57,23 +57,10 @@ struct PlayerTrackPanelView: View {
                 row(option)
             }
         }
-        .frame(width: Self.panelWidth)
-        .fixedSize(horizontal: false, vertical: true)
-        .background {
-            if DeviceCapabilities.usesSolidEffects {
-                RoundedRectangle(cornerRadius: Self.panelCornerRadius)
-                    .fill(Color.black.opacity(0.82))
-            } else {
-                RoundedRectangle(cornerRadius: Self.panelCornerRadius)
-                    .fill(.ultraThinMaterial)
-                    .environment(\.colorScheme, .dark)
-            }
-        }
+        .frame(minWidth: 0, maxWidth: Self.maxPanelWidth)
+        .background(.ultraThinMaterial)
         .clipShape(.rect(cornerRadius: Self.panelCornerRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: Self.panelCornerRadius)
-                .strokeBorder(.white.opacity(0.15), lineWidth: 1)
-        )
+        .fixedSize(horizontal: true, vertical: false)
         .focusEffectDisabled()
         .focusSection()
         .environment(\.colorScheme, .dark)
@@ -132,7 +119,7 @@ private struct TrackOptionRowLabel: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        HStack(spacing: LayoutSpacing.medium) {
+        HStack(spacing: LayoutSpacing.menuRowGap) {
             Text(option.title)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -144,7 +131,7 @@ private struct TrackOptionRowLabel: View {
             }
             if isSelected {
                 Image(systemName: "checkmark")
-                    .font(.badge)
+                    .font(.playerPanelCheckmark)
             }
         }
     }

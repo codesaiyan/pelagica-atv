@@ -168,6 +168,8 @@ struct SecondarySubtitleTests {
             outroRange: nil,
             trickplay: nil,
             playbackInfo: nil,
+            nextEpisode: nil,
+            nextEpisodeCountdownProgress: nil,
             onSelectAudio: { _ in },
             onSelectSubtitle: { _ in },
             onSelectSecondarySubtitle: { _ in },
@@ -179,6 +181,8 @@ struct SecondarySubtitleTests {
             onRequestSubtitleDelete: onRequestSubtitleDelete,
             onConfirmSubtitleDelete: {},
             onDismissSubtitleDelete: {},
+            onPlayNextEpisode: {},
+            onCancelNextEpisode: {},
             onClose: {}
         )
     }
