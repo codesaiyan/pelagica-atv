@@ -228,6 +228,7 @@ struct TrickplayTileStoreTests {
         fetches: Counter,
         delay: Duration = .zero,
         missing: Bool = false,
+        failFirst: Bool = false,
         sheetLimit: Int = 3,
         clock: any Clock<Duration> = ContinuousClock(),
         run: String = UUID().uuidString
@@ -246,6 +247,7 @@ struct TrickplayTileStoreTests {
             fetch: { _ in
                 fetches.bump()
                 if delay > .zero { try? await Task.sleep(for: delay) }
+                if failFirst && fetches.count == 1 { return nil }
                 return missing ? nil : sprite
             }
         )
@@ -271,6 +273,26 @@ struct TrickplayTileStoreTests {
         let tiles = try store(fetches: fetches, missing: true)
         for _ in 0..<10 { #expect(await tiles.thumbnail(seconds: 0) == nil) }
         #expect(fetches.count == 1)
+    }
+
+    @Test func missingSpriteRetriesAfterClockAdvance() async throws {
+        let clock = TestClock()
+        let fetches = Counter()
+        let tiles = try store(fetches: fetches, failFirst: true, clock: clock)
+        let first = await tiles.thumbnail(seconds: 0)
+        #expect(first == nil)
+        let blocked = await tiles.thumbnail(seconds: 0)
+        #expect(blocked == nil)
+        #expect(fetches.count == 1)
+        await clock.advance(by: .seconds(10))
+        var image: CGImage?
+        for _ in 0..<100 {
+            image = await tiles.thumbnail(seconds: 0)
+            if image != nil { break }
+            await Task.yield()
+        }
+        #expect(image != nil)
+        #expect(fetches.count == 2)
     }
 
     @Test func spriteIsDownloadedOnceForConcurrentPositions() async throws {

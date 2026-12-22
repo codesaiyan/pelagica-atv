@@ -15,9 +15,11 @@ final class QuickConnectModel {
     private(set) var errorMessage: String?
 
     private var pollingTask: Task<Void, Never>?
+    private let clock: any Clock<Duration>
 
-    init(server: DiscoveredServer) {
+    init(server: DiscoveredServer, clock: any Clock<Duration> = ContinuousClock()) {
         self.server = server
+        self.clock = clock
     }
 
     /// Requests a code, then polls until the user approves it, which signs in through `appState`.
@@ -56,9 +58,10 @@ final class QuickConnectModel {
     private func startPolling(secret: String, appState: AppState) {
         pollingTask?.cancel()
         let server = server
+        let clock = clock
         pollingTask = Task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                try? await clock.sleep(for: .seconds(2))
                 if Task.isCancelled { return }
 
                 do {

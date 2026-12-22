@@ -18,8 +18,13 @@ final class SearchModel {
     private(set) var isLoading = false
 
     private let resultsCount = 25
+    private let clock: any Clock<Duration>
 
     private var appState: AppState?
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -40,7 +45,7 @@ final class SearchModel {
             return
         }
 
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await clock.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
 
         results = []

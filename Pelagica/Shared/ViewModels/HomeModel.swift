@@ -26,8 +26,13 @@ final class HomeModel {
     var hasLoaded = false
 
     @ObservationIgnored private var mirrorRefreshTask: Task<Void, Never>?
-    @ObservationIgnored private var mirrorRefreshGeneration = 0
+    @ObservationIgnored private(set) var mirrorRefreshGeneration = 0
     @ObservationIgnored private var excludedContinueWatchingIDsCache: Set<String>?
+    private let clock: any Clock<Duration>
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -130,8 +135,9 @@ final class HomeModel {
     /// Coalesces mirror changes into one pending home refresh.
     func scheduleMirrorRefresh() {
         mirrorRefreshTask?.cancel()
+        let clock = self.clock
         mirrorRefreshTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await clock.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             await self?.mirrorDidUpdate()
         }

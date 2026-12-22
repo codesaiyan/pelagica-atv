@@ -1,3 +1,4 @@
+import Clocks
 import Foundation
 import IdentifiedCollections
 import JellyfinAPI
@@ -153,6 +154,27 @@ struct HomeModelTests {
 
         model.mediaBarItems = []
         #expect(model.heroSlides().isEmpty)
+    }
+
+    @Test func testMirrorRefreshDebouncesWithTestClock() async {
+        let clock = TestClock()
+        let model = HomeModel(clock: clock)
+        model.scheduleMirrorRefresh()
+        await clock.advance(by: .milliseconds(100))
+        model.scheduleMirrorRefresh()
+        await clock.advance(by: .milliseconds(100))
+        await Task.yield()
+        #expect(model.mirrorRefreshGeneration == 0)
+        await clock.advance(by: .milliseconds(50))
+        #expect(await eventually { model.mirrorRefreshGeneration == 1 })
+    }
+
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<100 {
+            if condition() { return true }
+            await Task.yield()
+        }
+        return condition()
     }
 
     @Test func testLoadHomeWithoutAppState() async {

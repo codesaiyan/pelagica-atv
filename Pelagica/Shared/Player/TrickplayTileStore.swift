@@ -37,9 +37,10 @@ final class TrickplayTileStore {
     private var sheets: [(index: Int, image: CGImage)] = []
     nonisolated static let decodedSheetLimit = 3
     private let sheetLimit: Int
-    /// Sprites that came back empty, with when. A server still generating trickplay answers 404 for
-    /// the later ones, and a hold-scan asks every 80 ms.
-    private var failedAt: [Int: ContinuousClock.Instant] = [:]
+    /// Sprites that came back empty, and their retry timers. A server still generating trickplay
+    /// answers 404 for the later ones, and a hold-scan asks every 80 ms.
+    private var failed: Set<Int> = []
+    private var retryTasks: [Int: Task<Void, Never>] = [:]
     private let retryAfter: Duration
 
     init(
@@ -98,7 +99,9 @@ final class TrickplayTileStore {
         downloads.removeAll()
         decodes.removeAll()
         sheets.removeAll()
-        failedAt.removeAll()
+        retryTasks.values.forEach { $0.cancel() }
+        retryTasks.removeAll()
+        failed.removeAll()
         bytes.removeAll()
         storedBytes = 0
     }
@@ -136,7 +139,7 @@ final class TrickplayTileStore {
 
     private func data(_ index: Int, url: URL) async -> Data? {
         if let stored = bytes[index] { return stored }
-        if let failed = failedAt[index], ContinuousClock.now - failed < retryAfter { return nil }
+        if failed.contains(index) { return nil }
         if let running = downloads[index] { return await running.value }
         let fetch = fetch
         let task = Task { await fetch(url) }
@@ -144,15 +147,28 @@ final class TrickplayTileStore {
         let data = await task.value
         downloads[index] = nil
         if data == nil, !isClosed {
-            failedAt[index] = .now
+            failed.insert(index)
+            scheduleRetry(for: index)
         } else {
-            failedAt[index] = nil
+            failed.remove(index)
         }
         if let data, !isClosed, bytes[index] == nil, storedBytes + data.count <= Self.byteBudget {
             bytes[index] = data
             storedBytes += data.count
         }
         return data
+    }
+
+    private func scheduleRetry(for index: Int) {
+        let clock = self.clock
+        let retryAfter = self.retryAfter
+        retryTasks[index]?.cancel()
+        retryTasks[index] = Task { [weak self] in
+            try? await clock.sleep(for: retryAfter)
+            guard !Task.isCancelled else { return }
+            self?.failed.remove(index)
+            self?.retryTasks[index] = nil
+        }
     }
 
     @concurrent nonisolated private static func decode(_ data: Data) async -> CGImage? {

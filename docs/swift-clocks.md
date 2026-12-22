@@ -14,20 +14,22 @@ Tests import `Clocks` and use `TestClock` to advance time without real sleeps.
 | Component | Clock-controlled timer | Tests |
 | --- | --- | --- |
 | `ScrubPreviewProvider` | 60 ms debounce and `refineDelay` | `ScrubPreviewTests` |
-| `TrickplayTileStore` | `prefetch(after:)` delay | `TrickplayTileStoreTests` |
+| `TrickplayTileStore` | `prefetch(after:)` delay and failed-sprite retry | `TrickplayTileStoreTests` |
 | `HomeFocusModel` | 150 ms focus debounce | `HomeFocusLogicTests` (`HomeFocusModelTests`) |
+| `HomeModel` | 150 ms mirror refresh debounce | `HomeModelTests` |
+| `SearchModel` | 300 ms search debounce | `SearchModelTests` |
+| `QuickConnectModel` | 2 s polling | No test yet (needs a fake `AppState`) |
 
-`TrickplayTileStore` failed-sprite retry still uses `ContinuousClock.now`. `SeekScan` still takes explicit clock instants and needs no clock injection.
+`SeekScan` still takes explicit clock instants and needs no clock injection.
 
 ## Not Migrated
 
 | Component | Timers still using `Task.sleep` or system time | Why not yet | Next step |
 | --- | --- | --- | --- |
-| `HomeModel` | 150 ms mirror refresh debounce | Needs clock init and a refresh test through `AppState` and the mirror | Inject `any Clock<Duration>`, add a `TestClock` refresh test |
 | `MirrorCoordinator` | 1500 ms Next Up cooldown, 10 s cold slice, 2 s view refresh, 500 ms sync wait, 100 ms change flush | Needs clock init and lifecycle tests with fake profile/client and database | Inject clock, test cooldown and pause/resume timing |
 | Player controls | 3 s auto-hide, 80 ms hold tick, 0.8 s scrub commit, 1.2 s burst window | Sleeps live in SwiftUI `.task` modifiers and mix with `ContinuousClock.Instant` hold/touch timing | Pass a clock through the view tree or use the Clocks SwiftUI environment; verify focus and remote behavior on screen |
 | Other view timers | Message dismissal, backdrop animation and settle delays, row guard release | UI timing with no timer tests; clock plumbing adds noise | Migrate only with UI verification and a test need |
-| Other model timers | `SearchModel` 300 ms debounce, `QuickConnectModel` 2 s polling, `PlaybackInfoPanel` 1 s polling | Low risk but outside the first pass | Inject clock into each model and add focused tests |
+| Other model timers | `PlaybackInfoPanel` 1 s polling | Low risk but outside the first pass | Inject clock and add a focused test |
 
 ## Rules
 
