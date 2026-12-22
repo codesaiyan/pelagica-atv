@@ -10,6 +10,52 @@ import JellyfinAPI
 
 @MainActor
 extension MirrorCoordinator {
+    // MARK: - Timers
+
+    /// Folder changes can add or remove a library. Re-read views after the batch settles.
+    func scheduleViewsRefresh() {
+        guard viewsRefreshTask == nil else { return }
+        let clock = self.clock
+        viewsRefreshTask = Task { [weak self] in
+            try? await clock.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self else { return }
+            defer { self.viewsRefreshTask = nil }
+            while self.isSyncing {
+                try? await clock.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+            }
+            guard let database = self.database else { return }
+            await database.clearMeta("last_views_sync")
+            self.refresh()
+        }
+    }
+
+    /// Coalesces a burst of commits into one revision, so Home refreshes once per burst.
+    func receiveChange(_ kind: MirrorChange.Kind) {
+        pendingChangeKind = kind
+        changeFlushTask?.cancel()
+        let clock = self.clock
+        changeFlushTask = Task { [weak self] in
+            try? await clock.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled, let self, let kind = self.pendingChangeKind else { return }
+            self.pendingChangeKind = nil
+            self.changeFlushTask = nil
+            self.bump(kind)
+        }
+    }
+
+    /// Runs the next cold slice later so a large library walk is spread over time.
+    func scheduleColdContinuation() {
+        guard coldContinuationTask == nil else { return }
+        let clock = self.clock
+        coldContinuationTask = Task { [weak self] in
+            try? await clock.sleep(for: Self.coldSlicePause)
+            guard !Task.isCancelled, let self else { return }
+            self.coldContinuationTask = nil
+            self.refresh()
+        }
+    }
+
     // MARK: - Lifecycle
 
     func start(profile: Profile, client: JellyfinClient, user: UserDto) {

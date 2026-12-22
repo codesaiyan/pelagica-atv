@@ -50,6 +50,8 @@ final class AppState {
 
     let remoteControl = RemoteControlService()
     let mirror = MirrorCoordinator()
+    /// Test seam: lets tests swap in a URL mock session.
+    @ObservationIgnored var clientSessionConfiguration: URLSessionConfiguration = HTTPCaching.sessionConfiguration
 
     let keychain = KeychainStore()
     let defaults = UserDefaults.standard
@@ -107,7 +109,7 @@ final class AppState {
     func makeClient(url: URL, accessToken: String? = nil) -> JellyfinClient {
         JellyfinClient(
             configuration: makeConfiguration(url: url, accessToken: accessToken),
-            sessionConfiguration: HTTPCaching.sessionConfiguration
+            sessionConfiguration: clientSessionConfiguration
         )
     }
 

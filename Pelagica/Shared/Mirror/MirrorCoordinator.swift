@@ -45,11 +45,16 @@ final class MirrorCoordinator {
     var pendingChangeKind: MirrorChange.Kind?
     var changeFlushTask: Task<Void, Never>?
     @ObservationIgnored var isPaused = false
+    let clock: any Clock<Duration>
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     private static let rowLimit = 10
     private static let continueLimit = 20
     private static let nextUpCooldown = Duration.milliseconds(1500)
-    private static let coldSlicePause = Duration.seconds(10)
+    static let coldSlicePause = Duration.seconds(10)
 
     func setSyncing(_ value: Bool) {
         isSyncing = value
@@ -78,8 +83,9 @@ final class MirrorCoordinator {
     func requestNextUpRefresh() {
         nextUpTask?.cancel()
         guard !isPaused, activeProfile != nil else { return }
+        let clock = self.clock
         nextUpTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.nextUpCooldown)
+            try? await clock.sleep(for: Self.nextUpCooldown)
             guard !Task.isCancelled, let self else { return }
             await self.refreshProgressOnly()
         }
@@ -115,23 +121,6 @@ final class MirrorCoordinator {
                   let client = self.activeClient else { return }
             let engine = self.makeEngine(database: database, client: client, userID: profile.userID)
             await engine.applyLibraryChanged(added: added, updated: updated, removed: removed)
-        }
-    }
-
-    /// Folder changes can add or remove a library. Re-read views after the batch settles.
-    private func scheduleViewsRefresh() {
-        guard viewsRefreshTask == nil else { return }
-        viewsRefreshTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled, let self else { return }
-            defer { self.viewsRefreshTask = nil }
-            while self.isSyncing {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
-            }
-            guard let database = self.database else { return }
-            await database.clearMeta("last_views_sync")
-            self.refresh()
         }
     }
 
@@ -228,19 +217,6 @@ final class MirrorCoordinator {
         }
     }
 
-    /// Coalesces a burst of commits into one revision, so Home refreshes once per burst.
-    private func receiveChange(_ kind: MirrorChange.Kind) {
-        pendingChangeKind = kind
-        changeFlushTask?.cancel()
-        changeFlushTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled, let self, let kind = self.pendingChangeKind else { return }
-            self.pendingChangeKind = nil
-            self.changeFlushTask = nil
-            self.bump(kind)
-        }
-    }
-
     private func runSync(profile: Profile, client: JellyfinClient, user: UserDto, generation: Int) async {
         guard !isPaused, generation == lifecycleGeneration, let database else { return }
         isSyncing = true
@@ -257,17 +233,6 @@ final class MirrorCoordinator {
         scheduleColdContinuation()
     }
 
-    /// Runs the next cold slice later so a large library walk is spread over time.
-    private func scheduleColdContinuation() {
-        guard coldContinuationTask == nil else { return }
-        coldContinuationTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.coldSlicePause)
-            guard !Task.isCancelled, let self else { return }
-            self.coldContinuationTask = nil
-            self.refresh()
-        }
-    }
-
     private func isPlayingNow() -> Bool {
         isPlaying()
     }
@@ -276,7 +241,7 @@ final class MirrorCoordinator {
         lastError = message
     }
 
-    private func bump(_ kind: MirrorChange.Kind) {
+    func bump(_ kind: MirrorChange.Kind) {
         revision += 1
         if kind.affectsHome { homeRevision += 1 }
         lastChange = MirrorChange(kind: kind, revision: revision)
