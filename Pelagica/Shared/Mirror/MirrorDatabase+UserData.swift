@@ -96,12 +96,7 @@ nonisolated func applyPlaybackPosition(
 
 nonisolated func writeUserStateChanges(_ request: UserStateWriteRequest, in database: Database) throws -> [String] {
     let accepted = try acceptedUserStateRecords(request, in: database)
-    return try writeAcceptedUserState(
-        accepted.records,
-        before: accepted.before,
-        nowMillis: request.nowMillis,
-        in: database
-    )
+    return try writeAcceptedUserState(accepted, nowMillis: request.nowMillis, in: database)
 }
 
 extension MirrorDatabase {

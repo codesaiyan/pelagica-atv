@@ -7,32 +7,41 @@ import Foundation
 import GRDB
 import JellyfinAPI
 
+nonisolated enum AcceptedUserStateEntry: Sendable {
+    case update(id: String, before: MirrorUserDataColumns, after: MirrorUserDataColumns)
+    case insert(MirrorItemRecord)
+}
+
 nonisolated func acceptedUserStateRecords(
     _ request: UserStateWriteRequest,
     in database: Database
-) throws -> (records: [MirrorItemRecord], before: [String: MirrorUserDataColumns]) {
+) throws -> [AcceptedUserStateEntry] {
     let candidates = collectUserStateCandidates(request)
-    guard !candidates.order.isEmpty else { return ([], [:]) }
+    guard !candidates.order.isEmpty else { return [] }
 
     try MirrorSQL.replaceTempIDs(candidates.order, in: "incoming_state", database: database)
     let existing = try existingUserState(in: database)
-    let encoder = MirrorJSON.makeEncoder()
-    var before: [String: MirrorUserDataColumns] = [:]
-    var accepted: [MirrorItemRecord] = []
+    var entries: [AcceptedUserStateEntry] = []
+    var encoder: JSONEncoder?
     for id in candidates.order {
-        let dto: BaseItemDto?
         if let state = existing[id] {
             if state.updatedAt >= request.sinceMillis { continue }
-            before[id] = state.columns
-            dto = candidates.firstDTO[id]
+            guard let dto = candidates.firstDTO[id] else { continue }
+            entries.append(.update(
+                id: id,
+                before: state.columns,
+                after: MirrorUserDataColumns(dto: dto)
+            ))
         } else {
-            dto = candidates.insertDTO[id]
+            guard let dto = candidates.insertDTO[id] else { continue }
+            let activeEncoder = encoder ?? MirrorJSON.makeEncoder()
+            encoder = activeEncoder
+            guard let record = MirrorItemRecord(dto: dto, encoder: activeEncoder) else { continue }
+            entries.append(.insert(record))
         }
-        guard let dto, let record = MirrorItemRecord(dto: dto, encoder: encoder) else { continue }
-        accepted.append(record)
     }
     try database.execute(sql: "DELETE FROM incoming_state")
-    return (accepted, before)
+    return entries
 }
 
 private nonisolated func collectUserStateCandidates(
@@ -81,25 +90,34 @@ private nonisolated func existingUserState(
 }
 
 nonisolated func writeAcceptedUserState(
-    _ records: [MirrorItemRecord],
-    before: [String: MirrorUserDataColumns],
+    _ entries: [AcceptedUserStateEntry],
     nowMillis: Int64,
     in database: Database
 ) throws -> [String] {
-    let upsert = MirrorSQL.upsertSQL(skipUnchanged: false, returning: MirrorSQL.userDataColumns)
     var changed: [String] = []
-    for record in records {
-        let row = try Row.fetchOne(
-            database,
-            sql: upsert,
-            arguments: StatementArguments(MirrorSQL.bindings(record, updatedAt: nowMillis))
-        )
-        guard let row else { continue }
-        let newColumns = MirrorUserDataColumns(row: row)
-        if let old = before[record.id] {
-            if old != newColumns { changed.append(record.id) }
-        } else {
-            changed.append(record.id)
+    for entry in entries {
+        switch entry {
+        case let .update(id, before, after):
+            try database.execute(
+                sql: """
+                    UPDATE items SET played = ?, playback_position_ticks = ?, play_count = ?,
+                        is_favorite = ?, unplayed_item_count = ?, last_played_date = ?,
+                        updated_at = ?
+                    WHERE id = ? AND updated_at <= ?
+                    """,
+                arguments: [
+                    after.played, after.playbackPositionTicks, after.playCount,
+                    after.isFavorite, after.unplayedItemCount, after.lastPlayedDate,
+                    nowMillis, id, nowMillis
+                ]
+            )
+            if database.changesCount > 0, before != after {
+                changed.append(id)
+            }
+        case let .insert(record):
+            if try MirrorSQL.upsert(record, updatedAt: nowMillis, skipUnchanged: false, in: database) {
+                changed.append(record.id)
+            }
         }
     }
     return changed

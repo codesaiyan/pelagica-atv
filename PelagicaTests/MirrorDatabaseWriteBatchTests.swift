@@ -20,6 +20,17 @@ struct MirrorDatabaseWriteBatchTests {
         }, fallback: [])
     }
 
+    private func dtoBlob(for itemID: String, in database: MirrorDatabase) async -> Data? {
+        await database.read({ database in
+            let row = try Row.fetchOne(
+                database,
+                sql: "SELECT dto FROM items WHERE id = ?",
+                arguments: [itemID]
+            )
+            return row?["dto"]
+        }, fallback: nil)
+    }
+
     @Test func testSetFavoriteIDsBatchAndBoundary() async throws {
         let (database, id) = try makeDatabase()
         defer { MirrorDatabase.removeFiles(profileID: id) }
@@ -119,6 +130,61 @@ struct MirrorDatabaseWriteBatchTests {
         #expect(item2?.userData?.isPlayed == true)
         let item3 = await database.item(id: "movie-3")
         #expect(item3 == nil)
+    }
+
+    @Test func testUserStateSweepSkipsDTOAndMetadataRewrite() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let oldMillis: Int64 = 1_000_000
+        let oldDate = Date(timeIntervalSince1970: Double(oldMillis) / 1000)
+        var originalDTO = BaseItemDto(id: "movie-1", name: "Original Name", type: .movie)
+        originalDTO.overview = "Original overview"
+        let original = try #require(MirrorItemRecord(dto: originalDTO))
+        _ = await database.upsert([original], fetchStartedAt: oldDate)
+        let originalBlob = await dtoBlob(for: "movie-1", in: database)
+
+        var changedDTO = BaseItemDto(id: "movie-1", name: "Server Name", type: .movie)
+        changedDTO.overview = "Server overview"
+        changedDTO.userData = UserItemDataDto(
+            isPlayed: true,
+            itemID: "movie-1",
+            key: "movie-1",
+            playbackPositionTicks: 1_234
+        )
+        let changedDTOValue = changedDTO
+        var insertedDTO = BaseItemDto(id: "movie-2", name: "Resume Item", type: .movie)
+        insertedDTO.userData = UserItemDataDto(
+            isPlayed: true,
+            itemID: "movie-2",
+            key: "movie-2"
+        )
+        let inserted = insertedDTO
+        let changed = await database.writeResult { database in
+            try writeUserStateChanges(
+                UserStateWriteRequest(
+                    dtos: [changedDTOValue],
+                    resume: [inserted],
+                    sinceMillis: 2_000_000,
+                    nowMillis: 5_000_000,
+                    skip: []
+                ),
+                in: database
+            )
+        }
+        #expect(changed == ["movie-1", "movie-2"])
+
+        let item1 = await database.item(id: "movie-1")
+        #expect(item1?.name == "Original Name")
+        #expect(item1?.overview == "Original overview")
+        #expect(item1?.userData?.isPlayed == true)
+        #expect(item1?.userData?.playbackPositionTicks == 1_234)
+        let blobAfter = await dtoBlob(for: "movie-1", in: database)
+        #expect(blobAfter == originalBlob)
+
+        let item2 = await database.item(id: "movie-2")
+        #expect(item2?.name == "Resume Item")
+        #expect(item2?.userData?.isPlayed == true)
     }
 
     @Test func testWriteUserStateSkipsRowNewerThanSince() async throws {

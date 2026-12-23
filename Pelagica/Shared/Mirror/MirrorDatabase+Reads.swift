@@ -67,49 +67,49 @@ extension MirrorDatabase {
     }
 
     func libraryPage(_ query: MirrorLibraryPageQuery) async -> MirrorLibraryPage? {
-        guard let plan = await libraryPagePlan(for: query) else { return nil }
-        var arguments: [(any DatabaseValueConvertible)?] = plan.bindings.map {
-            $0 as (any DatabaseValueConvertible)?
-        }
-        arguments.append(query.limit + 1)
-        let items = await queryItemSQL(plan.sql, StatementArguments(arguments))
-        let hasMore = items.count > query.limit
-        return MirrorLibraryPage(
-            items: Array(items.prefix(query.limit)),
-            hasMore: hasMore,
-            totalCount: hasMore ? nil : items.count
-        )
-    }
-
-    private func libraryPagePlan(for query: MirrorLibraryPageQuery) async -> MirrorLibraryPagePlan? {
-        switch query.scope {
-        case .library(let id, let collectionType):
-            let librarySynced = await meta("library_synced_\(id)") != nil
-            let tvShowsInProgress = collectionType == CollectionType.tvshows.rawValue
-                && query.watchFilter == .inProgress
-            let detailSynced = tvShowsInProgress
-                ? await meta("library_detail_synced_\(id)") != nil
-                : false
-            let fullSynced = tvShowsInProgress
-                ? await meta("last_full_sync") != nil
-                : false
-            return MirrorLibraryPagePlan.make(
-                query: query,
-                librarySynced: librarySynced,
-                favoritesSynced: false,
-                detailSynced: detailSynced,
-                fullSynced: fullSynced
+        await read({ database -> MirrorLibraryPage? in
+            let plan: MirrorLibraryPagePlan?
+            switch query.scope {
+            case .library(let id, let collectionType):
+                let librarySynced = try MirrorSQL.meta("library_synced_\(id)", in: database) != nil
+                let tvShowsInProgress = collectionType == CollectionType.tvshows.rawValue
+                    && query.watchFilter == .inProgress
+                let detailSynced = tvShowsInProgress
+                    ? try MirrorSQL.meta("library_detail_synced_\(id)", in: database) != nil
+                    : false
+                let fullSynced = tvShowsInProgress
+                    ? try MirrorSQL.meta("last_full_sync", in: database) != nil
+                    : false
+                plan = MirrorLibraryPagePlan.make(
+                    query: query,
+                    librarySynced: librarySynced,
+                    favoritesSynced: false,
+                    detailSynced: detailSynced,
+                    fullSynced: fullSynced
+                )
+            case .favorites:
+                let favoritesSynced = try MirrorSQL.meta("last_favorites_sync", in: database) != nil
+                plan = MirrorLibraryPagePlan.make(
+                    query: query,
+                    librarySynced: false,
+                    favoritesSynced: favoritesSynced,
+                    detailSynced: false,
+                    fullSynced: false
+                )
+            }
+            guard let plan else { return nil }
+            var arguments: [(any DatabaseValueConvertible)?] = plan.bindings.map {
+                $0 as (any DatabaseValueConvertible)?
+            }
+            arguments.append(query.limit + 1)
+            let items = try MirrorSQL.queryItemSQL(database, plan.sql, StatementArguments(arguments))
+            let hasMore = items.count > query.limit
+            return MirrorLibraryPage(
+                items: Array(items.prefix(query.limit)),
+                hasMore: hasMore,
+                totalCount: hasMore ? nil : items.count
             )
-        case .favorites:
-            let favoritesSynced = await meta("last_favorites_sync") != nil
-            return MirrorLibraryPagePlan.make(
-                query: query,
-                librarySynced: false,
-                favoritesSynced: favoritesSynced,
-                detailSynced: false,
-                fullSynced: false
-            )
-        }
+        }, fallback: nil)
     }
 
     func favorites(type: String, limit: Int) async -> [BaseItemDto]? {
@@ -125,8 +125,36 @@ extension MirrorDatabase {
     }
 
     func item(id: String) async -> BaseItemDto? {
-        let items = await queryItemSQL("\(MirrorSQL.itemSelect) WHERE id = ? LIMIT 1", [id])
-        return items.first
+        await read({ database -> BaseItemDto? in
+            guard var item = try MirrorSQL.queryItemSQL(
+                database,
+                "\(MirrorSQL.itemSelect) WHERE id = ? LIMIT 1",
+                [id]
+            ).first else { return nil }
+            let castLoaded = try Int.fetchOne(
+                database,
+                sql: "SELECT 1 FROM item_cast WHERE item_id = ? AND sort_index = -1",
+                arguments: [id]
+            ) != nil
+            guard castLoaded else { return item }
+            let castRows = try Row.fetchAll(
+                database,
+                sql: """
+                    SELECT person_id, name, role, image_tag FROM item_cast
+                    WHERE item_id = ? AND sort_index >= 0 ORDER BY sort_index ASC
+                    """,
+                arguments: [id]
+            ).compactMap { MirrorCastMember(row: $0) }
+            item.people = castRows.map { member in
+                BaseItemPerson(
+                    id: member.id,
+                    name: member.name,
+                    primaryImageTag: member.imageTag,
+                    role: member.role
+                )
+            }
+            return item
+        }, fallback: nil)
     }
 
     /// Series children are only complete after the TV library's detail walk.
@@ -266,8 +294,8 @@ extension MirrorDatabase {
         }, fallback: nil)
     }
 
-    func itemCount(libraryID: String, itemTypes: [String]) async -> Int {
-        guard !itemTypes.isEmpty else { return 0 }
+    func libraryStats(libraryID: String, itemTypes: [String]) async -> (count: Int, newest: Double?) {
+        guard !itemTypes.isEmpty else { return (0, nil) }
         let marks = itemTypes.map { _ in "?" }.joined(separator: ", ")
         var bindings: [(any DatabaseValueConvertible)?] = [libraryID]
         for type in itemTypes {
@@ -275,29 +303,18 @@ extension MirrorDatabase {
         }
         let arguments = StatementArguments(bindings)
         return await read({ database in
-            try Int.fetchOne(
+            let row = try Row.fetchOne(
                 database,
-                sql: "SELECT COUNT(*) FROM items WHERE library_id = ? AND item_type IN (\(marks))",
-                arguments: arguments
-            ) ?? 0
-        }, fallback: 0)
-    }
-
-    func latestDateCreated(libraryID: String, itemTypes: [String]) async -> Double? {
-        guard !itemTypes.isEmpty else { return nil }
-        let marks = itemTypes.map { _ in "?" }.joined(separator: ", ")
-        var bindings: [(any DatabaseValueConvertible)?] = [libraryID]
-        for type in itemTypes {
-            bindings.append(type)
-        }
-        let arguments = StatementArguments(bindings)
-        return await read({ database in
-            try Double.fetchOne(
-                database,
-                sql: "SELECT MAX(date_created) FROM items WHERE library_id = ? AND item_type IN (\(marks))",
+                sql: """
+                    SELECT COUNT(*) AS item_count, MAX(date_created) AS newest
+                    FROM items WHERE library_id = ? AND item_type IN (\(marks))
+                    """,
                 arguments: arguments
             )
-        }, fallback: nil)
+            let count: Int = row?["item_count"] ?? 0
+            let newest: Double? = row?["newest"]
+            return (count, newest)
+        }, fallback: (0, nil))
     }
 
     private func queryItemSQL(_ sql: String, _ arguments: StatementArguments = []) async -> [BaseItemDto] {

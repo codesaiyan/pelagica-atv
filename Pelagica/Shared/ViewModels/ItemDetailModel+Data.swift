@@ -23,15 +23,15 @@ extension ItemDetailModel {
     }
 
     func loadFullItem() async {
-        guard let client, let id = item.id else { return }
-        // The mirror row draws at once; the request below replaces it.
+        guard let id = item.id else { return }
         var appliedLocal = false
         if let local = await appState?.mirror.item(id: id) {
             item = local
             isFavorite = local.userData?.isFavorite ?? false
             appliedLocal = true
+            if local.people != nil { return }
         }
-        // Else the full item from the last visit draws at once; the request below replaces it.
+        // The stub from the grid draws at once; the request below replaces it.
         if !appliedLocal, let identity = shelfIdentity,
            let cached = await ShelfCache.loadJSONAsync(
                BaseItemDto.self,
@@ -42,13 +42,15 @@ extension ItemDetailModel {
             item = cached
             isFavorite = cached.userData?.isFavorite ?? false
         }
+        guard let client else { return }
         do {
             let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
             item = full
             isFavorite = full.userData?.isFavorite ?? false
-            if let identity = shelfIdentity {
+            if let identity = shelfIdentity, !appliedLocal {
                 ShelfCache.saveJSON(full, key: "item-\(id)", server: identity.server, user: identity.user)
             }
+            await appState?.mirror.enrichItem(full)
         } catch {
             // The stub data passed in from the grid is enough to render the page.
         }
@@ -91,6 +93,10 @@ extension ItemDetailModel {
         isLoadingSeasons = true
         seasonsErrorMessage = nil
         defer { isLoadingSeasons = false }
+        if let local = await appState?.mirror.seasons(seriesID: seriesID), !local.isEmpty {
+            applySeasons(local, preserveSelection: preserveSelection)
+            return
+        }
         do {
             guard let client else { throw URLError(.notConnectedToInternet) }
             let result = try await client.send(Paths.getSeasons(seriesID: seriesID, parameters: .init(
@@ -103,13 +109,9 @@ extension ItemDetailModel {
             ))).value
             applySeasons(result.items ?? [], preserveSelection: preserveSelection)
         } catch {
-            if let local = await appState?.mirror.seasons(seriesID: seriesID), !local.isEmpty {
-                applySeasons(local, preserveSelection: preserveSelection)
-            } else {
-                seasons = []
-                selectedSeasonID = nil
-                seasonsErrorMessage = error.localizedDescription
-            }
+            seasons = []
+            selectedSeasonID = nil
+            seasonsErrorMessage = error.localizedDescription
         }
     }
 
@@ -153,6 +155,12 @@ extension ItemDetailModel {
         isLoadingEpisodes = true
         episodesErrorMessage = nil
         defer { isLoadingEpisodes = false }
+        if let local = await appState?.mirror.episodes(seriesID: seriesID, seasonID: seasonID),
+           !local.isEmpty {
+            guard selectedSeasonID == seasonID || item.type == .season else { return }
+            episodes = IdentifiedArray(validItems: local)
+            return
+        }
         do {
             guard let client else { throw URLError(.notConnectedToInternet) }
             let result = try await client.send(Paths.getEpisodes(seriesID: seriesID, parameters: .init(
@@ -167,14 +175,9 @@ extension ItemDetailModel {
             guard selectedSeasonID == seasonID || item.type == .season else { return }
             episodes = IdentifiedArray(validItems: result.items ?? [])
         } catch {
-            if selectedSeasonID == seasonID,
-               let local = await appState?.mirror.episodes(seriesID: seriesID, seasonID: seasonID),
-               !local.isEmpty {
-                episodes = IdentifiedArray(validItems: local)
-            } else if selectedSeasonID == seasonID || item.type == .season {
-                episodes = []
-                episodesErrorMessage = error.localizedDescription
-            }
+            guard selectedSeasonID == seasonID || item.type == .season else { return }
+            episodes = []
+            episodesErrorMessage = error.localizedDescription
         }
     }
 
@@ -187,15 +190,41 @@ extension ItemDetailModel {
             similarItems = []
             return
         }
+        let key = "similar-\(itemID)"
+        if let identity = shelfIdentity,
+           let cached = await ShelfCache.loadJSONAsync(
+               [BaseItemDto].self,
+               key: key,
+               server: identity.server,
+               user: identity.user,
+               maxAge: Self.similarCacheSeconds
+           ) {
+            similarItems = IdentifiedArray(validItems: cached)
+            return
+        }
         do {
             let result = try await client.send(Paths.getSimilarItems(
                 itemID: itemID,
                 parameters: .init(userID: userID, limit: 20)
             )).value
-            similarItems = IdentifiedArray(validItems: result.items ?? [])
+            let items = result.items ?? []
+            similarItems = IdentifiedArray(validItems: items)
+            if let identity = shelfIdentity {
+                ShelfCache.saveJSON(items, key: key, server: identity.server, user: identity.user)
+            }
         } catch {
-            similarItems = []
-            relatedHubsErrorMessage = error.localizedDescription
+            if let identity = shelfIdentity,
+               let stale = await ShelfCache.loadJSONAsync(
+                   [BaseItemDto].self,
+                   key: key,
+                   server: identity.server,
+                   user: identity.user
+               ) {
+                similarItems = IdentifiedArray(validItems: stale)
+            } else {
+                similarItems = []
+                relatedHubsErrorMessage = error.localizedDescription
+            }
         }
     }
 

@@ -20,7 +20,8 @@ struct MediaHeroDetailsView: View {
     let logoURL: URL?
     let facts: DetailMediaFacts
     let badges: [String]
-    let onExpandSummary: ((BaseItemDto) -> Void)?
+    let summary: String?
+    let onExpandSummary: (() -> Void)?
     let reservedLines: HeroLines
     private let summaryLineLimit = 3
 
@@ -54,7 +55,7 @@ struct MediaHeroDetailsView: View {
             }
 
             MediaHeroSummaryView(
-                media: media,
+                summary: summary,
                 onExpandSummary: onExpandSummary,
                 reservedLines: reservedLines,
                 summaryLineLimit: summaryLineLimit

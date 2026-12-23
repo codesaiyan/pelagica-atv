@@ -26,8 +26,17 @@ nonisolated enum HTTPCaching {
         return config
     }()
 
-    /// One session for trickplay sprite downloads, so the prefetch reuses connections and cache entries.
-    static let session: URLSession = URLSession(configuration: sessionConfiguration)
+    /// Connection-reusing session for trickplay sprites. Sprites already live in the player's
+    /// byte budget and must not also fill the shared answer cache on disk.
+    static let trickplayConfiguration: URLSessionConfiguration = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpMaximumConnectionsPerHost = 6
+        return config
+    }()
+
+    static let trickplaySession: URLSession = URLSession(configuration: trickplayConfiguration)
 
     /// Bytes the disk stores hold, for the Settings row. The image cache reads disk metadata,
     /// so this runs off the main actor.

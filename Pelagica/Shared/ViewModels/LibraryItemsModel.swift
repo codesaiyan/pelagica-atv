@@ -152,7 +152,7 @@ final class LibraryItemsModel {
     private func savePage() {
         guard let identity = shelfIdentity, !items.isEmpty else { return }
         ShelfCache.saveJSON(
-            CachedPage(items: Array(items), totalCount: totalCount),
+            CachedPage(items: items.map { $0.withoutMediaSources() }, totalCount: totalCount),
             key: pageKey,
             server: identity.server,
             user: identity.user

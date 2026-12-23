@@ -3,12 +3,11 @@
 //  Pelagica
 //
 
-import JellyfinAPI
 import SwiftUI
 
 struct MediaHeroSummaryView: View {
-    let media: BaseItemDto
-    let onExpandSummary: ((BaseItemDto) -> Void)?
+    let summary: String?
+    let onExpandSummary: (() -> Void)?
     let reservedLines: HeroLines
     let summaryLineLimit: Int
 
@@ -18,10 +17,10 @@ struct MediaHeroSummaryView: View {
 
     @ViewBuilder
     private func summary(lineLimit summaryLineLimit: Int) -> some View {
-        if let summary = media.overview, !summary.isEmpty {
+        if let summary, !summary.isEmpty {
             if let onExpandSummary {
                 ExpandableHeroSummary(summary: summary, lineLimit: summaryLineLimit) {
-                    onExpandSummary(media)
+                    onExpandSummary()
                 }
             } else {
                 Text(summary)

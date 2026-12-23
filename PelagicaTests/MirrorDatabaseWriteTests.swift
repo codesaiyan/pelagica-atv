@@ -156,6 +156,44 @@ struct MirrorDatabaseWriteTests {
         #expect(synced == nil)
     }
 
+    @Test func testUpsertDetectsUserDataChangeWithStoredDTO() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        var firstDTO = BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
+        firstDTO.userData = UserItemDataDto(
+            isFavorite: false,
+            isPlayed: false,
+            key: "movie-1",
+            playCount: 0,
+            playbackPositionTicks: 0
+        )
+        let first = try #require(MirrorItemRecord(dto: firstDTO))
+        var secondDTO = firstDTO
+        secondDTO.userData = UserItemDataDto(
+            isFavorite: false,
+            isPlayed: true,
+            key: "movie-1",
+            playCount: 1,
+            playbackPositionTicks: 120
+        )
+        let second = try #require(MirrorItemRecord(dto: secondDTO))
+        #expect(first.dto == second.dto)
+
+        let inserted = await database.writeResult { database in
+            try MirrorSQL.upsert(first, updatedAt: 1_000, skipUnchanged: true, in: database)
+        }
+        #expect(inserted == true)
+        let updated = await database.writeResult { database in
+            try MirrorSQL.upsert(second, updatedAt: 2_000, skipUnchanged: true, in: database)
+        }
+        #expect(updated == true)
+        let item = await database.item(id: "movie-1")
+        #expect(item?.userData?.isPlayed == true)
+        #expect(item?.userData?.playCount == 1)
+        #expect(item?.userData?.playbackPositionTicks == 120)
+    }
+
     @Test func testWaitUntilIdleWaitsForInFlightCall() async throws {
         let (database, id) = try makeDatabase()
         defer { MirrorDatabase.removeFiles(profileID: id) }

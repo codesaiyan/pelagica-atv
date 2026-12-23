@@ -151,6 +151,30 @@ struct MirrorDatabaseTests {
         #expect(ids["movie-1"] == "lib-movies")
     }
 
+    @Test func testLibraryStatsCountsAndFindsNewestDate() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        var oldDTO = BaseItemDto(id: "movie-1", name: "Old", type: .movie)
+        oldDTO.dateCreated = Date(timeIntervalSince1970: 100)
+        var newDTO = BaseItemDto(id: "movie-2", name: "New", type: .movie)
+        newDTO.dateCreated = Date(timeIntervalSince1970: 300)
+        var otherDTO = BaseItemDto(id: "movie-3", name: "Other", type: .movie)
+        otherDTO.dateCreated = Date(timeIntervalSince1970: 900)
+        let old = try #require(MirrorItemRecord(dto: oldDTO, libraryID: "lib-movies"))
+        let new = try #require(MirrorItemRecord(dto: newDTO, libraryID: "lib-movies"))
+        let other = try #require(MirrorItemRecord(dto: otherDTO, libraryID: "lib-other"))
+        _ = await database.upsert([old], fetchStartedAt: Date(timeIntervalSince1970: 100))
+        _ = await database.upsert([new], fetchStartedAt: Date(timeIntervalSince1970: 300))
+        _ = await database.upsert([other], fetchStartedAt: Date(timeIntervalSince1970: 900))
+        let stats = await database.libraryStats(libraryID: "lib-movies", itemTypes: ["Movie"])
+        #expect(stats.count == 2)
+        #expect(stats.newest == 300)
+        let empty = await database.libraryStats(libraryID: "lib-movies", itemTypes: ["Episode"])
+        #expect(empty.count == 0)
+        #expect(empty.newest == nil)
+    }
+
     @Test func testUpsertSkipsUnchangedAndDetectsRankChanges() async throws {
         let (database, id) = try makeDatabase()
         defer { MirrorDatabase.removeFiles(profileID: id) }

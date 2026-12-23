@@ -43,13 +43,14 @@ struct ItemDetailView: View {
                         settle {
                             contextualEpisodeID = episode.id
                             focusedMedia = episode
-                            Task { await model.loadTracks(for: episode) }
+                            model.applyTracksIfAvailable(for: episode)
                         }
                     },
                     onSeasonFocus: {
                         settle {
                             contextualEpisodeID = nil
                             focusedMedia = nil
+                            model.applyTracksIfAvailable(for: model.item)
                         }
                     }
                 )

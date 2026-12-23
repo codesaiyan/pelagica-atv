@@ -30,8 +30,9 @@ struct SettingsCacheSection: View {
         }
         .task {
             async let http = HTTPCaching.diskUsage()
+            async let shelf = ShelfCache.diskUsage()
             async let mirror = appState.mirror.diskUsage()
-            cacheBytes = await http + mirror
+            cacheBytes = await http + shelf + mirror
         }
     }
 

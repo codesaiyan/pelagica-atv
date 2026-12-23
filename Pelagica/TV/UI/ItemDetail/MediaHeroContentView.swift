@@ -13,7 +13,8 @@ struct MediaHeroContentView: View {
     let logoURL: URL?
     let facts: DetailMediaFacts
     let badges: [String]
-    let onExpandSummary: ((BaseItemDto) -> Void)?
+    let summary: String?
+    let onExpandSummary: (() -> Void)?
     var reservedLines: HeroLines = []
 
     var body: some View {
@@ -24,6 +25,7 @@ struct MediaHeroContentView: View {
                 logoURL: logoURL,
                 facts: facts,
                 badges: badges,
+                summary: summary,
                 onExpandSummary: onExpandSummary,
                 reservedLines: reservedLines
             )

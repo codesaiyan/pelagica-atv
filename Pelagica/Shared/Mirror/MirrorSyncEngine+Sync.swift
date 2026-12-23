@@ -188,11 +188,10 @@ extension MirrorSyncEngine {
             parameters.enableTotalRecordCount = true
             let result = try await client.send(Paths.getItems(parameters: parameters)).value
             guard let serverCount = result.totalRecordCount else { return false }
-            let localCount = await database.itemCount(libraryID: view.id, itemTypes: kinds.map(\.rawValue))
-            if serverCount != localCount { return false }
+            let local = await database.libraryStats(libraryID: view.id, itemTypes: kinds.map(\.rawValue))
+            if serverCount != local.count { return false }
             let serverNewest = result.items?.first?.dateCreated?.timeIntervalSince1970
-            let localNewest = await database.latestDateCreated(libraryID: view.id, itemTypes: kinds.map(\.rawValue))
-            switch (serverNewest, localNewest) {
+            switch (serverNewest, local.newest) {
             case (nil, nil):
                 return true
             case let (server?, local?):

@@ -113,38 +113,10 @@ struct HomeHeroActionsView: View {
         action: @escaping () -> Void,
         @ViewBuilder label: () -> Content
     ) -> some View {
-        let selected = focusedButton.wrappedValue == button
-
-        return Button(action: action) {
+        Button(action: action) {
             label()
-                .font(.body)
-                .foregroundStyle(selected ? Color.black : Color.white)
-                .lineLimit(1)
-                .padding(.horizontal, PelagicaTheme.heroPillHorizontalPadding)
-                .frame(minWidth: PelagicaTheme.heroPillHeight)
-                .frame(height: PelagicaTheme.heroPillHeight)
-                .background {
-                    ZStack {
-                        Capsule()
-                            .fill(Color.black.opacity(0.5))
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 2)
-                        Capsule()
-                            .fill(Color.white)
-                            .opacity(selected ? 1 : 0)
-                    }
-                }
-                .clipShape(Capsule())
-                .scaleEffect(selected ? PelagicaTheme.heroPillFocusScale : 1)
-                .shadow(
-                    color: .black.opacity(selected ? (DeviceCapabilities.usesSolidEffects ? 0.20 : 0.30) : 0),
-                    radius: selected ? (DeviceCapabilities.usesSolidEffects ? 4 : 14) : 0,
-                    y: selected ? (DeviceCapabilities.usesSolidEffects ? 2 : 8) : 0
-                )
-                .animation(.easeOut(duration: 0.16), value: selected)
-                .contentShape(Capsule())
         }
-        .buttonStyle(PlainActionButtonStyle())
+        .buttonStyle(HeroPillButtonStyle())
         .focused(focusedButton, equals: button)
         .focusEffectDisabled()
     }

@@ -42,6 +42,7 @@ final class ItemDetailModel {
     var isLoadingMoreBoxSetItems = false
     var lastBoxSetPageWasFull = false
     static let boxSetPageSize = 48
+    static let similarCacheSeconds: TimeInterval = 3_600
     /// Sorted playable box-set items, rebuilt when a page loads so reads do not sort.
     /// Internal so the box-set extension can fill it.
     @ObservationIgnored var boxSetPlayable: [BaseItemDto]?
@@ -113,16 +114,16 @@ final class ItemDetailModel {
                 await loadEpisodes(seasonID: selectedSeasonID)
             }
             if let target = nextEpisode ?? episodes.first {
-                await loadTracks(for: target)
+                applyTracksIfAvailable(for: target)
             }
         } else if item.type == .season {
             let seasonID = item.id
-            await loadTracks(for: item)
+            applyTracksIfAvailable(for: item)
             if let seasonID {
                 await loadEpisodes(seasonID: seasonID)
             }
         } else {
-            await loadTracks(for: item)
+            applyTracksIfAvailable(for: item)
         }
 
         _ = await related
@@ -138,15 +139,15 @@ final class ItemDetailModel {
                 await loadEpisodes(seasonID: selectedSeasonID)
             }
             if let target = nextEpisode ?? episodes.first {
-                await loadTracks(for: target, force: true)
+                applyTracksIfAvailable(for: target)
             }
         } else if item.type == .season {
             if let seasonID = item.id {
                 await loadEpisodes(seasonID: seasonID)
             }
-            await loadTracks(for: item, force: true)
+            applyTracksIfAvailable(for: item)
         } else {
-            await loadTracks(for: item, force: true)
+            applyTracksIfAvailable(for: item)
         }
         if item.type == .boxSet {
             await loadBoxSetItems()
@@ -362,7 +363,7 @@ extension ItemDetailModel {
                 await loadEpisodes(seasonID: selectedSeasonID)
             }
             if let target = nextEpisode ?? episodes.first {
-                await loadTracks(for: target, force: true)
+                applyTracksIfAvailable(for: target)
             }
         } else if let seasonID = item.id {
             await loadEpisodes(seasonID: seasonID)

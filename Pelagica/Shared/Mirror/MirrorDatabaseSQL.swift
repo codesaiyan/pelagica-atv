@@ -16,17 +16,12 @@ nonisolated enum MirrorSQL {
 
     private static let upsertHead = """
     INSERT INTO items (
-        id, parent_id, library_id, series_id, season_id, item_type, name, sort_name,
-        index_number, parent_index_number, production_year, premiere_date, runtime_ticks,
-        date_created, played, playback_position_ticks, play_count, is_favorite,
-        unplayed_item_count, primary_tag, backdrop_tag, thumb_tag, logo_tag,
-        series_primary_tag, parent_backdrop_item_id, parent_backdrop_tag,
-        parent_thumb_item_id, parent_thumb_tag, overview, is_virtual, series_name,
-        series_status, location_type, path, last_played_date, resume_rank, next_up_rank,
-        dto, updated_at
+        id, parent_id, library_id, series_id, season_id, item_type, sort_name,
+        index_number, parent_index_number, runtime_ticks, date_created, played,
+        playback_position_ticks, play_count, is_favorite, unplayed_item_count,
+        location_type, last_played_date, resume_rank, next_up_rank, dto, updated_at
     ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     )
     ON CONFLICT(id) DO UPDATE SET
         parent_id = CASE
@@ -37,12 +32,9 @@ nonisolated enum MirrorSQL {
         series_id = COALESCE(excluded.series_id, items.series_id),
         season_id = COALESCE(excluded.season_id, items.season_id),
         item_type = excluded.item_type,
-        name = excluded.name,
         sort_name = excluded.sort_name,
         index_number = excluded.index_number,
         parent_index_number = excluded.parent_index_number,
-        production_year = excluded.production_year,
-        premiere_date = excluded.premiere_date,
         runtime_ticks = excluded.runtime_ticks,
         date_created = excluded.date_created,
         played = excluded.played,
@@ -50,21 +42,7 @@ nonisolated enum MirrorSQL {
         play_count = excluded.play_count,
         is_favorite = excluded.is_favorite,
         unplayed_item_count = excluded.unplayed_item_count,
-        primary_tag = excluded.primary_tag,
-        backdrop_tag = excluded.backdrop_tag,
-        thumb_tag = excluded.thumb_tag,
-        logo_tag = excluded.logo_tag,
-        series_primary_tag = excluded.series_primary_tag,
-        parent_backdrop_item_id = excluded.parent_backdrop_item_id,
-        parent_backdrop_tag = excluded.parent_backdrop_tag,
-        parent_thumb_item_id = excluded.parent_thumb_item_id,
-        parent_thumb_tag = excluded.parent_thumb_tag,
-        overview = excluded.overview,
-        is_virtual = excluded.is_virtual,
-        series_name = excluded.series_name,
-        series_status = excluded.series_status,
         location_type = excluded.location_type,
-        path = excluded.path,
         last_played_date = excluded.last_played_date,
         resume_rank = COALESCE(excluded.resume_rank, items.resume_rank),
         next_up_rank = COALESCE(excluded.next_up_rank, items.next_up_rank),
@@ -76,6 +54,12 @@ nonisolated enum MirrorSQL {
     private static let upsertUnchangedGuard = """
      AND (
         items.dto IS NOT excluded.dto
+        OR items.played IS NOT excluded.played
+        OR items.playback_position_ticks IS NOT excluded.playback_position_ticks
+        OR items.play_count IS NOT excluded.play_count
+        OR items.is_favorite IS NOT excluded.is_favorite
+        OR items.unplayed_item_count IS NOT excluded.unplayed_item_count
+        OR items.last_played_date IS NOT excluded.last_played_date
         OR (excluded.library_id IS NOT NULL AND items.library_id IS NOT excluded.library_id)
         OR (excluded.resume_rank IS NOT NULL AND items.resume_rank IS NOT excluded.resume_rank)
         OR (excluded.next_up_rank IS NOT NULL AND items.next_up_rank IS NOT excluded.next_up_rank)
@@ -87,10 +71,6 @@ nonisolated enum MirrorSQL {
             END IS NOT items.parent_id
         )
     )
-    """
-
-    static let userDataColumns = """
-    played, playback_position_ticks, play_count, is_favorite, unplayed_item_count, last_played_date
     """
 
     static func upsertSQL(skipUnchanged: Bool, returning: String = "rowid") -> String {
@@ -154,16 +134,64 @@ nonisolated enum MirrorSQL {
         skipUnchanged: Bool,
         in database: Database
     ) throws -> Bool {
-        try Int64.fetchOne(
+        let itemChanged = try Int64.fetchOne(
             database,
             sql: upsertSQL(skipUnchanged: skipUnchanged),
             arguments: StatementArguments(bindings(record, updatedAt: updatedAt))
         ) != nil
+        let castChanged = try replaceCast(record.cast, itemID: record.id, in: database)
+        return itemChanged || castChanged
+    }
+
+    private static func replaceCast(
+        _ cast: [MirrorCastMember]?,
+        itemID: String,
+        in database: Database
+    ) throws -> Bool {
+        guard let cast else { return false }
+        let loaded = try Int.fetchOne(
+            database,
+            sql: "SELECT 1 FROM item_cast WHERE item_id = ? AND sort_index = -1",
+            arguments: [itemID]
+        ) != nil
+        let existing = try Row.fetchAll(
+            database,
+            sql: """
+                SELECT person_id, name, role, image_tag FROM item_cast
+                WHERE item_id = ? AND sort_index >= 0 ORDER BY sort_index ASC
+                """,
+            arguments: [itemID]
+        ).compactMap { MirrorCastMember(row: $0) }
+        guard !loaded || existing != cast else { return false }
+        try database.execute(sql: "DELETE FROM item_cast WHERE item_id = ?", arguments: [itemID])
+        try database.execute(
+            sql: "INSERT INTO item_cast (item_id, sort_index) VALUES (?, -1)",
+            arguments: [itemID]
+        )
+        for (index, member) in cast.enumerated() {
+            try database.execute(
+                sql: """
+                    INSERT INTO item_cast (item_id, sort_index, person_id, name, role, image_tag)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                arguments: [itemID, index, member.id, member.name, member.role, member.imageTag]
+            )
+        }
+        return true
     }
 
     /// Deletes items and their collection members in chunks, returning ids that existed.
     /// Deletes items from revoked libraries and their collection member rows.
     static func deleteRevokedItems(in database: Database) throws {
+        try database.execute(
+            sql: """
+                DELETE FROM item_cast
+                WHERE item_id IN (
+                    SELECT id FROM items
+                    WHERE library_id IS NOT NULL AND library_id NOT IN (SELECT id FROM incoming_views)
+                )
+                """
+        )
         try database.execute(
             sql: """
                 DELETE FROM collection_members
@@ -199,6 +227,10 @@ nonisolated enum MirrorSQL {
             removed.append(contentsOf: existing)
             let existingMarks = existing.map { _ in "?" }.joined(separator: ", ")
             try database.execute(
+                sql: "DELETE FROM item_cast WHERE item_id IN (\(existingMarks))",
+                arguments: StatementArguments(existing)
+            )
+            try database.execute(
                 sql: """
                     DELETE FROM collection_members
                     WHERE collection_id IN (\(existingMarks)) OR item_id IN (\(existingMarks))
@@ -221,12 +253,9 @@ nonisolated enum MirrorSQL {
             record.seriesID,
             record.seasonID,
             record.itemType,
-            record.name,
             record.sortName,
             record.indexNumber,
             record.parentIndexNumber,
-            record.productionYear,
-            record.premiereDate,
             record.runtimeTicks,
             record.dateCreated,
             record.played ? 1 : 0,
@@ -234,21 +263,7 @@ nonisolated enum MirrorSQL {
             record.playCount,
             record.isFavorite ? 1 : 0,
             record.unplayedItemCount,
-            record.primaryTag,
-            record.backdropTag,
-            record.thumbTag,
-            record.logoTag,
-            record.seriesPrimaryTag,
-            record.parentBackdropItemID,
-            record.parentBackdropTag,
-            record.parentThumbItemID,
-            record.parentThumbTag,
-            record.overview,
-            record.isVirtual ? 1 : 0,
-            record.seriesName,
-            record.seriesStatus,
             record.locationType,
-            record.path,
             record.lastPlayedDate,
             record.resumeRank,
             record.nextUpRank,
@@ -304,13 +319,10 @@ extension MirrorItemRecord {
         seriesID = dtoRecord.seriesID
         seasonID = dtoRecord.seasonID
         itemType = dtoRecord.itemType
-        name = dtoRecord.name
         originalTitle = dtoRecord.originalTitle
         sortName = dtoRecord.sortName
         indexNumber = dtoRecord.indexNumber
         parentIndexNumber = dtoRecord.parentIndexNumber
-        productionYear = dtoRecord.productionYear
-        premiereDate = dtoRecord.premiereDate
         runtimeTicks = dtoRecord.runtimeTicks
         dateCreated = dtoRecord.dateCreated
         played = dtoRecord.played
@@ -318,22 +330,9 @@ extension MirrorItemRecord {
         playCount = dtoRecord.playCount
         isFavorite = dtoRecord.isFavorite
         unplayedItemCount = dtoRecord.unplayedItemCount
-        primaryTag = dtoRecord.primaryTag
-        backdropTag = dtoRecord.backdropTag
-        thumbTag = dtoRecord.thumbTag
-        logoTag = dtoRecord.logoTag
-        seriesPrimaryTag = dtoRecord.seriesPrimaryTag
-        parentBackdropItemID = dtoRecord.parentBackdropItemID
-        parentBackdropTag = dtoRecord.parentBackdropTag
-        parentThumbItemID = dtoRecord.parentThumbItemID
-        parentThumbTag = dtoRecord.parentThumbTag
-        overview = dtoRecord.overview
-        isVirtual = dtoRecord.isVirtual
-        seriesName = dtoRecord.seriesName
-        seriesStatus = dtoRecord.seriesStatus
         locationType = dtoRecord.locationType
-        path = dtoRecord.path
         lastPlayedDate = dtoRecord.lastPlayedDate
+        cast = dtoRecord.cast
         self.resumeRank = resumeRank
         self.nextUpRank = nextUpRank
     }

@@ -183,7 +183,7 @@ final class TrickplayTileStore {
     }
 
     @concurrent nonisolated static func download(_ url: URL) async -> Data? {
-        await download(url, using: HTTPCaching.session)
+        await download(url, using: HTTPCaching.trickplaySession)
     }
 
     @concurrent nonisolated static func download(_ url: URL, using session: URLSession) async -> Data? {

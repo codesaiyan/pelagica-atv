@@ -4,6 +4,59 @@ import JellyfinAPI
 import Testing
 @testable import Pelagica
 
+private final class TrackResponseQueue: @unchecked Sendable {
+    private let lock = NSLock()
+    private var responses: [(Int, Data)] = []
+    private var recorded: [URLRequest] = []
+
+    func enqueue(status: Int = 200, json: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        responses.append((status, Data(json.utf8)))
+    }
+
+    var requests: [URLRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recorded
+    }
+
+    func nextResponse(for request: URLRequest) -> (Int, Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        recorded.append(request)
+        guard !responses.isEmpty else { return (404, Data()) }
+        return responses.removeFirst()
+    }
+}
+
+private class TrackURLProtocol: URLProtocol {
+    nonisolated(unsafe) static var queue: TrackResponseQueue?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let queue = Self.queue else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        let (status, data) = queue.nextResponse(for: request)
+        let response = HTTPURLResponse(
+            url: request.url ?? URL(string: "https://pelagica.test")!,
+            statusCode: status,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
 @MainActor
 struct ItemDetailModelTests {
     private func movie(id: String = "movie-1", userData: UserItemDataDto? = nil) -> BaseItemDto {
@@ -160,6 +213,77 @@ struct ItemDetailModelTests {
         model.updatingPlayedIDs.insert("movie-1")
         #expect(model.isUpdatingWatchStatus)
         #expect(model.isUpdatingPlayed(itemID: "movie-1"))
+    }
+
+    @Test func testTrackTargetAndInlineTracksDoNotFetch() {
+        let next = episode(id: "ep-2")
+        let series = BaseItemDto(id: "series-1", name: "Series", type: .series)
+        let model = ItemDetailModel(item: series)
+        #expect(model.trackTarget(for: series) == nil)
+        model.nextEpisode = next
+        #expect(model.trackTarget(for: series)?.id == "ep-2")
+        #expect(model.trackTarget(for: next)?.id == "ep-2")
+
+        model.applyTracksIfAvailable(for: next)
+        #expect(!model.tracksLoaded)
+        #expect(model.trackItemID == "ep-2")
+        #expect(model.versions.isEmpty)
+
+        var loaded = next
+        loaded.mediaSources = [MediaSourceInfo(id: "source-1")]
+        model.applyTracksIfAvailable(for: loaded)
+        #expect(model.tracksLoaded)
+        #expect(model.versions.map(\.id) == ["source-1"])
+    }
+
+    @Test func testLoadTracksUsesMediaSourcesEndpoint() async throws {
+        let queue = TrackResponseQueue()
+        queue.enqueue(json: """
+            [
+              {
+                "Id": "source-1", "Name": "1080p", "Container": "mkv",
+                "MediaStreams": [
+                  {"Type": "Video", "Index": 0, "Codec": "h264", "Width": 1920, "Height": 1080},
+                  {"Type": "Audio", "Index": 1, "Codec": "aac", "Channels": 2, "Language": "eng"}
+                ]
+              },
+              {
+                "Id": "source-2", "Name": "4K", "Container": "mkv",
+                "MediaStreams": [
+                  {"Type": "Video", "Index": 0, "Codec": "hevc", "Width": 3840, "Height": 2160},
+                  {"Type": "Audio", "Index": 1, "Codec": "eac3", "Channels": 6, "Language": "eng"}
+                ]
+              }
+            ]
+            """)
+        TrackURLProtocol.queue = queue
+        defer { TrackURLProtocol.queue = nil }
+
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.protocolClasses = [TrackURLProtocol.self]
+        let configuration = JellyfinClient.Configuration(
+            url: URL(string: "https://pelagica.test")!,
+            accessToken: "token-1",
+            client: "Pelagica tvOS",
+            deviceName: "Apple TV",
+            deviceID: "test-device",
+            version: "1.0"
+        )
+        let state = AppState()
+        state.client = JellyfinClient(configuration: configuration, sessionConfiguration: sessionConfiguration)
+        state.currentUser = UserDto(id: UUID().uuidString)
+
+        let model = ItemDetailModel(item: movie())
+        model.bind(appState: state)
+        await model.loadTracks(for: model.item)
+
+        #expect(model.tracksLoaded)
+        #expect(model.versions.map(\.id) == ["source-1", "source-2"])
+        #expect(model.selectedVersionID == "source-1")
+        #expect(model.versionLabels.count == 2)
+        let request = try #require(queue.requests.first)
+        #expect(request.httpMethod == "GET")
+        #expect(request.url?.path == "/Items/movie-1/MediaSources")
     }
 
     @Test func testActionsWithoutClientDoNothing() async {

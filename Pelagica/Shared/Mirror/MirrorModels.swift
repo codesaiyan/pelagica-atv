@@ -7,6 +7,32 @@ import Foundation
 import GRDB
 import JellyfinAPI
 
+nonisolated struct MirrorCastMember: Equatable, Sendable {
+    let id: String?
+    let name: String?
+    let role: String?
+    let imageTag: String?
+
+    init(id: String?, name: String?, role: String?, imageTag: String?) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.imageTag = imageTag
+    }
+
+    init?(row: Row) {
+        let id: String? = row["person_id"]
+        let name: String? = row["name"]
+        let role: String? = row["role"]
+        let imageTag: String? = row["image_tag"]
+        guard id != nil || name != nil else { return nil }
+        self.id = id
+        self.name = name
+        self.role = role
+        self.imageTag = imageTag
+    }
+}
+
 nonisolated struct MirrorItemRecord: Sendable {
     let id: String
     let dto: Data
@@ -15,13 +41,10 @@ nonisolated struct MirrorItemRecord: Sendable {
     let seriesID: String?
     let seasonID: String?
     let itemType: String
-    let name: String
     let originalTitle: String?
     let sortName: String
     let indexNumber: Int?
     let parentIndexNumber: Int?
-    let productionYear: Int?
-    let premiereDate: Double?
     let runtimeTicks: Int?
     let dateCreated: Double?
     let played: Bool
@@ -29,24 +52,11 @@ nonisolated struct MirrorItemRecord: Sendable {
     let playCount: Int
     let isFavorite: Bool
     let unplayedItemCount: Int?
-    let primaryTag: String?
-    let backdropTag: String?
-    let thumbTag: String?
-    let logoTag: String?
-    let seriesPrimaryTag: String?
-    let parentBackdropItemID: String?
-    let parentBackdropTag: String?
-    let parentThumbItemID: String?
-    let parentThumbTag: String?
-    let overview: String?
-    let isVirtual: Bool
-    let seriesName: String?
-    let seriesStatus: String?
     let locationType: String?
-    let path: String?
     let lastPlayedDate: Double?
     let resumeRank: Int?
     let nextUpRank: Int?
+    let cast: [MirrorCastMember]?
 
     init?(
         dto item: BaseItemDto,
@@ -57,7 +67,7 @@ nonisolated struct MirrorItemRecord: Sendable {
         encoder: JSONEncoder? = nil
     ) {
         guard let itemID = item.id, !itemID.isEmpty else { return nil }
-        guard let encoded = try? MirrorJSON.encode(item, using: encoder) else { return nil }
+        guard let encoded = encodeMirrorDTO(item, itemID: itemID, encoder: encoder) else { return nil }
 
         id = itemID
         dto = encoded
@@ -66,13 +76,10 @@ nonisolated struct MirrorItemRecord: Sendable {
         seriesID = item.seriesID
         seasonID = item.seasonID
         itemType = item.type?.rawValue ?? ""
-        name = item.name ?? ""
         originalTitle = item.originalTitle
         sortName = item.sortName ?? item.name ?? ""
         indexNumber = item.indexNumber
         parentIndexNumber = item.parentIndexNumber
-        productionYear = item.productionYear
-        premiereDate = item.premiereDate?.timeIntervalSince1970
         runtimeTicks = item.runTimeTicks
         dateCreated = item.dateCreated?.timeIntervalSince1970
         let userData = item.userData
@@ -81,23 +88,43 @@ nonisolated struct MirrorItemRecord: Sendable {
         playCount = userData?.playCount ?? 0
         isFavorite = userData?.isFavorite == true
         unplayedItemCount = userData?.unplayedItemCount
-        primaryTag = item.imageTags?["Primary"]
-        backdropTag = item.backdropImageTags?.first ?? item.parentBackdropImageTags?.first
-        thumbTag = item.imageTags?["Thumb"] ?? item.parentThumbImageTag
-        logoTag = item.imageTags?["Logo"] ?? item.parentLogoImageTag
-        seriesPrimaryTag = item.seriesPrimaryImageTag ?? item.parentPrimaryImageTag
-        parentBackdropItemID = item.parentBackdropItemID
-        parentBackdropTag = item.parentBackdropImageTags?.first
-        parentThumbItemID = item.parentThumbItemID
-        parentThumbTag = item.parentThumbImageTag
-        overview = item.overview
-        isVirtual = item.locationType == .virtual
-        seriesName = item.seriesName
-        seriesStatus = item.status
         locationType = item.locationType?.rawValue
-        path = item.path
         lastPlayedDate = userData?.lastPlayedDate?.timeIntervalSince1970
+        cast = item.people?.map { person in
+            MirrorCastMember(
+                id: person.id,
+                name: person.name,
+                role: person.role,
+                imageTag: person.primaryImageTag
+            )
+        }
         self.resumeRank = resumeRank
         self.nextUpRank = nextUpRank
     }
+}
+
+private nonisolated func encodeMirrorDTO(
+    _ item: BaseItemDto,
+    itemID: String,
+    encoder: JSONEncoder?
+) -> Data? {
+    var mirrorItem = item.withoutMediaSources()
+    let sourceUserData = item.userData
+    let hasExtraUserData = sourceUserData?.isLikes != nil
+        || sourceUserData?.playedPercentage != nil
+        || sourceUserData?.rating != nil
+    let keyDiffers = sourceUserData?.key != nil && sourceUserData?.key != itemID
+    if hasExtraUserData || keyDiffers {
+        let preservedKey = keyDiffers ? (sourceUserData?.key ?? itemID) : itemID
+        mirrorItem.userData = UserItemDataDto(
+            isLikes: sourceUserData?.isLikes,
+            key: preservedKey,
+            playedPercentage: sourceUserData?.playedPercentage,
+            rating: sourceUserData?.rating
+        )
+    } else {
+        mirrorItem.userData = nil
+    }
+    mirrorItem.people = nil
+    return try? MirrorJSON.encode(mirrorItem, using: encoder)
 }

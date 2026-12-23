@@ -246,7 +246,7 @@ final class HomeModel {
                 rows.append(CachedHomeRow(
                     index: index,
                     title: row.title,
-                    items: row.items,
+                    items: row.items.map { $0.withoutMediaSources() },
                     libraryID: row.libraryID,
                     collectionType: row.collectionType
                 ))

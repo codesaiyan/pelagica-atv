@@ -12,11 +12,11 @@ struct ItemDetailPlayFromStartButton: View {
         Button {
             model.playFromStart()
         } label: {
-            HStack(spacing: LayoutSpacing.snug) {
-                DetailRoundIcon(systemImage: "arrow.counterclockwise")
-                Text(DetailStrings.playFromStart)
-            }
+            Label(DetailStrings.playFromStart, systemImage: "arrow.counterclockwise")
+                .labelStyle(.iconOnly)
         }
-        .detailActionButtonStyle()
+        .buttonStyle(HeroPillButtonStyle())
+        .focusEffectDisabled()
+        .accessibilityLabel(Text(DetailStrings.playFromStart))
     }
 }

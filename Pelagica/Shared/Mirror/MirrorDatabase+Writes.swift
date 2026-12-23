@@ -11,6 +11,14 @@ extension MirrorDatabase {
 
     // MARK: - Writes
 
+    func enrichItem(_ dto: BaseItemDto, libraryID: String?, fetchStartedAt: Date = Date()) async -> Bool {
+        let encoder = MirrorJSON.makeEncoder()
+        guard let record = MirrorItemRecord(dto: dto, libraryID: libraryID, encoder: encoder) else {
+            return false
+        }
+        return await upsert([record], fetchStartedAt: fetchStartedAt)
+    }
+
     func upsert(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool {
         guard !records.isEmpty else { return true }
         let fetchMillis = Int64((fetchStartedAt.timeIntervalSince1970 * 1000).rounded(.down))
@@ -154,6 +162,10 @@ extension MirrorDatabase {
                   AND id NOT IN (SELECT id FROM prune_keep)
                 """
             let arguments = StatementArguments(bindings)
+            try database.execute(
+                sql: "DELETE FROM item_cast WHERE item_id IN (\(pruneSubquery))",
+                arguments: arguments
+            )
             try database.execute(
                 sql: """
                     DELETE FROM collection_members

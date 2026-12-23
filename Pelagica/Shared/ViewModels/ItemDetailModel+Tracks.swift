@@ -13,6 +13,13 @@ extension ItemDetailModel {
 
     // MARK: - Version and track selection
 
+    func trackTarget(for media: BaseItemDto) -> BaseItemDto? {
+        if media.type == .series {
+            return nextEpisode ?? episodes.first
+        }
+        return media
+    }
+
     var selectedVersion: MediaSourceInfo? {
         guard let selectedVersionID else { return nil }
         return versions.first { $0.id?.caseInsensitiveCompare(selectedVersionID) == .orderedSame }
@@ -25,6 +32,11 @@ extension ItemDetailModel {
 
     var versionLabels: [String] {
         DetailVersionLabels.labels(for: versions)
+    }
+
+    var versionButtonSubtitle: String? {
+        guard let selectedVersion else { return nil }
+        return DetailVersionLabels.distinguishingLabel(for: selectedVersion, among: versions)
     }
 
     var versionTitle: String {
@@ -54,6 +66,17 @@ extension ItemDetailModel {
         return []
     }
 
+    /// Applies tracks only when the media already carries sources. It never makes a network call.
+    func applyTracksIfAvailable(for media: BaseItemDto) {
+        guard let sources = media.mediaSources, !sources.isEmpty else {
+            if trackItemID != media.id || !tracksLoaded {
+                clearTracks(for: media)
+            }
+            return
+        }
+        applyTracks(from: media)
+    }
+
     func loadTracks(for media: BaseItemDto, force: Bool = false) async {
         guard let id = media.id else { return }
         if !force, trackItemID == id, tracksLoaded {
@@ -68,30 +91,41 @@ extension ItemDetailModel {
         }
 
         do {
-            let full: BaseItemDto
-            if let sources = media.mediaSources, !sources.isEmpty {
-                full = media
-            } else {
-                guard let client else { return }
-                full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
+            guard let client else { return }
+            let sources: [MediaSourceInfo]
+            do {
+                sources = try await client.send(Paths.getItemMediaSources(itemID: id)).value
+            } catch {
+                guard !Task.isCancelled else { return }
+                // Stock Jellyfin lacks the lightweight route; fall back to the full item.
+                let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
+                guard requestedTrackItemID == id, !Task.isCancelled else { return }
+                applyTracks(from: full)
+                return
             }
             guard requestedTrackItemID == id, !Task.isCancelled else { return }
-            applyTracks(from: full)
+            var loaded = media
+            loaded.mediaSources = sources
+            applyTracks(from: loaded)
         } catch {
             guard requestedTrackItemID == id else { return }
             // Leave the pickers hidden when the streams cannot be read.
-            trackItemID = id
-            trackMediaItem = media
-            tracksLoaded = false
-            versions = media.mediaSources ?? []
-            automaticVersionID = defaultVersion(in: versions)?.id
-            selectedVersionID = automaticVersionID
-            hasVersionPreference = false
-            audioTracks = []
-            subtitleTracks = []
-            selectedAudioStreamIndex = nil
-            selectedSubtitleStreamIndex = nil
+            clearTracks(for: media)
         }
+    }
+
+    private func clearTracks(for media: BaseItemDto) {
+        trackItemID = media.id
+        trackMediaItem = media
+        tracksLoaded = false
+        versions = []
+        automaticVersionID = nil
+        selectedVersionID = nil
+        hasVersionPreference = false
+        audioTracks = []
+        subtitleTracks = []
+        selectedAudioStreamIndex = nil
+        selectedSubtitleStreamIndex = nil
     }
 
     func applyTracks(from full: BaseItemDto) {
@@ -188,4 +222,11 @@ extension ItemDetailModel {
         TrackPreferences(userID: userID)?.rememberSubtitle(stream, for: item)
     }
 
+}
+
+nonisolated extension Paths {
+    /// Lightweight route exposed by some Jellyfin gateways: returns only media sources.
+    static func getItemMediaSources(itemID: String) -> Request<[MediaSourceInfo]> {
+        Request(path: "/Items/\(itemID)/MediaSources", method: "GET", id: "GetItemMediaSources")
+    }
 }

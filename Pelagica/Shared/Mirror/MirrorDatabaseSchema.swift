@@ -6,7 +6,7 @@
 import Foundation
 
 nonisolated enum MirrorSchema {
-    static let version = 3
+    static let version = 5
     static let cacheSizeKiB = -8000
     static let journalSizeLimit = 8_388_608
     static let walCheckpointThreshold = 8_388_608
@@ -33,12 +33,9 @@ nonisolated enum MirrorSchema {
         series_id TEXT,
         season_id TEXT,
         item_type TEXT NOT NULL,
-        name TEXT NOT NULL DEFAULT '',
         sort_name TEXT NOT NULL DEFAULT '',
         index_number INTEGER,
         parent_index_number INTEGER,
-        production_year INTEGER,
-        premiere_date REAL,
         runtime_ticks INTEGER,
         date_created REAL,
         played INTEGER NOT NULL DEFAULT 0,
@@ -46,21 +43,7 @@ nonisolated enum MirrorSchema {
         play_count INTEGER NOT NULL DEFAULT 0,
         is_favorite INTEGER NOT NULL DEFAULT 0,
         unplayed_item_count INTEGER,
-        primary_tag TEXT,
-        backdrop_tag TEXT,
-        thumb_tag TEXT,
-        logo_tag TEXT,
-        series_primary_tag TEXT,
-        parent_backdrop_item_id TEXT,
-        parent_backdrop_tag TEXT,
-        parent_thumb_item_id TEXT,
-        parent_thumb_tag TEXT,
-        overview TEXT,
-        is_virtual INTEGER NOT NULL DEFAULT 0,
-        series_name TEXT,
-        series_status TEXT,
         location_type TEXT,
-        path TEXT,
         last_played_date REAL,
         resume_rank INTEGER,
         next_up_rank INTEGER,
@@ -78,6 +61,16 @@ nonisolated enum MirrorSchema {
         ON items(parent_id, parent_index_number, index_number);
     CREATE INDEX IF NOT EXISTS idx_items_season
         ON items(season_id);
+
+    CREATE TABLE IF NOT EXISTS item_cast (
+        item_id TEXT NOT NULL,
+        sort_index INTEGER NOT NULL,
+        person_id TEXT,
+        name TEXT,
+        role TEXT,
+        image_tag TEXT,
+        PRIMARY KEY (item_id, sort_index)
+    );
 
     CREATE TABLE IF NOT EXISTS collection_members (
         collection_id TEXT NOT NULL,
@@ -99,7 +92,7 @@ nonisolated enum MirrorSchema {
     """
 
     /// Built off the launch path after sync, like Jellybeam's deferred index groups.
-    /// New names let existing v3 mirrors roll over to the fixed definitions.
+    /// New names let older mirrors roll over to the fixed definitions.
     static let deferredIndexes = """
     CREATE INDEX IF NOT EXISTS idx_items_resume_rank
         ON items(resume_rank ASC, id) WHERE resume_rank IS NOT NULL;

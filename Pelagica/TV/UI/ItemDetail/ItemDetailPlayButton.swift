@@ -13,7 +13,7 @@ struct ItemDetailPlayButton: View {
         Button {
             model.play()
         } label: {
-            HStack(spacing: LayoutSpacing.medium) {
+            HStack(spacing: LayoutSpacing.snug) {
                 PlayProgressIcon(progress: model.playProgress)
                 Text(model.playLabel)
                     .lineLimit(1)
@@ -24,11 +24,9 @@ struct ItemDetailPlayButton: View {
                         .lineLimit(1)
                 }
             }
-            .font(.facts.weight(.semibold))
-            .padding(.horizontal, LayoutSpacing.medium)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(HeroPillButtonStyle())
+        .focusEffectDisabled()
         // Kept enabled while a series resolves its next episode, so the initial focus can land on it.
         .focused(isPlayButtonFocused)
     }

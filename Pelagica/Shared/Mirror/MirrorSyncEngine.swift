@@ -39,7 +39,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
     static let userStateCooldown: TimeInterval = 900
 
     static let mirrorFields: [ItemFields] = [
-        .overview, .originalTitle, .parentID, .sortName, .genres, .dateCreated
+        .overview, .originalTitle, .parentID, .sortName, .genres, .dateCreated, .people
     ]
 
     static let mirrorImageTypes: [ImageType] = [.primary, .backdrop, .thumb, .logo]

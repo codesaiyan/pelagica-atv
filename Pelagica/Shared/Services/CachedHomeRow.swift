@@ -14,3 +14,12 @@ nonisolated struct CachedHomeRow: Codable {
     let libraryID: String?
     let collectionType: CollectionType?
 }
+
+nonisolated extension BaseItemDto {
+    /// Copy for mirror blobs and disk caches that do not need stream details.
+    func withoutMediaSources() -> BaseItemDto {
+        var copy = self
+        copy.mediaSources = nil
+        return copy
+    }
+}

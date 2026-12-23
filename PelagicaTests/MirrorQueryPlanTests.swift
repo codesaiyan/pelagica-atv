@@ -73,7 +73,6 @@ struct MirrorQueryPlanTests {
                     isMovie ? "lib-movies" : "lib-tv",
                     seriesID,
                     itemType,
-                    "Name \(index)",
                     "name \(index)",
                     index % 6 == 0 ? "Virtual" : "FileSystem",
                     index % 5 == 0 ? index % 20 : nil,
@@ -85,10 +84,10 @@ struct MirrorQueryPlanTests {
                 ]
                 try database.execute(
                     sql: """
-                        INSERT INTO items (id, library_id, series_id, item_type, name, sort_name,
+                        INSERT INTO items (id, library_id, series_id, item_type, sort_name,
                             location_type, resume_rank, next_up_rank, played,
                             playback_position_ticks, dto, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                     arguments: StatementArguments(bindings)
                 )

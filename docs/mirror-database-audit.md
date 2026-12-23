@@ -39,16 +39,19 @@ Fixed on 2026-12-22:
 - Finding 19 is partly fixed. `pauseSyncAndDrain()` waits for cancelled tasks
   and `waitUntilIdle()` on scene deactivation. No background task assertion is
   added because UIKit is not approved; suspension can still beat the drain.
+- Finding 13: `MediaSources` is stripped from mirror DTO blobs and from Home
+  and Library ShelfCache copies. Server responses and the single detail
+  ShelfCache entry keep the full DTO. The user-state sweep updates only
+  user-data columns for existing rows, so it does not encode or rewrite the
+  DTO. New resume rows still insert the full DTO, without `MediaSources`.
 
-Open: findings 10, 13 and 19 (background assertion decision). Finding 14 is
-closed: keep Jellyfin IDs as `TEXT`. Finding 13 is mostly current: live
-WebSocket updates and local writes change only user-data columns, but the
-user-state sweep still rewrites the DTO. Baseline measurements came from a
-copied simulator mirror; no app-level before/after timings were recorded.
+Open: findings 10 and 19 (background assertion decision). Finding 14 is closed:
+keep Jellyfin IDs as `TEXT`. Baseline measurements came from a copied simulator
+mirror; no app-level before/after timings were recorded.
 
 ## 1. Executive Summary
 
-The mirror is a disposable local cache with one SQLite file per profile. It uses WAL, a GRDB `DatabasePool`, and schema version 3. A version mismatch deletes the file and starts a full resync. The schema is reasonable for this job. The main reads are indexed well, and all database work runs on the `MirrorDatabase` actor, off the main actor.
+The mirror is a disposable local cache with one SQLite file per profile. It uses WAL, a GRDB `DatabasePool`, and schema version 5. A version mismatch deletes the file and starts a full resync. The schema is reasonable for this job. The main reads are indexed well, and all database work runs on the `MirrorDatabase` actor, off the main actor.
 
 There are no critical findings.
 
@@ -244,6 +247,8 @@ None. Database work already runs off the main thread. Writes use one actor and o
 
 #### 13. `dto` BLOB duplicates many columns
 
+**Status:** Fixed for stored DTO size and write cost. Layout decision: strip `MediaSources` from mirror DTO blobs and from Home and Library ShelfCache copies. Keep the full DTO in server responses and the single detail ShelfCache entry. The mirror blob also strips user-data fields that are already columns and keeps only `isLikes`, `playedPercentage`, `rating` and a differing `key`; the upsert guard compares the user-data columns. On the copied mirror, 7,155 rows used 27,294,976 bytes (average 3,815 per row), `MediaSources` was 13.8 MB (50.6%), and redundant user data was 1.3 MB. Detail tracks and version labels can use the server `getItem` response, or fetch on demand when the dropdown opens. Existing mirror rows keep the old blob until a later sync rewrites them. Existing rows in the user-state sweep now update only user-data columns and `updated_at`. New resume rows still insert the full DTO. See `docs/storage-cache-audit.md`.
+
 - **Layer & Category:** Database / Storage.
 - **Where:** `MirrorModels.swift`, `MirrorRows.swift`.
 - **What Happens Under the Hood:** The JSON `dto` repeats `name`, `sort_name`, `overview`, `path`, image tags, and more. It is likely the largest storage and write cost. The user-state sweep still rewrites the DTO. Live WebSocket updates and local writes change only user-data columns.
@@ -377,9 +382,9 @@ writer and reader connections, WAL threshold checkpoint tests, and
 ### Phase 4: Schema version bump
 
 - Do this once, after all schema decisions are made, because a version bump deletes and resyncs every mirror.
-- Findings 10 and 13: add `STRICT` to all tables, `WITHOUT ROWID` to `meta`, `views`, `collection_members` and `sync_seen`, and `auto_vacuum = INCREMENTAL`. Run `incremental_vacuum` in maintenance.
+- Finding 10: add `STRICT` to all tables, `WITHOUT ROWID` to `meta`, `views`, `collection_members` and `sync_seen`, and `auto_vacuum = INCREMENTAL`. Run `incremental_vacuum` in maintenance.
 - Keep all Jellyfin ID columns as `TEXT` (finding 14).
-- Decide the DTO layout before the bump: keep the BLOB, trim fields, or move detail fields to a sidecar table. Use measurements from Phase 1.
+- DTO layout decision (finding 13): strip `MediaSources` from stored mirror blobs and row/page ShelfCache copies. The sweep rewrite is fixed without a schema bump.
 - Add schema tests: open a v3 file, verify the resync path, verify pragmas, verify all indexes, and verify a fresh database.
 
 ### Phase 5: Final verification

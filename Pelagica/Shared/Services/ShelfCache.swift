@@ -11,8 +11,10 @@ import JellyfinAPI
 nonisolated enum ShelfCache {
     /// Bump when the row shape changes; an old file then misses and is overwritten.
     private static let version = "v1"
-    /// Identities kept, each its own file. A file holds one home screen, not one per library.
-    private static let identityLimit = 10
+    /// Files kept across all keys. The newest survive.
+    private static let fileLimit = 10
+    /// Total bytes kept across all files; the oldest go first when this is exceeded.
+    private static let maxTotalBytes = 10_000_000
 
     private static var directory: URL {
         URL.cachesDirectory.appending(path: "ShelfCache", directoryHint: .isDirectory)
@@ -43,12 +45,22 @@ nonisolated enum ShelfCache {
     /// Reading and decoding happen off the main actor: it is asked for the first frame, and a page
     /// of a large library takes long enough to show.
     static func loadJSONAsync<T: Decodable & Sendable>(
-        _ type: T.Type, key: String, server: String, user: String
+        _ type: T.Type,
+        key: String,
+        server: String,
+        user: String,
+        maxAge: TimeInterval? = nil
     ) async -> T? {
         return await Task.detached(priority: .userInitiated) {
             let url = fileURL(server: server, user: user, key: key)
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+            let values = try? url.resourceValues(forKeys: keys)
+            let size = values?.fileSize ?? 0
             guard size > 0, size <= maxReadBytes else { return nil }
+            if let maxAge {
+                let modified = values?.contentModificationDate ?? .distantPast
+                guard Date().timeIntervalSince(modified) <= maxAge else { return nil }
+            }
             guard let data = try? Data(contentsOf: url) else { return nil }
             return try? JSONDecoder().decode(T.self, from: data)
         }.value
@@ -60,6 +72,10 @@ nonisolated enum ShelfCache {
         Task.detached(priority: .utility) {
             let url = fileURL(server: server, user: user, key: key)
             guard let data = try? JSONEncoder().encode(value) else { return }
+            guard data.count <= maxReadBytes else {
+                await Writer.shared.remove(url)
+                return
+            }
             await Writer.shared.write(data, to: url)
         }
     }
@@ -67,6 +83,25 @@ nonisolated enum ShelfCache {
     /// Goes through the same writer as saves, so a clear never runs while a write is in flight.
     static func clear() async {
         await Writer.shared.clear()
+    }
+
+    /// Bytes in the ShelfCache folder for the Settings row.
+    @concurrent nonisolated static func diskUsage() async -> Int {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys)
+        ) else { return 0 }
+        return files.reduce(0) { total, file in
+            let values = try? file.resourceValues(forKeys: keys)
+            guard values?.isRegularFile == true else { return total }
+            return total + (values?.fileSize ?? 0)
+        }
+    }
+
+    private struct TrimEntry {
+        let url: URL
+        let date: Date
+        let size: Int
     }
 
     /// One writer, so two saves in the same pass keep their order and a trim never runs with a
@@ -77,7 +112,11 @@ nonisolated enum ShelfCache {
         func write(_ data: Data, to url: URL) {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? data.write(to: url, options: .atomic)
-            trimToIdentityLimit(keeping: url)
+            trimToLimits(keeping: url)
+        }
+
+        func remove(_ url: URL) {
+            try? FileManager.default.removeItem(at: url)
         }
 
         func clear() {
@@ -85,21 +124,27 @@ nonisolated enum ShelfCache {
         }
     }
 
-    /// The oldest files go first, so the identity that just wrote always survives.
-    private static func trimToIdentityLimit(keeping current: URL) {
-        let keys: [URLResourceKey] = [.contentModificationDateKey]
+    /// The oldest files go first, so the file that just wrote always survives.
+    private static func trimToLimits(keeping current: URL) {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
         guard let files = try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: keys
+            at: directory, includingPropertiesForKeys: Array(keys)
         ) else { return }
-        let others = files
-            .filter { $0 != current }
-            .sorted { lhs, rhs in
-                let left = (try? lhs.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
-                let right = (try? rhs.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
-                return left < right
-            }
-        for file in others.dropLast(max(identityLimit - 2, 0)) {
-            try? FileManager.default.removeItem(at: file)
+        var entries = files.map { file -> TrimEntry in
+            let values = try? file.resourceValues(forKeys: keys)
+            return TrimEntry(
+                url: file,
+                date: values?.contentModificationDate ?? .distantPast,
+                size: values?.fileSize ?? 0
+            )
+        }
+        entries.sort { $0.date < $1.date }
+        var totalBytes = entries.reduce(0) { $0 + $1.size }
+        while entries.count > fileLimit || totalBytes > maxTotalBytes {
+            guard let index = entries.firstIndex(where: { $0.url != current }) else { break }
+            let removed = entries.remove(at: index)
+            totalBytes -= removed.size
+            try? FileManager.default.removeItem(at: removed.url)
         }
     }
 }

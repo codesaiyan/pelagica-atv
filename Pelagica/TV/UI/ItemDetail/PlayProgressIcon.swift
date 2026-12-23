@@ -9,6 +9,7 @@ import SwiftUI
 struct PlayProgressIcon: View {
     let progress: Double?
     private let lineWidth: CGFloat = 4
+    private let ringSize: CGFloat = PelagicaTheme.heroPillGlyphSize + 12
 
     var body: some View {
         ZStack {
@@ -25,8 +26,7 @@ struct PlayProgressIcon: View {
             }
 
             Image(systemName: "play.fill")
-                .font(.iconSmall)
         }
-        .frame(width: 36, height: 36)
+        .frame(width: ringSize, height: ringSize)
     }
 }

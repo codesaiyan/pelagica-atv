@@ -2,9 +2,8 @@
 //  ItemDetailTrackPickers.swift
 //  Pelagica
 //
-//  Version, audio and subtitle choices under the detail actions. Each pill
-//  shows what will play and opens its own list; a pill only appears when there
-//  is something to choose.
+//  Version button under the detail actions. It loads tracks on demand, then
+//  opens the version list.
 //
 
 import IdentifiedCollections
@@ -13,81 +12,67 @@ import SwiftUI
 
 struct DetailTrackPickers: View {
     let model: ItemDetailModel
+    let media: BaseItemDto
+
+    @State private var isShowingVersions = false
 
     var body: some View {
-        if showsVersion || showsAudio || showsSubtitles {
-            HStack(spacing: LayoutSpacing.regular) {
-                if showsVersion {
-                    pill(
-                        title: model.versionTitle,
-                        systemImage: "film.stack",
-                        accessibilityLabel: DetailStrings.version
-                    ) {
-                        DetailVersionMenuItems(model: model)
-                    }
+        if let target = model.trackTarget(for: media), !model.isLoading, offersVersions(for: target) {
+            versionsButton(for: target)
+                .fullScreenCover(isPresented: $isShowingVersions) {
+                    versionPicker()
                 }
-                if showsAudio, let audioTitle = model.selectedAudioTrackTitle {
-                    pill(
-                        title: audioTitle,
-                        systemImage: "speaker.wave.2.fill",
-                        accessibilityLabel: DetailStrings.audio
-                    ) {
-                        DetailAudioMenuItems(model: model)
-                    }
-                }
-                if showsSubtitles {
-                    pill(
-                        title: model.selectedSubtitleTrackTitle,
-                        systemImage: "captions.bubble.fill",
-                        accessibilityLabel: DetailStrings.subtitles
-                    ) {
-                        DetailSubtitleMenuItems(model: model)
-                    }
-                }
-            }
-            .disabled(model.isLoadingTracks)
-            // Full width so moving up from the right side of a rail below still lands on a pill.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .focusSection()
         }
     }
 
-    private var showsVersion: Bool {
-        model.versions.count > 1
-    }
-
-    private var showsAudio: Bool {
-        model.audioTracks.count > 1
-    }
-
-    private var showsSubtitles: Bool {
-        !model.subtitleTracks.isEmpty
-    }
-
-    private func pill(
-        title: String,
-        systemImage: String,
-        accessibilityLabel: String,
-        @ViewBuilder content: () -> some View
-    ) -> some View {
-        Menu(content: content) {
-            // Hierarchical styles, not the white theme tokens, so the content turns dark with the focused pill.
-            HStack(spacing: LayoutSpacing.close) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.secondary)
-                Text(verbatim: title)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.cardMetadata.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .font(.cardMetadata)
+    private func offersVersions(for target: BaseItemDto) -> Bool {
+        if model.tracksLoaded, model.trackItemID == target.id {
+            return model.versions.count > 1
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .controlSize(.small)
-        .menuIndicator(.hidden)
-        .accessibilityLabel(Text(accessibilityLabel))
-        .accessibilityValue(Text(verbatim: title))
+        return true
+    }
+
+    private func versionsButton(for target: BaseItemDto) -> some View {
+        Button {
+            Task { await openVersions(for: target) }
+        } label: {
+            if model.isLoadingTracks {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Label(DetailStrings.versions, systemImage: "film.stack")
+                    .labelStyle(.iconOnly)
+            }
+        }
+        .buttonStyle(HeroPillButtonStyle())
+        .focusEffectDisabled()
+        .disabled(model.isLoadingTracks)
+        .accessibilityLabel(Text(DetailStrings.versions))
+        .accessibilityValue(Text(verbatim: versionSubtitle(for: target) ?? ""))
+    }
+
+    private func versionSubtitle(for target: BaseItemDto) -> String? {
+        guard model.tracksLoaded, model.trackItemID == target.id else { return nil }
+        return model.versionButtonSubtitle
+    }
+
+    private func openVersions(for target: BaseItemDto) async {
+        if !(model.tracksLoaded && model.trackItemID == target.id) {
+            await model.loadTracks(for: target)
+        }
+        guard model.trackItemID == target.id, model.tracksLoaded, model.versions.count > 1 else {
+            return
+        }
+        isShowingVersions = true
+    }
+
+    private func versionPicker() -> some View {
+        DetailVersionPickerView(
+            versions: model.versions,
+            selectedID: model.selectedVersionID
+        ) { version in
+            guard let id = version.id else { return }
+            Task { await model.selectVersion(id: id) }
+        }
     }
 }

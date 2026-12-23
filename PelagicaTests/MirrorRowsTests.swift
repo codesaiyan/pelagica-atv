@@ -44,6 +44,50 @@ struct MirrorRowsTests {
         #expect(item.userData?.playedPercentage == 12)
     }
 
+    @Test func mirrorRecordStripsMediaSourcesAndUserDataColumns() throws {
+        let json = Data("""
+            {
+                "Id": "movie-1",
+                "Name": "Movie",
+                "Type": "Movie",
+                "MediaSources": [{"Id": "source-1", "Name": "1080p"}]
+            }
+            """.utf8)
+        var dto = try MirrorJSON.decode(json)
+        #expect(dto.mediaSources?.isEmpty == false)
+        dto.userData = UserItemDataDto(
+            isFavorite: true,
+            isLikes: true,
+            isPlayed: true,
+            itemID: "movie-1",
+            key: "movie-1",
+            lastPlayedDate: Date(timeIntervalSince1970: 1_700_000_000),
+            playCount: 3,
+            playbackPositionTicks: 500,
+            playedPercentage: 12,
+            rating: 7.5,
+            unplayedItemCount: 2
+        )
+
+        let cachedCopy = dto.withoutMediaSources()
+        #expect((cachedCopy.mediaSources ?? []).isEmpty)
+        #expect(cachedCopy.name == "Movie")
+
+        let record = try #require(MirrorItemRecord(dto: dto))
+        let stored = try MirrorJSON.decode(record.dto)
+        #expect((stored.mediaSources ?? []).isEmpty)
+        #expect(stored.name == "Movie")
+        #expect(stored.userData?.isLikes == true)
+        #expect(stored.userData?.playedPercentage == 12)
+        #expect(stored.userData?.rating == 7.5)
+        #expect(stored.userData?.isFavorite == nil)
+        #expect(stored.userData?.isPlayed == nil)
+        #expect(stored.userData?.playCount == nil)
+        #expect(stored.userData?.playbackPositionTicks == nil)
+        #expect(stored.userData?.lastPlayedDate == nil)
+        #expect(stored.userData?.unplayedItemCount == nil)
+    }
+
     @Test func itemUsesDecodedIDWhenRowIDIsMissing() throws {
         let decoded = BaseItemDto(id: "dto-id", name: "Movie", type: .movie)
         let row: Row = [

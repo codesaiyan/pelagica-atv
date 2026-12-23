@@ -17,12 +17,22 @@ struct ItemDetailWatchStatusButton: View {
                 model.toggleWatchStatus()
             }
         } label: {
-            HStack(spacing: LayoutSpacing.snug) {
-                DetailRoundIcon(systemImage: model.watchActionIcon, isLoading: model.isUpdatingWatchStatus)
-                Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle)
+            if model.isUpdatingWatchStatus {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Label(
+                    model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle,
+                    systemImage: model.watchActionIcon
+                )
+                .labelStyle(.iconOnly)
             }
         }
-        .detailActionButtonStyle()
+        .buttonStyle(HeroPillButtonStyle())
+        .focusEffectDisabled()
         .disabled(model.isLoading || model.isUpdatingWatchStatus)
+        .accessibilityLabel(
+            Text(model.shouldShowBothWatchActions ? DetailStrings.markWatched : model.watchActionTitle)
+        )
     }
 }

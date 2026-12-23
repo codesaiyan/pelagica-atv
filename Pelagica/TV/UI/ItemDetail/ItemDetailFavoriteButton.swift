@@ -13,15 +13,17 @@ struct ItemDetailFavoriteButton: View {
         Button {
             model.toggleFavorite()
         } label: {
-            HStack(spacing: LayoutSpacing.snug) {
-                DetailRoundIcon(
-                    systemImage: model.favoriteActionIcon,
-                    isLoading: model.isUpdatingFavorite(itemID: model.item.id)
-                )
-                Text(model.favoriteActionTitle)
+            if model.isUpdatingFavorite(itemID: model.item.id) {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Label(model.favoriteActionTitle, systemImage: model.favoriteActionIcon)
+                    .labelStyle(.iconOnly)
             }
         }
-        .detailActionButtonStyle()
+        .buttonStyle(HeroPillButtonStyle())
+        .focusEffectDisabled()
         .disabled(model.isLoading || model.isUpdatingFavorite(itemID: model.item.id))
+        .accessibilityLabel(Text(model.favoriteActionTitle))
     }
 }

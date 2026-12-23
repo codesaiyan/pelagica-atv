@@ -342,6 +342,24 @@ extension MirrorCoordinator {
 
     // MARK: - Local writes
 
+    /// Stores a full detail answer in the mirror. Used when the mirror row or its cast was missing.
+    func enrichItem(_ dto: BaseItemDto) async {
+        guard let database else { return }
+        let candidates = [dto.seriesID, dto.seasonID, dto.parentID].compactMap { $0 }
+        var libraryID: String?
+        if !candidates.isEmpty {
+            let libraries = await database.libraryIDs(for: candidates)
+            libraryID = candidates.compactMap { libraries[$0] }.first
+        }
+        if libraryID == nil, let parentID = dto.parentID {
+            let views = await database.views()
+            if views.contains(where: { $0.id == parentID }) {
+                libraryID = parentID
+            }
+        }
+        _ = await database.enrichItem(dto, libraryID: libraryID)
+    }
+
     func markLocalUserData(
         itemID: String,
         isFavorite: Bool? = nil,

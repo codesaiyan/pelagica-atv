@@ -3,15 +3,19 @@
 //  Pelagica
 //
 
+import JellyfinAPI
 import SwiftUI
 
 struct ItemDetailActionButtonsRow: View {
     let model: ItemDetailModel
+    let media: BaseItemDto
     var isPlayButtonFocused: FocusState<Bool>.Binding
 
     var body: some View {
         HStack(spacing: LayoutSpacing.regular) {
             ItemDetailPlayButton(model: model, isPlayButtonFocused: isPlayButtonFocused)
+
+            DetailTrackPickers(model: model, media: media)
 
             if model.showsPlayFromStartButton {
                 ItemDetailPlayFromStartButton(model: model)

@@ -40,6 +40,7 @@ nonisolated enum DetailStrings {
     static let off = "Off"
     static let audio = "Audio"
     static let subtitles = "Subtitles"
+    static let versions = "Versions"
     static let version = "Version"
     static let automatic = "Automatic"
     static let fileUnavailable = "File unavailable"

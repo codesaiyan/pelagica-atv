@@ -339,6 +339,11 @@ struct TrickplayTileStoreTests {
         #expect(tiles.storedTileCount == 0)
     }
 
+    @Test func trickplaySessionBypassesURLCache() {
+        #expect(HTTPCaching.trickplayConfiguration.urlCache == nil)
+        #expect(HTTPCaching.trickplayConfiguration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+    }
+
     @Test func downloadRejectsTruncatedSpriteAndDropsCachedCopy() async throws {
         let full = try sprite()
         let truncated = Data(full.dropLast(2))
