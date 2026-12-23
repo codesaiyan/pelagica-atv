@@ -14,6 +14,8 @@ struct DetailRelatedHubsContent: View {
     let isLoading: Bool
     let errorMessage: String?
     let client: JellyfinClient?
+    let entryTarget: ItemDetailBody.EntryTarget?
+    let entryRequest: Int
     let onSelectItem: (BaseItemDto) -> Void
 
     @ViewBuilder
@@ -45,7 +47,8 @@ struct DetailRelatedHubsContent: View {
                                     client: client,
                                     displayScale: displayScale,
                                     onFocus: { _ in },
-                                    onSelect: onSelectItem
+                                    onSelect: onSelectItem,
+                                    focusRequest: entryTarget == .similar(item.id ?? "") ? entryRequest : 0
                                 )
                             }
                         }

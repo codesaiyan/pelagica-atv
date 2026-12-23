@@ -12,6 +12,8 @@ struct DetailRelatedHubsSection: View {
     let isLoading: Bool
     let errorMessage: String?
     let client: JellyfinClient?
+    let entryTarget: ItemDetailBody.EntryTarget?
+    let entryRequest: Int
     let onSelectItem: (BaseItemDto) -> Void
 
     var body: some View {
@@ -23,6 +25,8 @@ struct DetailRelatedHubsSection: View {
                 isLoading: isLoading,
                 errorMessage: errorMessage,
                 client: client,
+                entryTarget: entryTarget,
+                entryRequest: entryRequest,
                 onSelectItem: onSelectItem
             )
         }

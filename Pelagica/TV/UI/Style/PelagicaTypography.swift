@@ -27,6 +27,8 @@ extension Font {
     static var rowTitle: Font { .system(size: 30, weight: .semibold) }
     /// Home row headings.
     static var rowHeading: Font { .system(size: 30, weight: .bold) }
+    /// Top navigation labels.
+    static var topBarItem: Font { .system(size: 24, weight: .semibold) }
 
     // MARK: - Text
 

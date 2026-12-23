@@ -11,7 +11,6 @@ tvOS Jellyfin app. Swift + SwiftUI. Senior tvOS engineer. Follow Apple HIG + App
 - No new third-party package without asking. Approved: `JellyfinSDK` (`JellyfinAPI`), `AetherEngine`, `Nuke` (`Nuke`, `NukeUI`), `GRDB`, `Collections` (`DequeModule`, `OrderedCollections`), `IdentifiedCollections`, `LazyState` (`swiftui-lazy-state`), `Clocks` (`swift-clocks`, test target only).
 - No UIKit unless requested. UIKit on purpose, no SwiftUI replacement:
   - `Pelagica/Shared/Player/NowPlayingPublisher.swift`
-  - `Pelagica/TV/UI/Main/TabBarBackPressHandler.swift`
   - `Pelagica/TV/UI/Player/DirectionalHoldDetector.swift`
   - `Pelagica/TV/UI/Player/TouchpadPanView.swift`
   - `Pelagica/TV/UI/Player/TouchpadScrubDetector.swift`

@@ -10,6 +10,8 @@ import SwiftUI
 struct DetailCastSection: View {
     let cast: [DetailCastMember]
     let isLoading: Bool
+    let entryTarget: ItemDetailBody.EntryTarget?
+    let entryRequest: Int
     let onSelectPerson: (DetailCastMember) -> Void
 
     var body: some View {
@@ -21,7 +23,12 @@ struct DetailCastSection: View {
                     if cast.isEmpty {
                         CastSkeleton()
                     } else {
-                        CastCarousel(cast: cast, onSelectPerson: onSelectPerson)
+                        CastCarousel(
+                            cast: cast,
+                            entryTarget: entryTarget,
+                            entryRequest: entryRequest,
+                            onSelectPerson: onSelectPerson
+                        )
                     }
                 }
             }

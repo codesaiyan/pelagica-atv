@@ -20,6 +20,7 @@ struct HomeHeroLayout: View {
     let contentLeading: CGFloat
     let safeLeading: CGFloat
     let rowSnapping: RowSnapping
+    let rowsFocusRequest: Int
     let mediaBarModel: MediaBarModel
     let showFavoriteButton: Bool
     let itemCount: Int
@@ -30,6 +31,7 @@ struct HomeHeroLayout: View {
     let onOpenDetails: (BaseItemDto) -> Void
     let onPrevious: () -> Void
     let onAdvance: () -> Void
+    let onEnterRows: () -> Void
     let onAutoAdvance: @MainActor () async -> Void
 
     private static let actionsHeight: CGFloat = 150
@@ -82,7 +84,8 @@ struct HomeHeroLayout: View {
                     rows: rows,
                     leadingInset: contentLeading,
                     trailingInset: safeLeading,
-                    rowSnapping: rowSnapping
+                    rowSnapping: rowSnapping,
+                    focusFirstCardRequest: rowsFocusRequest
                 )
                 .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
                 .focusSection()
@@ -147,7 +150,8 @@ struct HomeHeroLayout: View {
                 onOpenDetails(slide)
             },
             onPrevious: onPrevious,
-            onAdvance: onAdvance
+            onAdvance: onAdvance,
+            onMoveDown: onEnterRows
         )
         // A mask, not opacity: the pills still take focus while hidden in browsing.
         .mask {

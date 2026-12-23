@@ -58,6 +58,8 @@ struct SettingsContent: View {
                     }
                 }
                 .padding(LayoutSpacing.page)
+                // Clear the floating bar at the root; subpages hide the bar.
+                .padding(.top, PelagicaTheme.topBarContentTopInset)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }

@@ -15,6 +15,7 @@ struct SeasonPillButton: View {
     let onSelect: () -> Void
     var onFocus: () -> Void = {}
     var onBlur: () -> Void = {}
+    var focusRequest = 0
 
     @FocusState private var isFocused: Bool
 
@@ -37,6 +38,12 @@ struct SeasonPillButton: View {
             } else {
                 onBlur()
             }
+        }
+        .task(id: focusRequest) {
+            guard focusRequest > 0 else { return }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            isFocused = true
         }
         .onPlayPauseCommand(perform: onSelect)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

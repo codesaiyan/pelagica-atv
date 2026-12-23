@@ -31,9 +31,7 @@ struct AttributionsView: View {
                 .padding(.vertical, LayoutSpacing.section)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
 
-                NavigationLink {
-                    LicensesView()
-                } label: {
+                NavigationLink(value: SettingsRoute.licenses) {
                     Text(Strings.Settings.openSourceLicensesTitle)
                 }
                 .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))

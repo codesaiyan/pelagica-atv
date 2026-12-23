@@ -13,6 +13,8 @@ import SwiftUI
 struct ItemDetailEpisodesSection: View {
     let model: ItemDetailModel
     let client: JellyfinClient?
+    let entryTarget: ItemDetailBody.EntryTarget?
+    let entryRequest: Int
 
     let onEpisodePlay: (BaseItemDto) -> Void
     let onEpisodePlayFromStart: (BaseItemDto) -> Void
@@ -71,7 +73,8 @@ struct ItemDetailEpisodesSection: View {
                                 Task { await model.selectSeason(id: season.id ?? "") }
                             },
                             onFocus: { onSeasonFocus(season) },
-                            onBlur: { onSeasonBlur(season) }
+                            onBlur: { onSeasonBlur(season) },
+                            focusRequest: focusRequest(for: .season(season.id ?? ""))
                         )
                     }
                 }
@@ -85,6 +88,10 @@ struct ItemDetailEpisodesSection: View {
 
     private func seasonTitle(_ season: BaseItemDto) -> String {
         DetailLabels.seasonTitle(for: season)
+    }
+
+    private func focusRequest(for target: ItemDetailBody.EntryTarget) -> Int {
+        entryTarget == target ? entryRequest : 0
     }
 
     // MARK: - Episodes
@@ -134,7 +141,8 @@ struct ItemDetailEpisodesSection: View {
                                 }
                                 lastFocusedEpisodeID = episode.id
                                 onEpisodeFocus(episode)
-                            }
+                            },
+                            focusRequest: focusRequest(for: .episode(episode.id ?? ""))
                         )
                         .id(episode.id)
                     }

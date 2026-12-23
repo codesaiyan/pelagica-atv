@@ -41,6 +41,8 @@ struct FavoritesView: View {
                             )
                         }
                     }
+                    // Clear the floating bar, then keep the heading gap.
+                    .padding(.top, PelagicaTheme.topBarContentTopInset)
                     .padding(.top, LayoutSpacing.large)
                     .padding(.bottom, LayoutSpacing.page)
                 }

@@ -9,6 +9,7 @@ import NukeUI
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @State private var currentIconName: String? = UIApplication.shared.alternateIconName
 
     private let icons: [AppIconOption] = [
@@ -18,12 +19,23 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        NavigationStack {
+        @Bindable var navigationCoordinator = navigationCoordinator
+        NavigationStack(path: $navigationCoordinator.settingsPath) {
             SettingsContent(
                 icons: icons,
                 currentIconName: currentIconName,
                 onSelectIcon: { changeAppIcon(to: $0) }
             )
+            .navigationDestination(for: SettingsRoute.self) { route in
+                switch route {
+                case .attributions:
+                    AttributionsView()
+                case .licenses:
+                    LicensesView()
+                case .license(let license):
+                    LicenseDetailView(license: license)
+                }
+            }
         }
     }
 

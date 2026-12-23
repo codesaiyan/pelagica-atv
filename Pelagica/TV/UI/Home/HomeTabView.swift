@@ -14,6 +14,8 @@ import Nuke
 import SwiftUI
 
 struct HomeTabView: View {
+    var heroEntryRequest = 0
+
     @Environment(AppState.self) private var appState
     @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
     @Environment(\.displayScale) private var displayScale
@@ -25,6 +27,7 @@ struct HomeTabView: View {
     @State private var mediaBarModel = MediaBarModel()
     @State private var focusModel = HomeFocusModel()
     @State private var rowSnapping = RowSnapping()
+    @State private var rowsFocusRequest = 0
     @State private var heroMode: HomeHeroMode = .showcase
     @State private var currentIndex = 0
     @FocusState private var focusedHeroButton: HomeHeroButton?
@@ -77,6 +80,7 @@ struct HomeTabView: View {
                         contentLeading: contentLeading,
                         safeLeading: safeLeading,
                         rowSnapping: rowSnapping,
+                        rowsFocusRequest: rowsFocusRequest,
                         mediaBarModel: mediaBarModel,
                         showFavoriteButton: model.mediaBarShowFavoriteButton,
                         itemCount: slides.count,
@@ -87,6 +91,7 @@ struct HomeTabView: View {
                         onOpenDetails: { slide in navigationCoordinator.openItem(slide) },
                         onPrevious: { showSlide(at: currentIndex - 1) },
                         onAdvance: { showSlide(at: currentIndex + 1) },
+                        onEnterRows: enterRows,
                         onAutoAdvance: { await autoAdvance() }
                     )
                 case .empty:
@@ -147,6 +152,10 @@ struct HomeTabView: View {
         .onChange(of: currentSlide?.id, initial: true) { _, _ in
             mediaBarModel.bind(appState: appState)
             mediaBarModel.show(currentSlide)
+        }
+        .onChange(of: heroEntryRequest) { _, _ in
+            guard currentSlide != nil else { return }
+            focusedHeroButton = .details
         }
         .onChange(of: focusedHeroButton) { previous, button in
             switch button {
@@ -218,6 +227,13 @@ struct HomeTabView: View {
         let wrapped = (index % slides.count + slides.count) % slides.count
         currentIndex = wrapped
         autoAdvanceRestart += 1
+    }
+
+    /// Moves from the hero pills into the first card of the first row.
+    private func enterRows() {
+        guard !rows.isEmpty else { return }
+        setHeroMode(.browsing)
+        rowsFocusRequest += 1
     }
 
     private func autoAdvanceKey(

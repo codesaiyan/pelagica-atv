@@ -139,8 +139,17 @@ enum PelagicaTheme {
     static let topBarContentTopInset: CGFloat = topBarTopMargin + topBarPanelHeight
     /// Sizes: 36 pt content in an 8 pt item padding, and 8 pt panel padding.
     static let topBarItemHeight: CGFloat = 36
+    static let topBarItemPadding: CGFloat = 8
     static let topBarPanelInset: CGFloat = 8
-    static let topBarPanelHeight: CGFloat = topBarItemHeight + 2 * topBarPanelInset + 2 * topBarPanelInset
-    static let topBarItemFontSize: CGFloat = 24
-    static let topBarContentInset: CGFloat = topBarTopMargin + topBarPanelHeight + 16
+    static let topBarPanelHeight: CGFloat = topBarItemHeight + 2 * topBarItemPadding + 2 * topBarPanelInset
+    static let topBarPanelRadius: CGFloat = topBarPanelHeight / 2
+    static let topBarItemHorizontalPadding: CGFloat = 12
+    static let topBarIconHorizontalPadding: CGFloat = 8
+    static let topBarAvatarSize: CGFloat = 32
+    /// The selected item uses the same accent as the card focus ring.
+    static let topBarSelectionColor = cardFocusRingColor
+    static let topBarSelectedFillOpacity: Double = 0.20
+    static let topBarScrimOpacity: Double = 0.08
+    static let topBarSolidFillOpacity: Double = 0.72
+    static let topBarBorderOpacity: Double = 0.10
 }

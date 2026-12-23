@@ -10,6 +10,7 @@ import SwiftUI
 struct ItemDetailBody: View {
     @Environment(AppState.self) private var appState
     @Environment(TabNavigationCoordinator.self) private var navigationCoordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let model: ItemDetailModel
     let heroMedia: BaseItemDto
@@ -22,6 +23,16 @@ struct ItemDetailBody: View {
 
     @State private var scrollOffset: CGFloat = 0
     @State private var initialMarkerY: CGFloat?
+    @State private var contentScrollPosition = ScrollPosition(edge: .top)
+    @State private var contentEntryTarget: EntryTarget?
+    @State private var contentEntryRequest = 0
+
+    enum EntryTarget: Equatable {
+        case season(String)
+        case episode(String)
+        case cast(String)
+        case similar(String)
+    }
 
     private static let scrollSpace = "itemDetailScroll"
     /// Same action-band room as the home hero banner.
@@ -65,6 +76,8 @@ struct ItemDetailBody: View {
                             ItemDetailEpisodesSection(
                                 model: model,
                                 client: appState.client,
+                                entryTarget: contentEntryTarget,
+                                entryRequest: contentEntryRequest,
                                 onEpisodePlay: { episode in
                                     model.startPlayback(for: episode)
                                 },
@@ -84,7 +97,9 @@ struct ItemDetailBody: View {
 
                         DetailCastSection(
                             cast: model.cast,
-                            isLoading: model.isLoading
+                            isLoading: model.isLoading,
+                            entryTarget: contentEntryTarget,
+                            entryRequest: contentEntryRequest
                         ) { member in
                             guard let personID = member.personID else { return }
                             navigationCoordinator.openPerson(id: personID, name: member.name)
@@ -94,13 +109,16 @@ struct ItemDetailBody: View {
                             items: model.similarItems,
                             isLoading: model.isLoadingRelatedHubs,
                             errorMessage: model.relatedHubsErrorMessage,
-                            client: appState.client
+                            client: appState.client,
+                            entryTarget: contentEntryTarget,
+                            entryRequest: contentEntryRequest
                         ) { item in
                             navigationCoordinator.openItem(item)
                         }
                     }
                     .padding(.bottom, LayoutSpacing.xLarge)
                 }
+                .scrollPosition($contentScrollPosition)
                 .coordinateSpace(.named(Self.scrollSpace))
 
                 heroPage(
@@ -110,8 +128,41 @@ struct ItemDetailBody: View {
                     showsChevron: hasSecondPage
                 )
                 .offset(y: -scrollOffset)
+                .onMoveCommand { direction in
+                    guard direction == .down else { return }
+                    enterContent(foldHeight: foldHeight)
+                }
             }
             .defaultFocus(isPlayButtonFocused, true)
+        }
+    }
+
+    private var firstContentTarget: EntryTarget? {
+        if showsEpisodes {
+            if model.item.type == .series {
+                let season = model.seasons.first { $0.id != nil && $0.id == model.selectedSeasonID }
+                    ?? model.seasons.first { $0.id != nil }
+                if let id = season?.id { return .season(id) }
+            }
+            let episode = model.rowFocusEpisodeID.flatMap { model.episodes[id: $0] }
+                ?? model.episodes.first { $0.id != nil }
+            if let id = episode?.id { return .episode(id) }
+        }
+        if let member = model.cast.first(where: { $0.personID != nil }) {
+            return .cast(member.id)
+        }
+        if let item = model.similarItems.first, let id = item.id {
+            return .similar(id)
+        }
+        return nil
+    }
+
+    private func enterContent(foldHeight: CGFloat) {
+        guard let target = firstContentTarget else { return }
+        contentEntryTarget = target
+        contentEntryRequest += 1
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+            contentScrollPosition.scrollTo(y: foldHeight)
         }
     }
 

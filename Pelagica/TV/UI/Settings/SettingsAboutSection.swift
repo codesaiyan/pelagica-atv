@@ -14,9 +14,7 @@ struct SettingsAboutSection: View {
 
             Spacer()
 
-            NavigationLink {
-                AttributionsView()
-            } label: {
+            NavigationLink(value: SettingsRoute.attributions) {
                 Text(Strings.Settings.attributionsTitle)
             }
             .buttonStyle(PelagicaButtonStyle(emphasis: .plain))

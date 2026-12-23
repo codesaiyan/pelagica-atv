@@ -2,7 +2,8 @@
 //  MainView.swift
 //  Pelagica
 //
-//  The top-level tabs use the native SwiftUI sidebar setup.
+//  Top-level navigation uses a floating top bar with focus handoff and
+//  full-screen pushed pages.
 //
 
 import JellyfinAPI
@@ -12,45 +13,47 @@ struct MainView: View {
     @Environment(AppState.self) private var appState
     @State private var subtitleStyleStore = SubtitleStyleStore()
     @State private var navigationCoordinator = TabNavigationCoordinator()
+    @State private var heroEntryRequest = 0
+    @FocusState private var focusedTopBarItem: TopNavBar.FocusItem?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var scenePhaseTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
-        TabView(selection: tabSelection) {
-            Tab(Strings.Home.title, systemImage: "house.fill", value: MainTab.home) {
-                HomeTabView()
-            }
-
-            Tab(Strings.Favorites.title, systemImage: "bookmark.fill", value: MainTab.favorites) {
-                FavoritesView()
-            }
-
-            Tab(Strings.Common.search, systemImage: "magnifyingglass", value: MainTab.search, role: .search) {
-                SearchTabView()
-            }
-
-            Tab(Strings.Settings.title, systemImage: "gearshape.fill", value: MainTab.settings) {
-                SettingsView()
-            }
+        ZStack(alignment: .top) {
+            page
+            TopNavBar(
+                selection: tabSelection,
+                focusedItem: $focusedTopBarItem,
+                profileURL: ProfileArtwork.userImageURL(user: appState.currentUser, client: appState.client),
+                profileName: appState.currentUser?.name ?? Strings.Sidebar.unknownUser,
+                onSelectProfile: { appState.switchProfile() },
+                onMoveDown: {
+                    guard navigationCoordinator.selectedTab == .home else { return }
+                    heroEntryRequest += 1
+                }
+            )
+            // A pushed page hides the bar: it fades out and rises, takes no
+            // focus, and the page keeps the full screen.
+            .opacity(isTopBarHidden ? 0 : 1)
+            .offset(
+                y: isTopBarHidden && !reduceMotion ? -PelagicaTheme.topBarHiddenOffset : 0
+            )
+            .disabled(isTopBarHidden)
+            .allowsHitTesting(!isTopBarHidden)
+            .accessibilityHidden(isTopBarHidden)
+            .animation(reduceMotion ? nil : PelagicaTheme.topBarAnimation, value: isTopBarHidden)
         }
-        .tabViewStyle(.sidebarAdaptable)
         .onExitCommand(perform: handleExitCommand)
+        .onChange(of: isTopBarHidden) { _, hidden in
+            if hidden { focusedTopBarItem = nil }
+        }
         .fullScreenCover(item: $navigationCoordinator.playbackTarget) { target in
             VideoPlayerView(target: target)
                 .ignoresSafeArea()
         }
         .background(PelagicaBackground())
-        .background {
-            TabBarBackPressHandler(
-                canGoBack: {
-                    navigationCoordinator.playbackTarget == nil && selectedPathCanGoBack
-                },
-                goBack: {
-                    goBackFromTabBar()
-                }
-            )
-        }
         .environment(navigationCoordinator)
         .environment(subtitleStyleStore)
         .task {
@@ -79,13 +82,26 @@ struct MainView: View {
         }
     }
 
-    private var selectedPathCanGoBack: Bool {
+    @ViewBuilder
+    private var page: some View {
         switch navigationCoordinator.selectedTab {
-        case .home: !navigationCoordinator.homePath.isEmpty
-        case .favorites: !navigationCoordinator.favoritesPath.isEmpty
-        case .search: !navigationCoordinator.searchPath.isEmpty
-        case .settings: false
+        case .home:
+            HomeTabView(heroEntryRequest: heroEntryRequest)
+        case .favorites:
+            FavoritesView()
+        case .search:
+            // Native search places its field at the top, so the whole stack
+            // clears the floating bar at the root.
+            SearchTabView()
+                .padding(.top, isTopBarHidden ? LayoutSpacing.none : PelagicaTheme.topBarContentTopInset)
+        case .settings:
+            SettingsView()
         }
+    }
+
+    /// A pushed page hides the top bar.
+    private var isTopBarHidden: Bool {
+        navigationCoordinator.hasPushedPage
     }
 
     /// Re-choosing the open tab pops it to its root.
@@ -101,48 +117,26 @@ struct MainView: View {
         )
     }
 
-    /// Menu goes back one step: it pops the open page, else it goes to Home, else it stays put.
+    /// Menu pops a pushed page, returns focus to the top bar, then goes Home.
     private func handleExitCommand() {
-        switch navigationCoordinator.selectedTab {
-        case .home:
-            if navigationCoordinator.homePath.isEmpty {
-                goBackToRoot()
-            } else {
-                navigationCoordinator.homePath.removeLast()
-            }
-        case .favorites:
-            if navigationCoordinator.favoritesPath.isEmpty {
-                goBackToRoot()
-            } else {
-                navigationCoordinator.favoritesPath.removeLast()
-            }
-        case .search:
-            if navigationCoordinator.searchPath.isEmpty {
-                navigationCoordinator.selectedTab = .home
-            } else {
-                navigationCoordinator.searchPath.removeLast()
-            }
-        case .settings:
-            goBackToRoot()
-        }
-    }
+        if navigationCoordinator.popCurrentPath() { return }
 
-    private func goBackFromTabBar() {
-        switch navigationCoordinator.selectedTab {
-        case .home:
-            navigationCoordinator.homePath.removeLast()
-        case .favorites:
-            navigationCoordinator.favoritesPath.removeLast()
-        case .search:
-            navigationCoordinator.searchPath.removeLast()
-        case .settings:
-            break
+        guard focusedTopBarItem != nil else {
+            focusedTopBarItem = .tab(navigationCoordinator.selectedTab)
+            return
         }
+
+        guard navigationCoordinator.selectedTab != .home else { return }
+        goBackToRoot()
     }
 
     /// On a tab root, Menu goes to Home. On Home it stays there.
     private func goBackToRoot() {
+        let topBarFocused = focusedTopBarItem != nil
         navigationCoordinator.selectedTab = .home
+        if topBarFocused {
+            focusedTopBarItem = .tab(.home)
+        }
     }
 }
 

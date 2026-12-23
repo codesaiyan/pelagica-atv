@@ -26,6 +26,7 @@ struct EpisodeArtworkCard: View {
     let onToggleFavorite: () -> Void
     let onShowDetails: () -> Void
     let onFocus: () -> Void
+    var focusRequest = 0
 
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @FocusState var isFocused: Bool
@@ -103,6 +104,12 @@ struct EpisodeArtworkCard: View {
             if focused {
                 onFocus()
             }
+        }
+        .task(id: focusRequest) {
+            guard focusRequest > 0 else { return }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            isFocused = true
         }
     }
 

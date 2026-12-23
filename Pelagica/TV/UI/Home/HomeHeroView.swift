@@ -27,6 +27,7 @@ struct HomeHeroActionsView: View {
     let onOpenDetails: () -> Void
     let onPrevious: () -> Void
     let onAdvance: () -> Void
+    let onMoveDown: () -> Void
 
     private var buttons: [HomeHeroButton] {
         var result: [HomeHeroButton] = []
@@ -61,6 +62,10 @@ struct HomeHeroActionsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onMoveCommand { direction in
+            guard direction == .down, focusedButton.wrappedValue != nil else { return }
+            onMoveDown()
+        }
     }
 
     private func focusGuard(_ button: HomeHeroButton) -> some View {

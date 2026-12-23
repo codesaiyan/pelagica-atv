@@ -22,6 +22,7 @@ struct PosterCard: View {
     var focusEndInset: CGFloat = 0
     var itemFocus: FocusState<String?>.Binding?
     var itemFocusID: String?
+    var focusRequest = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var localFocus: Bool
@@ -73,6 +74,12 @@ struct PosterCard: View {
         .zIndex(isFocused ? 1 : 0)
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus(item) }
+        }
+        .task(id: focusRequest) {
+            guard focusRequest > 0 else { return }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            localFocus = true
         }
     }
 }

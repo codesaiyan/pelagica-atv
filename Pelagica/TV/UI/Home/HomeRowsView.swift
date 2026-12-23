@@ -32,6 +32,7 @@ struct HomeRowsView: View {
     let leadingInset: CGFloat
     let trailingInset: CGFloat
     let rowSnapping: RowSnapping
+    var focusFirstCardRequest = 0
 
     private let rowDisplayLimit = 10
 
@@ -60,6 +61,9 @@ struct HomeRowsView: View {
             let target = HomeCardFocus(rowID: rowID, index: 0)
             lastFocusedCard = target
             focusedCard = target
+        }
+        .onChange(of: focusFirstCardRequest) { _, _ in
+            Task { await focusFirstRowCard() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
             screenOrigin = $0
@@ -258,9 +262,7 @@ struct HomeRowsView: View {
         .focusSection()
     }
 
-    private var railSpacing: CGFloat {
-        PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug
-    }
+    private var railSpacing: CGFloat { PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug }
 
     private func seeAllRoute(for row: HomeRow) -> HomeSeeAllRoute? {
         guard case .poster = row.kind,
@@ -279,6 +281,15 @@ struct HomeRowsView: View {
 // MARK: - Row focus helpers
 
 extension HomeRowsView {
+    private func focusFirstRowCard() async {
+        await Task.yield()
+        guard let firstRow = rows.first, !firstRow.items.isEmpty else { return }
+        let target = HomeCardFocus(rowID: firstRow.id, index: 0)
+        lastFocusedCard = target
+        focusedCard = target
+        scrollToRow(firstRow.id)
+    }
+
     private func updateGuardRelease() async {
         let rowID = focusedCard?.rowID
         guard let focusedCard, focusedCard.index == 0, let rowID,

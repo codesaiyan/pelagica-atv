@@ -26,9 +26,7 @@ struct LicensesView: View {
 
                     VStack(spacing: LayoutSpacing.regular) {
                         ForEach(licenses) { license in
-                            NavigationLink {
-                                LicenseDetailView(license: license)
-                            } label: {
+                            NavigationLink(value: SettingsRoute.license(license)) {
                                 LicenseRow(license: license)
                             }
                             .buttonStyle(PelagicaButtonStyle(emphasis: .secondary))
