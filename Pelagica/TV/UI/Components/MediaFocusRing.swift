@@ -14,18 +14,14 @@ struct MediaFocusRing: View {
     let cornerRadius: CGFloat
     let isFocused: Bool
 
-    /// How far outside the content the ring sits. Also the stroke width, since `strokeBorder`
-    /// draws inward from the padded path, so the inner edge lands on the content's own edge.
-    /// A plain line, with no glow behind it, so it is set by eye rather than copied.
-    static let outset: CGFloat = 5
-
-    /// Light accent, not pure white: pure white reads as a hard line on artwork.
-    private static let colour = Color(red: 0.898, green: 0.898, blue: 0.918)
+    /// How far outside the content the ring's outer edge sits.
+    static let outset = PelagicaTheme.cardFocusRingOutset
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius + Self.outset)
-            .strokeBorder(Self.colour, lineWidth: Self.outset)
+            .strokeBorder(PelagicaTheme.cardFocusRingColor, lineWidth: PelagicaTheme.cardFocusRingWidth)
             .padding(-Self.outset)
+            .cardFocusRingHalo()
             .opacity(isFocused ? 1 : 0)
             .animation(.easeInOut(duration: 0.15), value: isFocused)
             .allowsHitTesting(false)

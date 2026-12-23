@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct CardFocusStyle: ViewModifier {
-    static let focusedScale: CGFloat = 1.06
+    static let focusedScale = PelagicaTheme.cardFocusScale
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

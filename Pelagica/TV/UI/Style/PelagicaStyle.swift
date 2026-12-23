@@ -6,6 +6,21 @@
 import SwiftUI
 
 extension View {
+    func cardFocusRingHalo() -> some View {
+        shadow(
+            color: PelagicaTheme.cardFocusRingColor.opacity(PelagicaTheme.cardFocusRingCoreGlowOpacity),
+            radius: PelagicaTheme.cardFocusRingCoreGlowRadius
+        )
+        .shadow(
+            color: PelagicaTheme.cardFocusRingColor.opacity(PelagicaTheme.cardFocusRingMidGlowOpacity),
+            radius: PelagicaTheme.cardFocusRingMidGlowRadius
+        )
+        .shadow(
+            color: PelagicaTheme.cardFocusRingColor.opacity(PelagicaTheme.cardFocusRingHaloOpacity),
+            radius: PelagicaTheme.cardFocusRingHaloRadius
+        )
+    }
+
     func pelagicaFocusRing(isFocused: Bool, cornerRadius: CGFloat, offset: CGFloat = 7) -> some View {
         overlay(
             RoundedRectangle(cornerRadius: cornerRadius + offset)

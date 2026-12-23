@@ -44,9 +44,14 @@ struct EpisodeArtworkImage: View {
         .clipped()
         .mediaArtworkStyle(.compact, borderColor: .white.opacity(0.05))
         .overlay {
-            RoundedRectangle(cornerRadius: MediaArtworkMetrics.compactCornerRadius, style: .continuous)
-                .strokeBorder(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
-                .opacity(isFocused ? 1 : 0)
+            RoundedRectangle(
+                cornerRadius: MediaArtworkMetrics.compactCornerRadius + PelagicaTheme.cardFocusRingOutset,
+                style: .continuous
+            )
+            .strokeBorder(PelagicaTheme.cardFocusRingColor, lineWidth: PelagicaTheme.cardFocusRingWidth)
+            .padding(-PelagicaTheme.cardFocusRingOutset)
+            .cardFocusRingHalo()
+            .opacity(isFocused ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .animation(.easeInOut(duration: 0.15), value: isFocused)

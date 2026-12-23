@@ -8,8 +8,6 @@ import Nuke
 import NukeUI
 import SwiftUI
 
-let homeCardFocusRing = Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255)
-
 // MARK: - Cards
 
 struct PosterCard: View {

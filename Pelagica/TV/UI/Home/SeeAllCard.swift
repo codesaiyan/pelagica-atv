@@ -44,11 +44,16 @@ struct SeeAllCard: View {
             }
             .frame(width: width, height: height)
             .overlay {
-                RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-                    .strokeBorder(homeCardFocusRing, lineWidth: 5)
-                    .opacity(isFocused ? 1 : 0)
+                RoundedRectangle(
+                    cornerRadius: PelagicaTheme.cardCornerRadius + PelagicaTheme.cardFocusRingOutset,
+                    style: .continuous
+                )
+                .strokeBorder(PelagicaTheme.cardFocusRingColor, lineWidth: PelagicaTheme.cardFocusRingWidth)
+                .padding(-PelagicaTheme.cardFocusRingOutset)
+                .cardFocusRingHalo()
+                .opacity(isFocused ? 1 : 0)
             }
-            .scaleEffect(isFocused ? 1.05 : 1)
+            .scaleEffect(isFocused ? PelagicaTheme.cardFocusScale : 1)
             .animation(.easeOut(duration: 0.15), value: isFocused)
             .padding(.leading, focusInset)
             .padding(.trailing, focusInset + focusEndInset)

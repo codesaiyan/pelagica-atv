@@ -32,7 +32,9 @@ struct DetailCastAvatar: View {
             .clipShape(.circle)
             .overlay {
                 AnyShape(.circle)
-                    .stroke(Color(red: 0x7C / 255, green: 0xE3 / 255, blue: 0xCC / 255), lineWidth: 5)
+                    .stroke(PelagicaTheme.cardFocusRingColor, lineWidth: PelagicaTheme.cardFocusRingWidth)
+                    .padding(-PelagicaTheme.cardFocusRingOutset)
+                    .cardFocusRingHalo()
                     .opacity(isFocused ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

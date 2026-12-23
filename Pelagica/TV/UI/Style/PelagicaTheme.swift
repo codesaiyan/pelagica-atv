@@ -105,6 +105,22 @@ enum PelagicaTheme {
     static let cardSpacing: CGFloat = 40
     static let cardCornerRadius: CGFloat = 16
     static let landscapeCornerRadius: CGFloat = 18
+    static let cardFocusScale: CGFloat = 1.07
+
+    // MARK: - Card focus ring
+
+    static let cardFocusRingColor = Color(red: 0x00 / 255, green: 0xE5 / 255, blue: 0xFF / 255)
+    static let cardFocusRingWidth: CGFloat = 6
+    /// Gap between the card edge and the ring's inner edge.
+    static let cardFocusRingGap: CGFloat = 5
+    /// Outer distance of the ring from the card edge.
+    static let cardFocusRingOutset: CGFloat = cardFocusRingWidth + cardFocusRingGap
+    static let cardFocusRingHaloRadius: CGFloat = 16
+    static let cardFocusRingHaloOpacity: Double = 0.5
+    static let cardFocusRingCoreGlowRadius: CGFloat = 4
+    static let cardFocusRingCoreGlowOpacity: Double = 0.9
+    static let cardFocusRingMidGlowRadius: CGFloat = 8
+    static let cardFocusRingMidGlowOpacity: Double = 0.65
 
     // MARK: - Watched badge
 
