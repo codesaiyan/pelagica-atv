@@ -60,6 +60,10 @@ struct FavoritesView: View {
             model.bind(appState: appState)
             await model.load()
         }
+        .onChange(of: appState.mirror.revision) {
+            guard navigationCoordinator.selectedTab == .favorites else { return }
+            Task { await model.load() }
+        }
     }
 
     @ViewBuilder

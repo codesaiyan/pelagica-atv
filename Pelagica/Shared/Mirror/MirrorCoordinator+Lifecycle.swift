@@ -10,23 +10,24 @@ import JellyfinAPI
 
 @MainActor
 extension MirrorCoordinator {
-    /// A reconnect may have missed events while offline; clear cooldown stamps and run one full
-    /// catch-up pass, even when the normal cooldowns have not expired.
+    /// A reconnect may have missed watch or favorite changes while offline. Refresh only the
+    /// real-time rows; leave library rows to the next launch.
     func handleReconnect() {
         guard !isPaused else { return }
         launchEventTask { [weak self] in
             guard let self, self.database != nil else { return }
-            await self.forceCatchUp()
+            await self.forceCatchUp(includeLibraries: false)
             self.refresh()
         }
     }
 
-    func forceCatchUp() async {
+    func forceCatchUp(includeLibraries: Bool) async {
         guard let database else { return }
-        for key in [
-            "last_views_sync", "last_progress_sync", "last_delta_sync",
-            "last_reconcile_sync", "last_favorites_sync", "last_user_state_sync"
-        ] {
+        var keys = ["last_progress_sync", "last_favorites_sync", "last_user_state_sync"]
+        if includeLibraries {
+            keys.append(contentsOf: ["last_views_sync", "last_reconcile_sync"])
+        }
+        for key in keys {
             await database.clearMeta(key)
         }
     }

@@ -70,6 +70,13 @@ private nonisolated enum MergedUserDataSQL {
     """
 }
 
+nonisolated struct MirrorUserDataApplyResult: Sendable {
+    let changedIDs: [String]
+    let watchChanged: Bool
+
+    static let empty = MirrorUserDataApplyResult(changedIDs: [], watchChanged: false)
+}
+
 nonisolated enum AcceptedUserStateEntry: Sendable {
     case update(id: String, before: MirrorUserDataColumns, after: MirrorUserDataColumns)
     case insert(MirrorItemRecord)
@@ -222,7 +229,11 @@ extension MirrorDatabase {
 
     /// Patches user data from a WebSocket `UserDataChanged` message without touching DTO blobs.
     func applyUserData(_ updates: [UserItemDataDto]) async -> [String] {
-        guard !updates.isEmpty else { return [] }
+        await applyUserDataResult(updates).changedIDs
+    }
+
+    func applyUserDataResult(_ updates: [UserItemDataDto]) async -> MirrorUserDataApplyResult {
+        guard !updates.isEmpty else { return .empty }
         var merged = Self.mergeUserDataUpdates(updates)
         let now = Date()
         pendingLocalWrites = pendingLocalWrites.filter { $0.value > now }
@@ -233,15 +244,17 @@ extension MirrorDatabase {
                 patches: merged.patches.filter { !pending.contains($0.key) }
             )
         }
-        guard !merged.order.isEmpty else { return [] }
+        guard !merged.order.isEmpty else { return .empty }
         let updatesToWrite = merged
         let nowMillis = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
-        let result = await writeResult { database -> [String] in
+        let result = await writeResult { database -> MirrorUserDataApplyResult in
             try Self.writeMergedUserData(updatesToWrite, nowMillis: nowMillis, in: database)
         }
-        let touched = result ?? []
-        if !touched.isEmpty { emit(.continueWatching) }
-        return touched
+        let applied = result ?? .empty
+        if !applied.changedIDs.isEmpty {
+            emit(applied.watchChanged ? .continueWatching : .favorites)
+        }
+        return applied
     }
 
     private nonisolated static func mergeUserDataUpdates(
@@ -264,11 +277,36 @@ extension MirrorDatabase {
         _ merged: MergedUserData,
         nowMillis: Int64,
         in database: Database
-    ) throws -> [String] {
+    ) throws -> MirrorUserDataApplyResult {
         try insertUserDataPatches(merged, in: database)
+        let watchIDs = try watchFieldChangedIDs(in: database)
         let touchedIDs = try updateUserDataPatches(nowMillis: nowMillis, in: database)
         try database.execute(sql: "DELETE FROM incoming_user_data")
-        return merged.order.filter { touchedIDs.contains($0) }
+        let changedIDs = merged.order.filter { touchedIDs.contains($0) }
+        return MirrorUserDataApplyResult(
+            changedIDs: changedIDs,
+            watchChanged: !touchedIDs.isDisjoint(with: watchIDs)
+        )
+    }
+
+    private nonisolated static func watchFieldChangedIDs(in database: Database) throws -> Set<String> {
+        let ids = try String.fetchAll(
+            database,
+            sql: """
+                SELECT i.id FROM items i
+                JOIN incoming_user_data u ON u.id = i.id
+                WHERE i.played IS NOT COALESCE(u.played, i.played)
+                   OR i.playback_position_ticks IS NOT COALESCE(
+                        u.playback_position_ticks, i.playback_position_ticks
+                   )
+                   OR i.play_count IS NOT COALESCE(u.play_count, i.play_count)
+                   OR i.unplayed_item_count IS NOT COALESCE(
+                        u.unplayed_item_count, i.unplayed_item_count
+                   )
+                   OR i.last_played_date IS NOT COALESCE(u.last_played_date, i.last_played_date)
+                """
+        )
+        return Set(ids)
     }
 
     private nonisolated static func insertUserDataPatches(

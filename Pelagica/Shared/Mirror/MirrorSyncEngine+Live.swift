@@ -61,9 +61,26 @@ extension MirrorSyncEngine {
         guard !added.isEmpty || !updated.isEmpty || !removed.isEmpty else { return }
         guard await waitWhilePlaying() else { return }
         let changed = Set(added).union(updated).sorted()
+        let result = await applyLibraryChangedIDs(changed)
+        guard !Task.isCancelled else { return }
+        var changedAnything = result.changed
+        if !removed.isEmpty {
+            let removedIDs = await database.removeItems(ids: removed)
+            if !removedIDs.isEmpty { changedAnything = true }
+        }
+        for boxSetID in result.boxSetIDs {
+            await syncBoxSetMembership(boxSetID: boxSetID)
+        }
+        if changedAnything {
+            await onNextUpRefresh()
+        }
+    }
+
+    private func applyLibraryChangedIDs(_ changed: [String]) async -> (changed: Bool, boxSetIDs: Set<String>) {
+        var changedAnything = false
         var boxSetIDs = Set<String>()
         for start in stride(from: 0, to: changed.count, by: 200) {
-            guard !Task.isCancelled, await waitWhilePlaying() else { return }
+            guard !Task.isCancelled, await waitWhilePlaying() else { break }
             let chunk = Array(changed[start..<min(start + 200, changed.count)])
             let fetchStartedAt = Date()
             guard let items = await fetchDTOs(ids: chunk) else { continue }
@@ -71,17 +88,10 @@ extension MirrorSyncEngine {
                 if let id = item.id { boxSetIDs.insert(id) }
             }
             let records = await recordsForLive(items)
-            _ = await database.upsert(records, fetchStartedAt: fetchStartedAt)
+            let didChange = await database.upsertChanges(records, fetchStartedAt: fetchStartedAt) ?? false
+            if didChange { changedAnything = true }
         }
-        if !removed.isEmpty {
-            _ = await database.removeItems(ids: removed)
-        }
-        for boxSetID in boxSetIDs {
-            await syncBoxSetMembership(boxSetID: boxSetID)
-        }
-        if !changed.isEmpty {
-            await onNextUpRefresh()
-        }
+        return (changedAnything, boxSetIDs)
     }
 
     // MARK: - Box-set membership

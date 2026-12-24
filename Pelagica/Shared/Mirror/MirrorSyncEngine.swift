@@ -32,12 +32,8 @@ nonisolated final class MirrorSyncEngine: Sendable {
     static let coldPagesPerSlice = 2
     static let coldPagePause = Duration.milliseconds(250)
     static let deltaCooldown: TimeInterval = 900
-    static let connectedDeltaCooldown: TimeInterval = 3600
     static let progressCooldown: TimeInterval = 900
     static let progressLimit = 20
-    static let viewsCooldown: TimeInterval = 300
-    static let reconcileCooldown: TimeInterval = 900
-    static let connectedReconcileCooldown: TimeInterval = 3600
     static let favoritesCooldown: TimeInterval = 600
     static let userStateCooldown: TimeInterval = 900
 

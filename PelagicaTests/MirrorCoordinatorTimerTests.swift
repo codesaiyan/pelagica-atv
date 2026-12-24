@@ -135,27 +135,26 @@ struct MirrorCoordinatorTimerTests {
         await finish(fixture)
     }
 
-    @Test func connectedWatchChangeWaitsForHomeDemand() async throws {
+    @Test func watchChangeSchedulesOneConnectedRefresh() async throws {
         let clock = TestClock()
         let queue = CoordinatorMockQueue()
+        queue.enqueue(json: #"{"Items":[]}"#)
+        queue.enqueue(json: #"{"Items":[]}"#)
         let fixture = try await makeFixture(clock: clock, queue: queue)
         fixture.coordinator.isSocketConnected = { true }
 
         fixture.coordinator.requestNextUpRefresh()
-        await clock.advance(by: .milliseconds(1_500))
+        await clock.advance(by: .milliseconds(1_499))
         await Task.yield()
         #expect(queue.requests.isEmpty)
-        #expect(fixture.coordinator.progressDirty)
-
-        queue.enqueue(json: #"{"Items":[]}"#)
-        queue.enqueue(json: #"{"Items":[]}"#)
-        await fixture.coordinator.refreshProgressIfNeeded()
+        await clock.advance(by: .milliseconds(1))
+        #expect(await eventually { await fixture.database.meta("last_progress_sync") != nil })
         #expect(queue.requests.count == 2)
         #expect(!fixture.coordinator.progressDirty)
         await finish(fixture)
     }
 
-    @Test func connectedUserDataEventDoesNotFetchProgress() async throws {
+    @Test func favoriteOnlyUserDataEventDoesNotRefreshProgress() async throws {
         let clock = TestClock()
         let queue = CoordinatorMockQueue()
         let fixture = try await makeFixture(clock: clock, queue: queue)
@@ -166,26 +165,68 @@ struct MirrorCoordinatorTimerTests {
         fixture.coordinator.isSocketConnected = { true }
 
         fixture.coordinator.handleUserDataChanged([
-            UserItemDataDto(isFavorite: true, key: "movie-1", playbackPositionTicks: 10)
+            UserItemDataDto(isFavorite: true, key: "movie-1")
         ])
         #expect(await eventually { fixture.coordinator.eventTasks.isEmpty })
+        await clock.advance(by: .milliseconds(1_500))
         #expect(queue.requests.isEmpty)
-        #expect(fixture.coordinator.progressDirty)
+        #expect(!fixture.coordinator.progressDirty)
         await finish(fixture)
     }
 
-    @Test func catchUpClearsAllSyncCooldowns() async throws {
+    @Test func watchUserDataEventRefreshesProgressOnce() async throws {
+        let clock = TestClock()
+        let queue = CoordinatorMockQueue()
+        queue.enqueue(json: #"{"Items":[]}"#)
+        queue.enqueue(json: #"{"Items":[]}"#)
+        let fixture = try await makeFixture(clock: clock, queue: queue)
+        let movie = try #require(MirrorItemRecord(
+            dto: BaseItemDto(id: "movie-1", name: "Movie", type: .movie)
+        ))
+        _ = await fixture.database.upsert([movie], fetchStartedAt: Date())
+        fixture.coordinator.isSocketConnected = { true }
+
+        fixture.coordinator.handleUserDataChanged([
+            UserItemDataDto(isPlayed: true, key: "movie-1")
+        ])
+        #expect(await eventually { fixture.coordinator.eventTasks.isEmpty })
+        await clock.advance(by: .milliseconds(1_500))
+        #expect(await eventually { await fixture.database.meta("last_progress_sync") != nil })
+        #expect(queue.requests.count == 2)
+        await finish(fixture)
+    }
+
+    @Test func launchCatchUpKeepsDeltaCursor() async throws {
         let clock = TestClock()
         let queue = CoordinatorMockQueue()
         let fixture = try await makeFixture(clock: clock, queue: queue)
         await markWarm(fixture.database)
+        await fixture.database.setMeta("last_views_sync", "1")
 
-        await fixture.coordinator.forceCatchUp()
+        await fixture.coordinator.forceCatchUp(includeLibraries: true)
         for key in [
-            "last_views_sync", "last_progress_sync", "last_delta_sync",
-            "last_reconcile_sync", "last_favorites_sync", "last_user_state_sync"
+            "last_views_sync", "last_reconcile_sync", "last_progress_sync",
+            "last_favorites_sync", "last_user_state_sync"
         ] {
             #expect(await fixture.database.meta(key) == nil)
+        }
+        #expect(await fixture.database.meta("last_delta_sync") != nil)
+        await finish(fixture)
+    }
+
+    @Test func reconnectCatchUpLeavesLibraryStamps() async throws {
+        let clock = TestClock()
+        let queue = CoordinatorMockQueue()
+        let fixture = try await makeFixture(clock: clock, queue: queue)
+        await markWarm(fixture.database)
+        await fixture.database.setMeta("last_views_sync", "1")
+
+        await fixture.coordinator.forceCatchUp(includeLibraries: false)
+        for key in ["last_progress_sync", "last_favorites_sync", "last_user_state_sync"] {
+            #expect(await fixture.database.meta(key) == nil)
+        }
+        for key in ["last_views_sync", "last_reconcile_sync", "last_delta_sync"] {
+            #expect(await fixture.database.meta(key) != nil)
         }
         await finish(fixture)
     }

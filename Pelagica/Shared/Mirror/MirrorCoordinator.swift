@@ -83,14 +83,13 @@ final class MirrorCoordinator {
         syncTask = Task { await runSync(profile: profile, client: client, user: user, generation: generation) }
     }
 
-    /// Marks progress dirty after a watch-state change. While the socket is connected, Home asks
-    /// for the refresh when it needs it. Without a socket, fall back to a debounced fetch.
+    /// Marks progress dirty after a watch-state change and schedules one debounced refresh.
+    /// Home can run the refresh sooner when it becomes visible.
     func requestNextUpRefresh() {
         progressDirty = true
         nextUpTask?.cancel()
         nextUpTask = nil
         guard !isPaused, activeProfile != nil else { return }
-        guard !isSocketConnected() else { return }
         let clock = self.clock
         nextUpTask = Task { [weak self] in
             try? await clock.sleep(for: Self.nextUpCooldown)
@@ -145,14 +144,14 @@ final class MirrorCoordinator {
         }
     }
 
-    /// Applies a WebSocket `UserDataChanged` patch. Reflect the patch in mirror readers; do not
-    /// start a network refresh here.
+    /// Applies a WebSocket `UserDataChanged` patch. A real watch change schedules one progress
+    /// refresh; a favorite-only change updates the mirror and Favorites view without API work.
     func handleUserDataChanged(_ updates: [UserItemDataDto]) {
         guard !isPaused, let database, !updates.isEmpty else { return }
         launchEventTask { [weak self] in
-            let changed = await database.applyUserData(updates)
-            guard let self, !changed.isEmpty else { return }
-            self.progressDirty = true
+            let result = await database.applyUserDataResult(updates)
+            guard let self, !result.changedIDs.isEmpty, result.watchChanged else { return }
+            self.requestNextUpRefresh()
         }
     }
 
@@ -218,7 +217,7 @@ final class MirrorCoordinator {
         bump(.views)
         guard !isPaused, !Task.isCancelled, generation == lifecycleGeneration,
               activeProfile?.id == profileID else { return }
-        await forceCatchUp()
+        await forceCatchUp(includeLibraries: true)
         await runSync(profile: profile, client: client, user: user, generation: generation)
     }
 

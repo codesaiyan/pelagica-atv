@@ -42,6 +42,28 @@ struct MirrorWatchStateTests {
         #expect(after == before)
     }
 
+    @Test func testApplyUserDataReportsWatchFieldChanges() async throws {
+        let (database, id) = try makeDatabase()
+        defer { MirrorDatabase.removeFiles(profileID: id) }
+
+        let movie = try #require(MirrorItemRecord(
+            dto: BaseItemDto(id: "movie-1", name: "One", type: .movie)
+        ))
+        _ = await database.upsert([movie], fetchStartedAt: Date(timeIntervalSince1970: 1_000))
+
+        let favorite = await database.applyUserDataResult([
+            UserItemDataDto(isFavorite: true, key: "movie-1")
+        ])
+        #expect(favorite.changedIDs == ["movie-1"])
+        #expect(!favorite.watchChanged)
+
+        let watched = await database.applyUserDataResult([
+            UserItemDataDto(isPlayed: true, key: "movie-1")
+        ])
+        #expect(watched.changedIDs == ["movie-1"])
+        #expect(watched.watchChanged)
+    }
+
     @Test func testWriteUserStateSkipsUnchangedRowAndKeepsUpdatedAt() async throws {
         let (database, id) = try makeDatabase()
         defer { MirrorDatabase.removeFiles(profileID: id) }

@@ -11,24 +11,23 @@ import JellyfinAPI
 extension MirrorSyncEngine {
     func runWarmSync(now: TimeInterval) async -> Bool {
         let connected = await isSocketConnected()
-        // Connected catch-up runs when start or reconnect clears the stamp. Disconnected uses
-        // the normal polling cooldowns.
+        // Watch state catch-up runs on start and reconnect. Otherwise progress is demand-driven.
         if await shouldSyncWarm(
             "last_progress_sync", connected: connected, interval: Self.progressCooldown, now: now
         ) {
             await syncProgress()
         }
-        var views = await loadViewsForSync(now: now, connected: connected)
-        if views == nil {
-            views = await database.views()
+        // Libraries and rows sync once per launch. Ignore them for the rest of the session.
+        if await database.meta("last_views_sync") == nil {
+            var views = await loadViewsForSync(now: now)
+            if views == nil {
+                views = await database.views()
+            }
+            if !(await recent("last_delta_sync", within: Self.deltaCooldown, now: now)) {
+                await syncDelta()
+            }
+            guard await reconcileLibrariesIfNeeded(views ?? []) else { return false }
         }
-        let deltaCooldown = connected ? Self.connectedDeltaCooldown : Self.deltaCooldown
-        if !(await recent("last_delta_sync", within: deltaCooldown, now: now)) {
-            await syncDelta()
-        }
-        guard await reconcileLibrariesIfNeeded(
-            views ?? [], now: now, connected: connected
-        ) else { return false }
         if await shouldSyncWarm(
             "last_favorites_sync", connected: connected, interval: Self.favoritesCooldown, now: now
         ) {
@@ -44,24 +43,8 @@ extension MirrorSyncEngine {
         return false
     }
 
-    func reconcileLibrariesIfNeeded(
-        _ views: [MirrorView],
-        now: TimeInterval,
-        connected: Bool = false
-    ) async -> Bool {
-        let cooldown = connected ? Self.connectedReconcileCooldown : Self.reconcileCooldown
-        if await recent("last_reconcile_sync", within: cooldown, now: now) {
-            return true
-        }
-        let hadPrevious = await database.meta("last_reconcile_sync") != nil
-        let supported = views.filter(\.isSupportedLibrary)
-        let toCheck: [MirrorView]
-        if connected && hadPrevious {
-            toCheck = await rotatedReconcileViews(supported)
-        } else {
-            toCheck = supported
-        }
-        for view in toCheck {
+    func reconcileLibrariesIfNeeded(_ views: [MirrorView]) async -> Bool {
+        for view in views where view.isSupportedLibrary {
             guard !Task.isCancelled, await waitWhilePlaying() else { return false }
             let matched = await reconcileLibrary(view: view)
             if matched { continue }
@@ -77,21 +60,8 @@ extension MirrorSyncEngine {
         return true
     }
 
-    /// Returns one supported library per safety pass, in rotation.
-    private func rotatedReconcileViews(_ views: [MirrorView]) async -> [MirrorView] {
-        guard !views.isEmpty else { return [] }
-        let raw = await database.meta("reconcile_cursor").flatMap(Int.init) ?? 0
-        let index = max(0, raw) % views.count
-        await database.setMeta("reconcile_cursor", String((index + 1) % views.count))
-        return [views[index]]
-    }
-
-    func loadViewsForSync(now: TimeInterval, connected: Bool = false) async -> [MirrorView]? {
-        if connected {
-            if await database.meta("last_views_sync") != nil {
-                return await database.views()
-            }
-        } else if await recent("last_views_sync", within: Self.viewsCooldown, now: now) {
+    func loadViewsForSync(now: TimeInterval) async -> [MirrorView]? {
+        if await database.meta("last_views_sync") != nil {
             return await database.views()
         }
         guard let fetched = await fetchViews() else { return nil }
