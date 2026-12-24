@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import CoreGraphics
 import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
@@ -15,12 +16,12 @@ struct ItemDetailBody: View {
     let model: ItemDetailModel
     let heroMedia: BaseItemDto
     let showsEpisodes: Bool
-    let rootLogoURL: URL?
     @Binding var expandedSummaryMedia: BaseItemDto?
     var isPlayButtonFocused: FocusState<Bool>.Binding
     let onEpisodeFocus: (BaseItemDto) -> Void
     let onSeasonFocus: () -> Void
 
+    @State private var displayedHero: DisplayedHero?
     @State private var scrollOffset: CGFloat = 0
     @State private var initialMarkerY: CGFloat?
     @State private var contentScrollPosition = ScrollPosition(edge: .top)
@@ -42,16 +43,22 @@ struct ItemDetailBody: View {
     /// gap from buttons to chevron matches the gap from dots to chevron.
     private static let heroDotsBand: CGFloat = LayoutSpacing.section + 6
 
+    private struct DisplayedHero {
+        let media: BaseItemDto
+        let artworkKey: String
+        let backdrop: CGImage?
+        let logo: CGImage?
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
             let foldHeight = proxy.size.height + proxy.safeAreaInsets.bottom
-            let summaryMedia = model.item.type == .series ? model.item : heroMedia
             let hasSecondPage = showsEpisodes || !model.cast.isEmpty || !model.similarItems.isEmpty
 
             ZStack(alignment: .topLeading) {
-                HomeBackdropView(item: heroMedia)
+                HomeBackdropView(backdrop: displayedHero?.backdrop)
                     .frame(width: screenWidth, height: screenHeight)
                     .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                 HomeHeroScrim()
@@ -124,7 +131,6 @@ struct ItemDetailBody: View {
                 heroPage(
                     proxy: proxy,
                     foldHeight: foldHeight,
-                    summaryMedia: summaryMedia,
                     showsChevron: hasSecondPage
                 )
                 .offset(y: -scrollOffset)
@@ -135,6 +141,63 @@ struct ItemDetailBody: View {
             }
             .defaultFocus(isPlayButtonFocused, true)
         }
+        .task(id: heroTargetKey) {
+            await updateDisplayedHero()
+        }
+    }
+
+    private var displayedMedia: BaseItemDto {
+        guard let displayedHero else { return heroMedia }
+        return displayedHero.media.id == heroMedia.id ? heroMedia : displayedHero.media
+    }
+
+    private var heroTargetKey: String {
+        let urls = HeroArtwork.urls(for: heroMedia, client: appState.client, size: .detail)
+        return "\(heroMedia.id ?? heroMedia.detailPrimaryLabel)|\(urls.key)"
+    }
+
+    private func updateDisplayedHero() async {
+        let media = heroMedia
+        let seriesItem = await resolveSeriesItem(for: media)
+        guard !Task.isCancelled else { return }
+        let urls = HeroArtwork.urls(
+            for: media,
+            seriesItem: seriesItem,
+            client: appState.client,
+            size: .detail
+        )
+        if let current = displayedHero, current.artworkKey == urls.key {
+            guard current.media.id != media.id else { return }
+            displayedHero = DisplayedHero(
+                media: media,
+                artworkKey: urls.key,
+                backdrop: current.backdrop,
+                logo: current.logo
+            )
+            return
+        }
+        let pair = await HeroArtwork.load(urls)
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+            displayedHero = DisplayedHero(
+                media: media,
+                artworkKey: urls.key,
+                backdrop: pair.backdrop,
+                logo: pair.logo
+            )
+        }
+    }
+
+    private func resolveSeriesItem(for item: BaseItemDto) async -> BaseItemDto? {
+        guard item.type == .episode || item.type == .season else { return nil }
+        if model.item.type == .series { return model.item }
+        return await HeroArtwork.resolveSeriesItem(
+            for: item,
+            client: appState.client,
+            userID: appState.currentUser?.id,
+            serverKey: appState.activeProfile?.serverURL.absoluteString ?? "",
+            mirror: appState.mirror
+        )
     }
 
     private var firstContentTarget: EntryTarget? {
@@ -170,24 +233,22 @@ struct ItemDetailBody: View {
     private func heroPage(
         proxy: GeometryProxy,
         foldHeight: CGFloat,
-        summaryMedia: BaseItemDto,
         showsChevron: Bool
     ) -> some View {
         let top = proxy.size.height
         let actionsTop = top - Self.actionsHeight + Self.heroDotsBand
         let detailsHeight = max(0, actionsTop - LayoutSpacing.large)
+        let media = displayedMedia
+        let summaryMedia = model.item.type == .series ? model.item : media
+        let logo = displayedHero?.logo
 
         ZStack(alignment: .topLeading) {
             MediaHeroContentView(
-                media: heroMedia,
-                title: heroMedia.detailPrimaryLabel,
-                logoURL: DetailArtwork.logoURL(
-                    for: heroMedia,
-                    client: appState.client,
-                    fallback: rootLogoURL
-                ),
-                facts: DetailFactsFormatter.facts(for: heroMedia),
-                badges: model.heroBadges(for: heroMedia),
+                media: media,
+                title: media.detailPrimaryLabel,
+                logo: logo,
+                facts: DetailFactsFormatter.facts(for: media),
+                badges: model.heroBadges(for: media),
                 summary: summaryMedia.overview,
                 onExpandSummary: { expandedSummaryMedia = summaryMedia },
                 // A series previews its seasons and episodes, which fill different lines.
@@ -198,7 +259,7 @@ struct ItemDetailBody: View {
 
             ItemDetailActionButtonsRow(
                 model: model,
-                media: heroMedia,
+                media: media,
                 isPlayButtonFocused: isPlayButtonFocused
             )
             .padding(.top, actionsTop)

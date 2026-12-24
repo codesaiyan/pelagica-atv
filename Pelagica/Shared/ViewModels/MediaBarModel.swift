@@ -41,7 +41,7 @@ final class MediaBarModel {
                     userID: appState?.currentUser?.id
                 )
                 await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
-                appState?.notifyWatchStateChanged()
+                appState?.notifyFavoriteChanged()
             } catch {
                 isFavorite = !newValue
             }

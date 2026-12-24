@@ -72,11 +72,17 @@ final class AppState {
             profiles = IdentifiedArray(deduplicating: saved)
         }
         mirror.isPlaying = { [weak self] in self?.remoteControl.isPlaying == true }
+        mirror.isSocketConnected = { [weak self] in self?.remoteControl.isConnected == true }
     }
 
     func notifyWatchStateChanged() {
         watchStateVersion += 1
         mirror.requestNextUpRefresh()
+    }
+
+    /// Favorite changes do not change Resume or Next Up ordering.
+    func notifyFavoriteChanged() {
+        watchStateVersion += 1
     }
 
     var isLoggedIn: Bool {

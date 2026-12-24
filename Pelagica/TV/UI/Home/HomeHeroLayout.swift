@@ -3,6 +3,7 @@
 //  Pelagica
 //
 
+import CoreGraphics
 import IdentifiedCollections
 import JellyfinAPI
 import SwiftUI
@@ -10,8 +11,7 @@ import SwiftUI
 struct HomeHeroLayout: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var displayedItem: BaseItemDto?
-    @State private var displayedKey: String?
+    @State private var displayed: DisplayedHero?
 
     let heroMode: HomeHeroMode
     let currentSlide: BaseItemDto?
@@ -37,6 +37,14 @@ struct HomeHeroLayout: View {
     private static let actionsHeight: CGFloat = 150
     private static let showcaseRowsTop: CGFloat = 1.0
 
+    private struct DisplayedHero {
+        let item: BaseItemDto
+        let seriesItem: BaseItemDto?
+        let artworkKey: String
+        let backdrop: CGImage?
+        let logo: CGImage?
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let isShowcase = heroMode == .showcase && currentSlide != nil
@@ -45,15 +53,15 @@ struct HomeHeroLayout: View {
                 hasCurrentSlide: currentSlide != nil,
                 hasRows: !rows.isEmpty
             )
-            let shownItem = displayedItem
+            let shown = displayed
             let top = rowsTop(in: proxy, isShowcase: isShowcase)
             let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
 
             ZStack(alignment: .topLeading) {
-                if let shownItem {
-                    HomeBackdropView(item: shownItem)
-                        .id(displayedKey)
+                if let shown {
+                    HomeBackdropView(backdrop: shown.backdrop)
+                        .id(shown.artworkKey)
                         .transition(.opacity)
                         .frame(width: screenWidth, height: screenHeight)
                         .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
@@ -62,9 +70,9 @@ struct HomeHeroLayout: View {
                         .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                 }
 
-                if let shownItem {
-                    HomeHeroDetailsView(item: shownItem)
-                        .id(displayedKey)
+                if let shown {
+                    HomeHeroDetailsView(item: shown.item, seriesItem: shown.seriesItem, logo: shown.logo)
+                        .id(shown.item.id ?? shown.item.detailPrimaryLabel)
                         .transition(.opacity)
                         .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
                         .frame(
@@ -118,23 +126,52 @@ struct HomeHeroLayout: View {
 
     private var targetKey: String? {
         guard let item = targetItem else { return nil }
-        let backdrop = HomeHeroArtwork.backdropURL(for: item, client: appState.client)?.absoluteString ?? "none"
-        let logo = HomeHeroArtwork.logoURL(for: item, client: appState.client)?.absoluteString ?? "none"
-        return "\(item.id ?? item.detailPrimaryLabel)|\(backdrop)|\(logo)"
+        let urls = HeroArtwork.urls(for: item, client: appState.client, size: .home)
+        return "\(item.id ?? item.detailPrimaryLabel)|\(urls.key)"
     }
 
     private func updateDisplayedItem() async {
-        guard let item = targetItem, let key = targetKey else {
-            displayedItem = nil
-            displayedKey = nil
+        guard let item = targetItem else {
+            displayed = nil
             return
         }
-        guard displayedKey != key else { return }
-        await HomeHeroArtwork.preload(for: item, client: appState.client)
+        let seriesItem = await HeroArtwork.resolveSeriesItem(
+            for: item,
+            client: appState.client,
+            userID: appState.currentUser?.id,
+            serverKey: appState.activeProfile?.serverURL.absoluteString ?? "",
+            mirror: appState.mirror
+        )
+        guard !Task.isCancelled else { return }
+        let urls = HeroArtwork.urls(
+            for: item,
+            seriesItem: seriesItem,
+            client: appState.client,
+            size: .home
+        )
+        if let current = displayed, current.artworkKey == urls.key {
+            guard current.item.id != item.id || current.seriesItem?.id != seriesItem?.id else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                displayed = DisplayedHero(
+                    item: item,
+                    seriesItem: seriesItem,
+                    artworkKey: urls.key,
+                    backdrop: current.backdrop,
+                    logo: current.logo
+                )
+            }
+            return
+        }
+        let pair = await HeroArtwork.load(urls)
         guard !Task.isCancelled else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-            displayedItem = item
-            displayedKey = key
+            displayed = DisplayedHero(
+                item: item,
+                seriesItem: seriesItem,
+                artworkKey: urls.key,
+                backdrop: pair.backdrop,
+                logo: pair.logo
+            )
         }
     }
 

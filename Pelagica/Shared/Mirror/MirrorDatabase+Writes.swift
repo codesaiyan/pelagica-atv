@@ -20,7 +20,12 @@ extension MirrorDatabase {
     }
 
     func upsert(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool {
-        guard !records.isEmpty else { return true }
+        await upsertChanges(records, fetchStartedAt: fetchStartedAt) != nil
+    }
+
+    /// Returns nil on failure, false when no row changed, and true when at least one row changed.
+    func upsertChanges(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool? {
+        guard !records.isEmpty else { return false }
         let fetchMillis = Int64((fetchStartedAt.timeIntervalSince1970 * 1000).rounded(.down))
         let now = Date()
         pendingLocalWrites = pendingLocalWrites.filter { $0.value > now }
@@ -28,7 +33,7 @@ extension MirrorDatabase {
             guard let until = pendingLocalWrites[record.id] else { return true }
             return until <= fetchStartedAt
         }
-        guard !records.isEmpty else { return true }
+        guard !records.isEmpty else { return false }
 
         let result = await writeResult { database -> Bool in
             var changed = false
@@ -44,7 +49,7 @@ extension MirrorDatabase {
             return changed
         }
         if result == true { emit(.items) }
-        return result != nil
+        return result
     }
 
     func replaceResume(_ records: [MirrorItemRecord], fetchStartedAt: Date) async -> Bool {
@@ -93,6 +98,13 @@ extension MirrorDatabase {
                         dtoRecord: record, resumeRank: record.resumeRank, nextUpRank: index
                     )
                 }
+                // Move the rank first, then let the guarded upsert write only real data changes.
+                // A rank-only move then leaves the DTO blob untouched.
+                try database.execute(
+                    sql: "UPDATE items SET \(column) = ?, updated_at = ? WHERE id = ? AND \(column) IS NOT ?",
+                    arguments: [index, millis, record.id, index]
+                )
+                if database.changesCount > 0 { changed = true }
                 if try MirrorSQL.upsert(ranked, updatedAt: millis, skipUnchanged: true, in: database) {
                     changed = true
                 }

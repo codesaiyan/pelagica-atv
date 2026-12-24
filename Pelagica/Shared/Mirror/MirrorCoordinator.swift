@@ -23,6 +23,8 @@ final class MirrorCoordinator {
 
     /// Set by AppState. Low-priority sync waits while the player is open.
     var isPlaying: () -> Bool = { false }
+    /// Set by AppState. While true, live events replace most background polling.
+    var isSocketConnected: () -> Bool = { false }
 
     // Internal so MirrorCoordinator+Lifecycle.swift can drive them.
     var database: MirrorDatabase?
@@ -45,6 +47,7 @@ final class MirrorCoordinator {
     var pendingChangeKind: MirrorChange.Kind?
     var changeFlushTask: Task<Void, Never>?
     @ObservationIgnored var isPaused = false
+    @ObservationIgnored var progressDirty = false
     @ObservationIgnored var pauseDrainTasks: [Task<Void, Never>] = []
     let clock: any Clock<Duration>
 
@@ -80,16 +83,33 @@ final class MirrorCoordinator {
         syncTask = Task { await runSync(profile: profile, client: client, user: user, generation: generation) }
     }
 
-    /// Refreshes Resume and Next Up after a watch-state change, with Jellybeam's 1.5 s cooldown.
+    /// Marks progress dirty after a watch-state change. While the socket is connected, Home asks
+    /// for the refresh when it needs it. Without a socket, fall back to a debounced fetch.
     func requestNextUpRefresh() {
+        progressDirty = true
         nextUpTask?.cancel()
+        nextUpTask = nil
         guard !isPaused, activeProfile != nil else { return }
+        guard !isSocketConnected() else { return }
         let clock = self.clock
         nextUpTask = Task { [weak self] in
             try? await clock.sleep(for: Self.nextUpCooldown)
             guard !Task.isCancelled, let self else { return }
-            await self.refreshProgressOnly()
+            self.nextUpTask = nil
+            await self.refreshProgressIfNeeded()
         }
+    }
+
+    /// Runs the pending progress refresh once, when Home is visible and not playing.
+    func refreshProgressIfNeeded() async {
+        guard progressDirty else { return }
+        guard !isPaused, !isPlaying(), database != nil, activeProfile != nil, activeClient != nil else {
+            return
+        }
+        progressDirty = false
+        nextUpTask?.cancel()
+        nextUpTask = nil
+        await refreshProgressOnly()
     }
 
     private func refreshProgressOnly() async {
@@ -125,25 +145,14 @@ final class MirrorCoordinator {
         }
     }
 
-    /// Applies a WebSocket `UserDataChanged` patch and refreshes Next Up for episodes.
+    /// Applies a WebSocket `UserDataChanged` patch. Reflect the patch in mirror readers; do not
+    /// start a network refresh here.
     func handleUserDataChanged(_ updates: [UserItemDataDto]) {
         guard !isPaused, let database, !updates.isEmpty else { return }
         launchEventTask { [weak self] in
             let changed = await database.applyUserData(updates)
             guard let self, !changed.isEmpty else { return }
-            if await database.hasEpisode(among: changed) {
-                self.requestNextUpRefresh()
-            }
-        }
-    }
-
-    /// A reconnect may have missed events while offline; recheck views and run warm sync.
-    func handleReconnect() {
-        guard !isPaused else { return }
-        launchEventTask { [weak self] in
-            guard let self, let database = self.database else { return }
-            await database.clearMeta("last_views_sync")
-            self.refresh()
+            self.progressDirty = true
         }
     }
 
@@ -165,7 +174,11 @@ final class MirrorCoordinator {
                 guard let self else { return }
                 await self.setError(message)
             },
-            clock: clock
+            clock: clock,
+            isSocketConnected: { [weak self] in
+                guard let self else { return false }
+                return await self.socketIsConnectedNow()
+            }
         )
     }
 
@@ -205,6 +218,7 @@ final class MirrorCoordinator {
         bump(.views)
         guard !isPaused, !Task.isCancelled, generation == lifecycleGeneration,
               activeProfile?.id == profileID else { return }
+        await forceCatchUp()
         await runSync(profile: profile, client: client, user: user, generation: generation)
     }
 
@@ -239,6 +253,10 @@ final class MirrorCoordinator {
 
     private func isPlayingNow() -> Bool {
         isPlaying()
+    }
+
+    private func socketIsConnectedNow() -> Bool {
+        isSocketConnected()
     }
 
     private func setError(_ message: String) {

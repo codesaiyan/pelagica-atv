@@ -10,6 +10,27 @@ import JellyfinAPI
 
 @MainActor
 extension MirrorCoordinator {
+    /// A reconnect may have missed events while offline; clear cooldown stamps and run one full
+    /// catch-up pass, even when the normal cooldowns have not expired.
+    func handleReconnect() {
+        guard !isPaused else { return }
+        launchEventTask { [weak self] in
+            guard let self, self.database != nil else { return }
+            await self.forceCatchUp()
+            self.refresh()
+        }
+    }
+
+    func forceCatchUp() async {
+        guard let database else { return }
+        for key in [
+            "last_views_sync", "last_progress_sync", "last_delta_sync",
+            "last_reconcile_sync", "last_favorites_sync", "last_user_state_sync"
+        ] {
+            await database.clearMeta(key)
+        }
+    }
+
     // MARK: - Timers
 
     /// Folder changes can add or remove a library. Re-read views after the batch settles.
@@ -129,6 +150,7 @@ extension MirrorCoordinator {
         changeFlushTask?.cancel()
         changeFlushTask = nil
         pendingChangeKind = nil
+        progressDirty = false
         eventTasks.removeAll()
         running.forEach { $0.cancel() }
         finishOpening()

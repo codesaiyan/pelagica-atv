@@ -264,6 +264,10 @@ final class HomeModel {
         let sections = HomeSectionPolicy.contentSections
         guard sections.count == slots.count else { return }
 
+        if appState?.remoteControl.isConnected == true {
+            await appState?.mirror.refreshProgressIfNeeded()
+        }
+
         if let mirror = appState?.mirror, await mirror.isReady(),
            let snapshot = await mirror.homeSnapshot(
                continueLimit: HomeSectionPolicy.continueLimit(in: HomeLayout.sections)

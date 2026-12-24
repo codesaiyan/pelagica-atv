@@ -3,17 +3,14 @@
 //  Pelagica
 //
 
-import Get
+import CoreGraphics
 import JellyfinAPI
-import Nuke
-import NukeUI
 import SwiftUI
 
 struct HomeHeroDetailsView: View {
-    @Environment(AppState.self) private var appState
     let item: BaseItemDto
-
-    @State private var seriesItem: BaseItemDto?
+    let seriesItem: BaseItemDto?
+    let logo: CGImage?
 
     private var detailsItem: BaseItemDto {
         item.type == .episode ? (seriesItem ?? item) : item
@@ -23,7 +20,7 @@ struct HomeHeroDetailsView: View {
         VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             TitleLogoView(
                 title: item.detailPrimaryLabel,
-                logoURL: logoURL,
+                logo: logo,
                 maxSize: LayoutMetrics.heroLogoMaxSize
             )
             .frame(height: LayoutMetrics.heroLogoMaxSize.height, alignment: .bottomLeading)
@@ -42,45 +39,9 @@ struct HomeHeroDetailsView: View {
 
             HomeHeroSummary(item: detailsItem)
         }
-        .task(id: item.seriesID ?? item.id) {
-            await loadSeriesIfNeeded()
-        }
     }
 
     private var facts: DetailMediaFacts {
         HomeHeroText.facts(for: item, detailsItem: detailsItem)
-    }
-
-    private var logoURL: URL? {
-        HomeHeroArtwork.logoURL(
-            for: item,
-            client: appState.client,
-            seriesItem: item.type == .episode ? seriesItem : nil
-        )
-    }
-
-    @MainActor
-    private func loadSeriesIfNeeded() async {
-        guard
-            item.type == .episode,
-            let seriesID = item.seriesID,
-            let client = appState.client,
-            let userID = appState.currentUser?.id
-        else {
-            seriesItem = nil
-            return
-        }
-        if seriesItem?.id == seriesID { return }
-        let key = "\(appState.activeProfile?.serverURL.absoluteString ?? "")|\(userID)|\(seriesID)"
-        if let cached = HomeHeroSeriesCache.items[key] {
-            seriesItem = cached
-            return
-        }
-        seriesItem = nil
-        guard let fetched = try? await client.send(
-            Paths.getItem(itemID: seriesID, userID: userID)
-        ).value, !Task.isCancelled, item.seriesID == seriesID else { return }
-        HomeHeroSeriesCache.items[key] = fetched
-        seriesItem = fetched
     }
 }

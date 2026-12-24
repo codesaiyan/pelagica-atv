@@ -6,8 +6,8 @@
 //  and the cut-off summary with its "More" button.
 //
 
+import CoreGraphics
 import JellyfinAPI
-import Nuke
 import SwiftUI
 
 // MARK: - Hero content transition
@@ -17,7 +17,7 @@ import SwiftUI
 struct MediaHeroDetailsView: View {
     let media: BaseItemDto
     let title: String
-    let logoURL: URL?
+    let logo: CGImage?
     let facts: DetailMediaFacts
     let badges: [String]
     let summary: String?
@@ -29,7 +29,7 @@ struct MediaHeroDetailsView: View {
         VStack(alignment: .leading, spacing: LayoutSpacing.medium) {
             TitleLogoView(
                 title: title,
-                logoURL: logoURL,
+                logo: logo,
                 maxSize: LayoutMetrics.heroLogoMaxSize
             )
             .frame(height: LayoutMetrics.heroLogoMaxSize.height, alignment: .bottomLeading)

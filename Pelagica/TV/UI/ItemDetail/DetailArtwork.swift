@@ -27,43 +27,6 @@ enum DetailArtwork {
         return client.url(with: request, queryAPIKey: true)
     }
 
-    /// Hero background: the series backdrop for episodes and seasons, else the
-    /// item's own backdrop, then its primary image.
-    static func backdropURL(
-        for item: BaseItemDto,
-        client: JellyfinClient?,
-        width: Int = 3840,
-        height: Int = 2160
-    ) -> URL? {
-        if item.type == .episode || item.type == .season {
-            if let id = item.parentBackdropItemID, let tag = item.parentBackdropImageTags?.first,
-               let url = imageURL(itemID: id, type: .backdrop, tag: tag, client: client, width: width, height: height) {
-                return url
-            }
-        }
-        if let id = item.id, let tag = item.detailBackdropTag,
-           let url = imageURL(itemID: id, type: .backdrop, tag: tag, client: client, width: width, height: height) {
-            return url
-        }
-        if let id = item.id, let tag = item.detailImageTag,
-           let url = imageURL(itemID: id, type: .primary, tag: tag, client: client, width: width, height: height) {
-            return url
-        }
-        if item.type == .episode || item.type == .season,
-           let seriesID = item.seriesID, let tag = item.seriesPrimaryImageTag,
-           let url = imageURL(
-               itemID: seriesID,
-               type: .primary,
-               tag: tag,
-               client: client,
-               width: width,
-               height: height
-           ) {
-            return url
-        }
-        return nil
-    }
-
     /// Portrait card poster: series poster for episodes and seasons, else own poster.
     static func portraitURL(
         for item: BaseItemDto,
@@ -104,15 +67,50 @@ enum DetailArtwork {
                let url = imageURL(itemID: id, type: .primary, tag: tag, client: client, width: width, height: height) {
                 return url
             }
-            if let url = backdropURL(for: item, client: client, width: width, height: height) {
+            if let url = cardBackdropURL(for: item, client: client, width: width, height: height) {
                 return url
             }
         }
-        if let url = backdropURL(for: item, client: client, width: width, height: height) {
+        if let url = cardBackdropURL(for: item, client: client, width: width, height: height) {
             return url
         }
         guard let id = item.id, let tag = item.detailImageTag else { return nil }
         return imageURL(itemID: id, type: .primary, tag: tag, client: client, width: width, height: height)
+    }
+
+    /// Landscape card backdrop: series backdrop for episodes and seasons, else own backdrop.
+    private static func cardBackdropURL(
+        for item: BaseItemDto,
+        client: JellyfinClient?,
+        width: Int,
+        height: Int
+    ) -> URL? {
+        if item.type == .episode || item.type == .season,
+           let id = item.parentBackdropItemID, let tag = item.parentBackdropImageTags?.first,
+           let url = imageURL(itemID: id, type: .backdrop, tag: tag, client: client, width: width, height: height) {
+            return url
+        }
+        if let id = item.id, let tag = item.detailBackdropTag,
+           let url = imageURL(itemID: id, type: .backdrop, tag: tag, client: client, width: width, height: height) {
+            return url
+        }
+        if let id = item.id, let tag = item.detailImageTag,
+           let url = imageURL(itemID: id, type: .primary, tag: tag, client: client, width: width, height: height) {
+            return url
+        }
+        if item.type == .episode || item.type == .season,
+           let seriesID = item.seriesID, let tag = item.seriesPrimaryImageTag,
+           let url = imageURL(
+               itemID: seriesID,
+               type: .primary,
+               tag: tag,
+               client: client,
+               width: width,
+               height: height
+           ) {
+            return url
+        }
+        return nil
     }
 
     /// Episode row still: own primary, season poster, then the series backdrop or poster.
@@ -142,19 +140,6 @@ enum DetailArtwork {
             return url
         }
         return nil
-    }
-
-    static func logoURL(for item: BaseItemDto, client: JellyfinClient?, fallback: URL? = nil) -> URL? {
-        if let id = item.id, let tag = item.imageTags?["Logo"],
-           let url = imageURL(itemID: id, type: .logo, tag: tag, client: client, width: 960, height: 240) {
-            return url
-        }
-        if item.type == .episode || item.type == .season,
-           let id = item.parentLogoItemID, let tag = item.parentLogoImageTag,
-           let url = imageURL(itemID: id, type: .logo, tag: tag, client: client, width: 960, height: 240) {
-            return url
-        }
-        return fallback
     }
 
     static func castURL(person: BaseItemPerson, client: JellyfinClient?, width: Int = 352, height: Int = 352) -> URL? {

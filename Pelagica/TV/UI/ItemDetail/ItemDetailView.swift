@@ -36,7 +36,6 @@ struct ItemDetailView: View {
                     model: model,
                     heroMedia: heroMedia,
                     showsEpisodes: showsEpisodes,
-                    rootLogoURL: rootLogoURL,
                     expandedSummaryMedia: $expandedSummaryMedia,
                     isPlayButtonFocused: $isPlayButtonFocused,
                     onEpisodeFocus: { episode in
@@ -104,10 +103,10 @@ struct ItemDetailView: View {
             DetailSummaryView(
                 media: media,
                 title: media.detailPrimaryLabel,
-                logoURL: DetailArtwork.logoURL(for: media, client: appState.client, fallback: rootLogoURL),
                 secondaryLabel: media.detailSecondaryLabel,
                 facts: DetailFactsFormatter.facts(for: media),
-                client: appState.client
+                client: appState.client,
+                seriesItem: summarySeriesItem(for: media)
             )
         }
         .alert(
@@ -151,8 +150,10 @@ struct ItemDetailView: View {
         contextualEpisode ?? focusedMedia ?? model.item
     }
 
-    private var rootLogoURL: URL? {
-        DetailArtwork.logoURL(for: model.item, client: appState.client)
+    private func summarySeriesItem(for media: BaseItemDto) -> BaseItemDto? {
+        if media.type == .series { return media }
+        if model.item.type == .series { return model.item }
+        return nil
     }
 
 }

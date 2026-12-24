@@ -9,6 +9,105 @@ import Get
 import JellyfinAPI
 
 extension MirrorSyncEngine {
+    func runWarmSync(now: TimeInterval) async -> Bool {
+        let connected = await isSocketConnected()
+        // Connected catch-up runs when start or reconnect clears the stamp. Disconnected uses
+        // the normal polling cooldowns.
+        if await shouldSyncWarm(
+            "last_progress_sync", connected: connected, interval: Self.progressCooldown, now: now
+        ) {
+            await syncProgress()
+        }
+        var views = await loadViewsForSync(now: now, connected: connected)
+        if views == nil {
+            views = await database.views()
+        }
+        let deltaCooldown = connected ? Self.connectedDeltaCooldown : Self.deltaCooldown
+        if !(await recent("last_delta_sync", within: deltaCooldown, now: now)) {
+            await syncDelta()
+        }
+        guard await reconcileLibrariesIfNeeded(
+            views ?? [], now: now, connected: connected
+        ) else { return false }
+        if await shouldSyncWarm(
+            "last_favorites_sync", connected: connected, interval: Self.favoritesCooldown, now: now
+        ) {
+            await syncFavorites()
+        }
+        if await shouldSyncWarm(
+            "last_user_state_sync", connected: connected,
+            interval: Self.userStateCooldown, now: now
+        ) {
+            await refreshUserState()
+        }
+        await database.ensureDeferredIndexes()
+        return false
+    }
+
+    func reconcileLibrariesIfNeeded(
+        _ views: [MirrorView],
+        now: TimeInterval,
+        connected: Bool = false
+    ) async -> Bool {
+        let cooldown = connected ? Self.connectedReconcileCooldown : Self.reconcileCooldown
+        if await recent("last_reconcile_sync", within: cooldown, now: now) {
+            return true
+        }
+        let hadPrevious = await database.meta("last_reconcile_sync") != nil
+        let supported = views.filter(\.isSupportedLibrary)
+        let toCheck: [MirrorView]
+        if connected && hadPrevious {
+            toCheck = await rotatedReconcileViews(supported)
+        } else {
+            toCheck = supported
+        }
+        for view in toCheck {
+            guard !Task.isCancelled, await waitWhilePlaying() else { return false }
+            let matched = await reconcileLibrary(view: view)
+            if matched { continue }
+            if await database.meta("library_home_ready_\(view.id)") == nil {
+                _ = await syncHomeQuick(view: view)
+            }
+            let synced = await syncLibrary(view: view)
+            if synced && view.collection == .boxsets {
+                await syncBoxSetsMembership(viewID: view.id)
+            }
+        }
+        await database.setMeta("last_reconcile_sync", String(Date().timeIntervalSince1970))
+        return true
+    }
+
+    /// Returns one supported library per safety pass, in rotation.
+    private func rotatedReconcileViews(_ views: [MirrorView]) async -> [MirrorView] {
+        guard !views.isEmpty else { return [] }
+        let raw = await database.meta("reconcile_cursor").flatMap(Int.init) ?? 0
+        let index = max(0, raw) % views.count
+        await database.setMeta("reconcile_cursor", String((index + 1) % views.count))
+        return [views[index]]
+    }
+
+    func loadViewsForSync(now: TimeInterval, connected: Bool = false) async -> [MirrorView]? {
+        if connected {
+            if await database.meta("last_views_sync") != nil {
+                return await database.views()
+            }
+        } else if await recent("last_views_sync", within: Self.viewsCooldown, now: now) {
+            return await database.views()
+        }
+        guard let fetched = await fetchViews() else { return nil }
+        let changed = await database.replaceViews(fetched)
+        await database.setMeta("last_views_sync", String(now))
+        if changed {
+            await database.clearMeta("last_reconcile_sync")
+        }
+        return fetched
+    }
+
+    func recent(_ key: String, within interval: TimeInterval, now: TimeInterval) async -> Bool {
+        guard let raw = await database.meta(key), let stamp = Double(raw) else { return false }
+        return now - stamp < interval
+    }
+
     func storeSlicePage(
         _ items: [BaseItemDto],
         viewID: String,
@@ -273,8 +372,10 @@ extension MirrorSyncEngine {
                 let result = try await client.send(Paths.getItems(parameters: parameters)).value
                 let items = result.items ?? []
                 let records = await recordsForLive(items)
-                guard await database.upsert(records, fetchStartedAt: passStartedAt) else { return }
-                if !records.isEmpty { changed = true }
+                guard let didChange = await database.upsertChanges(
+                    records, fetchStartedAt: passStartedAt
+                ) else { return }
+                if didChange { changed = true }
                 if items.count < Self.pageSize {
                     complete = true
                     break

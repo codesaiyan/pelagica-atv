@@ -65,9 +65,10 @@ extension HomeModel {
                 let result = try await client.send(Paths.getResumeItems(parameters: .init(
                     userID: userID,
                     limit: limit,
+                    fields: [.taglines, .genres],
                     enableUserData: true,
-                    imageTypeLimit: 1,
-                    enableImageTypes: [.backdrop],
+                    imageTypeLimit: 2,
+                    enableImageTypes: [.backdrop, .logo],
                     includeItemTypes: [.movie, .episode],
                     enableTotalRecordCount: false
                 ))).value
@@ -89,8 +90,9 @@ extension HomeModel {
             let result = try await client.send(Paths.getNextUp(parameters: .init(
                 userID: userID,
                 limit: limit,
-                imageTypeLimit: 1,
-                enableImageTypes: [.backdrop],
+                fields: [.taglines, .genres],
+                imageTypeLimit: 2,
+                enableImageTypes: [.backdrop, .logo],
                 enableUserData: true,
                 enableTotalRecordCount: false
             ))).value
@@ -189,20 +191,13 @@ extension HomeModel {
                     do {
                         // Read the library itself instead of its "latest" list, so the
                         // row holds the library's own items, newest first.
-                        let result = try await client.send(Paths.getItems(parameters: .init(
-                            userID: userID,
-                            limit: Self.rowLimit + 1,
-                            isRecursive: true,
-                            sortOrder: [.descending],
-                            parentID: libraryID,
-                            includeItemTypes: types,
-                            sortBy: [.dateCreated],
-                            enableUserData: true,
-                            imageTypeLimit: 1,
-                            enableImageTypes: [.primary],
-                            enableTotalRecordCount: false,
-                            enableImages: true
-                        ))).value
+                        let result = try await client.send(Paths.getItems(parameters:
+                            Self.libraryRowParameters(
+                                userID: userID,
+                                libraryID: libraryID,
+                                types: types
+                            )
+                        )).value
                         let items = result.items ?? []
                         guard !items.isEmpty else { return (index, nil, true) }
                         return (index, HomeRow(
@@ -231,6 +226,30 @@ extension HomeModel {
             }
             return reachable
         }
+    }
+
+    private nonisolated static func libraryRowParameters(
+        userID: String,
+        libraryID: String,
+        types: [BaseItemKind]
+    ) -> Paths.GetItemsParameters {
+        var parameters = Paths.GetItemsParameters(
+            userID: userID,
+            limit: rowLimit + 1,
+            isRecursive: true,
+            sortOrder: [.descending],
+            parentID: libraryID,
+            includeItemTypes: types,
+            sortBy: [.dateCreated],
+            enableUserData: true,
+            imageTypeLimit: 3,
+            enableImageTypes: [.primary, .backdrop, .logo],
+            enableTotalRecordCount: false,
+            enableImages: true
+        )
+        // Hero rows need taglines and genres; cards need primary art.
+        parameters.fields = [.taglines, .genres]
+        return parameters
     }
 
 }

@@ -3,14 +3,14 @@
 //  Pelagica
 //
 
+import CoreGraphics
 import JellyfinAPI
-import Nuke
 import SwiftUI
 
 struct MediaHeroContentView: View {
     let media: BaseItemDto
     let title: String
-    let logoURL: URL?
+    let logo: CGImage?
     let facts: DetailMediaFacts
     let badges: [String]
     let summary: String?
@@ -22,7 +22,7 @@ struct MediaHeroContentView: View {
             MediaHeroDetailsView(
                 media: media,
                 title: title,
-                logoURL: logoURL,
+                logo: logo,
                 facts: facts,
                 badges: badges,
                 summary: summary,

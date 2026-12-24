@@ -10,7 +10,6 @@
 import Foundation
 import IdentifiedCollections
 import JellyfinAPI
-import Nuke
 import SwiftUI
 
 struct HomeTabView: View {
@@ -35,7 +34,6 @@ struct HomeTabView: View {
     @State private var autoAdvanceStartedAt: Date?
     @State private var isOnScreen = false
     @State private var safeLeading: CGFloat = 0
-    @State private var showcasePrefetcher = ImagePrefetcher(destination: .memoryCache, maxConcurrentRequestCount: 8)
 
     private static let autoAdvanceInterval: Duration = .seconds(8)
 
@@ -125,17 +123,11 @@ struct HomeTabView: View {
         }
         .onDisappear {
             isOnScreen = false
-            showcasePrefetcher.stopPrefetching()
             navigationCoordinator.homePath = NavigationPath()
-        }
-        .onChange(of: appState.remoteControl.isPlaying) { _, isPlaying in
-            showcasePrefetcher.isPaused = isPlaying
         }
         .task {
             model.bind(appState: appState)
-            showcasePrefetcher.isPaused = appState.remoteControl.isPlaying
             await model.loadHome()
-            prefetchShowcaseArtwork()
         }
         .onChange(of: appState.watchStateVersion) {
             Task { await model.refreshProgressRows() }
@@ -147,7 +139,6 @@ struct HomeTabView: View {
             if currentIndex >= ids.count {
                 currentIndex = max(0, ids.count - 1)
             }
-            prefetchShowcaseArtwork()
         }
         .onChange(of: currentSlide?.id, initial: true) { _, _ in
             mediaBarModel.bind(appState: appState)
@@ -192,15 +183,6 @@ struct HomeTabView: View {
 
     private var contentLeading: CGFloat {
         safeLeading
-    }
-
-    private func prefetchShowcaseArtwork() {
-        let slides = model.heroSlides()
-        let requests = HomeHeroArtwork.prefetchRequests(for: slides, client: appState.client)
-        showcasePrefetcher.stopPrefetching()
-        guard !requests.isEmpty else { return }
-        showcasePrefetcher.priority = .high
-        showcasePrefetcher.startPrefetching(with: requests)
     }
 
     /// The card that the browsing hero should show: the focused card, else the first row item.

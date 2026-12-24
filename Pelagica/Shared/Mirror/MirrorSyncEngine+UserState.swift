@@ -107,8 +107,8 @@ extension MirrorSyncEngine {
                 limit: 100,
                 fields: Self.mirrorFields,
                 enableUserData: true,
-                imageTypeLimit: 1,
-                enableImageTypes: [.backdrop],
+                imageTypeLimit: 2,
+                enableImageTypes: [.backdrop, .logo],
                 includeItemTypes: [.movie, .episode],
                 enableTotalRecordCount: true
             ))).value

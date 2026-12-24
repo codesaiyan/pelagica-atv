@@ -26,16 +26,24 @@ final class RemoteControlService {
     /// Called after the socket reconnects, so missed events can be reconciled.
     var onReconnect: (() -> Void)?
 
+    private(set) var isConnected = false
+
     private weak var activePlayback: PlaybackSession?
     private let clock: any Clock<Duration>
     private var socket: JellyfinSocket.Session?
     private var listenTask: Task<Void, Never>?
+    private var reconnectTask: Task<Void, Never>?
     private var userDataTask: Task<Void, Never>?
     private var pendingUserData: [String: UserItemDataDto] = [:]
     private var currentUserID: String?
+    private var currentClient: JellyfinClient?
+    private var shouldReconnect = false
+    private var hasConnected = false
+    private var connectionGeneration = 0
 
     private static let defaultMessageDuration: Duration = .seconds(5)
     private static let userDataDebounce: Duration = .seconds(1)
+    private static let reconnectDelay: Duration = .seconds(5)
 
     init(clock: any Clock<Duration> = ContinuousClock()) {
         self.clock = clock
@@ -46,6 +54,15 @@ final class RemoteControlService {
     func connect(client: JellyfinClient, userID: String? = nil) {
         disconnect()
         currentUserID = userID
+        currentClient = client
+        shouldReconnect = true
+        openSocket(client: client)
+    }
+
+    private func openSocket(client: JellyfinClient) {
+        connectionGeneration += 1
+        let generation = connectionGeneration
+        reconnectTask = nil
         let socket = client.socket(
             supportsMediaControl: true,
             supportedCommands: [.displayMessage]
@@ -54,15 +71,11 @@ final class RemoteControlService {
 
         listenTask = Task { [weak self] in
             do {
-                var didConnect = false
                 for try await event in socket.events {
+                    guard !Task.isCancelled else { break }
                     switch event {
                     case .connected:
-                        if didConnect {
-                            self?.onReconnect?()
-                        } else {
-                            didConnect = true
-                        }
+                        self?.connected(generation: generation)
                     case let .message(message):
                         self?.handle(message)
                     default:
@@ -72,16 +85,55 @@ final class RemoteControlService {
             } catch {
                 print("Pelagica remote control: socket ended: \(error)")
             }
+            self?.socketEnded(generation: generation)
+        }
+    }
+
+    private func connected(generation: Int) {
+        guard generation == connectionGeneration else { return }
+        isConnected = true
+        if hasConnected {
+            onReconnect?()
+        }
+        hasConnected = true
+    }
+
+    private func socketEnded(generation: Int) {
+        guard generation == connectionGeneration else { return }
+        isConnected = false
+        socket = nil
+        listenTask = nil
+        guard shouldReconnect, let client = currentClient else { return }
+        scheduleReconnect(generation: generation)
+    }
+
+    private func scheduleReconnect(generation: Int) {
+        guard reconnectTask == nil else { return }
+        let clock = self.clock
+        reconnectTask = Task { [weak self] in
+            try? await clock.sleep(for: Self.reconnectDelay)
+            guard !Task.isCancelled, let self, generation == self.connectionGeneration,
+                  self.shouldReconnect, let client = self.currentClient else { return }
+            self.reconnectTask = nil
+            self.openSocket(client: client)
         }
     }
 
     func disconnect() {
+        shouldReconnect = false
+        connectionGeneration += 1
+        reconnectTask?.cancel()
+        reconnectTask = nil
         listenTask?.cancel()
         listenTask = nil
         userDataTask?.cancel()
         userDataTask = nil
         socket?.disconnect()
         socket = nil
+        isConnected = false
+        hasConnected = false
+        currentClient = nil
+        currentUserID = nil
         message = nil
         pendingUserData = [:]
     }

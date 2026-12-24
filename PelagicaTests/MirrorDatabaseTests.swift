@@ -134,16 +134,18 @@ struct MirrorDatabaseTests {
         #expect(!afterProgress.played.contains("movie-1"))
         #expect(afterProgress.inProgress.contains("movie-1"))
 
+        // A WebSocket echo inside the local-write window must not overwrite local progress.
         let touched = await database.applyUserData([
             UserItemDataDto(key: "movie-1", playbackPositionTicks: 240)
         ])
-        #expect(touched == ["movie-1"])
+        #expect(touched.isEmpty)
 
         let pending = await database.pendingLocalWriteIDs()
         #expect(pending.contains("movie-1"))
 
         let item = await database.item(id: "movie-1")
         #expect(item?.id == "movie-1")
+        #expect(item?.userData?.playbackPositionTicks == 120)
 
         let parents = await database.parentIDs(for: ["movie-1"])
         #expect(parents.isEmpty)

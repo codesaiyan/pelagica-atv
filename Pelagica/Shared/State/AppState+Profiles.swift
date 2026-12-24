@@ -189,9 +189,7 @@ extension AppState {
         isAddingProfile = false
         reauthServer = nil
         remoteControl.onUserDataChanged = { [weak self] updates in
-            guard let self else { return }
-            self.mirror.handleUserDataChanged(updates)
-            self.notifyWatchStateChanged()
+            self?.mirror.handleUserDataChanged(updates)
         }
         remoteControl.onLibraryChanged = { [weak self] info in
             self?.mirror.handleLibraryChanged(info)

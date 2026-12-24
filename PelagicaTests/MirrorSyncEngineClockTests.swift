@@ -93,7 +93,9 @@ struct MirrorSyncEngineClockTests {
     private func makeFixture(
         clock: any Clock<Duration>,
         queue: EngineMockQueue,
-        isPlaying: @escaping @Sendable () async -> Bool = { false }
+        isPlaying: @escaping @Sendable () async -> Bool = { false },
+        onNextUpRefresh: @escaping @Sendable () async -> Void = {},
+        isSocketConnected: @escaping @Sendable () async -> Bool = { false }
     ) throws -> Fixture {
         let profileID = UUID()
         let database = try MirrorDatabase(profileID: profileID)
@@ -116,9 +118,10 @@ struct MirrorSyncEngineClockTests {
             client: client,
             userID: "user-1",
             isPlaying: isPlaying,
-            onNextUpRefresh: {},
+            onNextUpRefresh: onNextUpRefresh,
             onError: { _ in },
-            clock: clock
+            clock: clock,
+            isSocketConnected: isSocketConnected
         )
         return Fixture(engine: engine, database: database, profileID: profileID)
     }
@@ -204,6 +207,88 @@ struct MirrorSyncEngineClockTests {
         #expect(result.pagesUsed == 2)
         #expect(result.completed)
         #expect(!result.failed)
+    }
+
+    @Test func deltaOnlyReportsActualChanges() async throws {
+        let clock = TestClock()
+        let queue = EngineMockQueue()
+        let response = #"{"Items":[{"Id":"movie-1","Name":"Movie","Type":"Movie"}],"TotalRecordCount":1}"#
+        queue.enqueue(json: response)
+        queue.enqueue(json: response)
+        let refreshes = CheckCounter()
+        let fixture = try makeFixture(clock: clock, queue: queue, onNextUpRefresh: {
+            await refreshes.bump()
+        })
+        defer {
+            EngineMockURLProtocol.queue = nil
+            MirrorDatabase.removeFiles(profileID: fixture.profileID)
+        }
+        await fixture.database.setMeta("last_delta_sync", String(Date().timeIntervalSince1970))
+
+        await fixture.engine.syncDelta()
+        #expect(await refreshes.value == 1)
+        await fixture.engine.syncDelta()
+        #expect(await refreshes.value == 1)
+        #expect(queue.requests.count == 2)
+    }
+
+    @Test func connectedWarmSyncSkipsRoutinePolling() async throws {
+        let clock = TestClock()
+        let queue = EngineMockQueue()
+        let fixture = try makeFixture(clock: clock, queue: queue, isSocketConnected: { true })
+        defer {
+            EngineMockURLProtocol.queue = nil
+            MirrorDatabase.removeFiles(profileID: fixture.profileID)
+        }
+        let now = Date().timeIntervalSince1970
+        for key in [
+            "last_progress_sync", "last_views_sync", "last_delta_sync",
+            "last_reconcile_sync", "last_favorites_sync", "last_user_state_sync"
+        ] {
+            await fixture.database.setMeta(key, String(now))
+        }
+
+        let hasMore = await fixture.engine.runWarmSync(now: now)
+        #expect(!hasMore)
+        #expect(queue.requests.isEmpty)
+    }
+
+    @Test func connectedSafetyPassChecksOneLibraryAndDelta() async throws {
+        let clock = TestClock()
+        let queue = EngineMockQueue()
+        let fixture = try makeFixture(clock: clock, queue: queue, isSocketConnected: { true })
+        defer {
+            EngineMockURLProtocol.queue = nil
+            MirrorDatabase.removeFiles(profileID: fixture.profileID)
+        }
+        let views = [
+            MirrorView(
+                id: "lib-1", name: "Movies 1", collectionType: CollectionType.movies.rawValue,
+                itemType: "CollectionFolder", sortIndex: 0
+            ),
+            MirrorView(
+                id: "lib-2", name: "Movies 2", collectionType: CollectionType.movies.rawValue,
+                itemType: "CollectionFolder", sortIndex: 1
+            )
+        ]
+        _ = await fixture.database.replaceViews(views)
+        await fixture.database.setMeta("library_synced_lib-1", "1")
+        await fixture.database.setMeta("library_synced_lib-2", "1")
+        let now = Date().timeIntervalSince1970
+        for key in [
+            "last_progress_sync", "last_views_sync", "last_favorites_sync", "last_user_state_sync"
+        ] {
+            await fixture.database.setMeta(key, String(now))
+        }
+        await fixture.database.setMeta("last_delta_sync", String(now - 4_000))
+        await fixture.database.setMeta("last_reconcile_sync", String(now - 4_000))
+        queue.enqueue(json: #"{"Items":[]}"#)
+        queue.enqueue(json: #"{"Items":[],"TotalRecordCount":0}"#)
+
+        _ = await fixture.engine.runWarmSync(now: now)
+        #expect(queue.requests.count == 2)
+        let cursor = await fixture.database.meta("reconcile_cursor")
+        #expect(cursor == "1")
     }
 
     @Test func coldStartWaitsTwoSecondsBeforeFirstRequest() async throws {

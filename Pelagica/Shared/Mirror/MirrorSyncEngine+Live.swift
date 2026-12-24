@@ -16,8 +16,8 @@ extension MirrorSyncEngine {
                 limit: Self.progressLimit,
                 fields: Self.mirrorFields,
                 enableUserData: true,
-                imageTypeLimit: 1,
-                enableImageTypes: [.backdrop],
+                imageTypeLimit: 2,
+                enableImageTypes: [.backdrop, .logo],
                 includeItemTypes: [.movie, .episode],
                 enableTotalRecordCount: false
             ))).value
@@ -39,8 +39,8 @@ extension MirrorSyncEngine {
                 userID: userID,
                 limit: Self.progressLimit,
                 fields: Self.mirrorFields,
-                imageTypeLimit: 1,
-                enableImageTypes: [.backdrop],
+                imageTypeLimit: 2,
+                enableImageTypes: [.backdrop, .logo],
                 enableUserData: true,
                 enableTotalRecordCount: false
             ))).value

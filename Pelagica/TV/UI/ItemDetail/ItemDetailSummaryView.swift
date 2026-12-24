@@ -5,22 +5,37 @@
 //  The whole summary of a title, opened from the cut-off one in the hero.
 //
 
+import CoreGraphics
 import JellyfinAPI
 import SwiftUI
 
 struct DetailSummaryView: View {
     let media: BaseItemDto
     let title: String
-    let logoURL: URL?
     let secondaryLabel: String?
     let facts: DetailMediaFacts
     let client: JellyfinClient?
+    let seriesItem: BaseItemDto?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayed: DisplayedSummary?
+
+    private struct DisplayedSummary {
+        let backdrop: CGImage?
+        let logo: CGImage?
+        let colors: [Color]
+    }
 
     var body: some View {
         ZStack {
-            MediaHeroBackgroundView(item: media, client: client)
+            if let displayed {
+                MediaHeroBackgroundView(backdrop: displayed.backdrop, colors: displayed.colors)
+                    .transition(.opacity)
+            } else {
+                Color.black
+                    .ignoresSafeArea()
+            }
             Color.black.opacity(0.6)
                 .ignoresSafeArea()
 
@@ -28,7 +43,7 @@ struct DetailSummaryView: View {
                 DetailSummaryHeader(
                     media: media,
                     title: title,
-                    logoURL: logoURL,
+                    logo: displayed?.logo,
                     secondaryLabel: secondaryLabel,
                     facts: facts
                 )
@@ -42,5 +57,31 @@ struct DetailSummaryView: View {
             .padding(.vertical, LayoutSpacing.screenEdge)
         }
         .onExitCommand { dismiss() }
+        .task(id: urls.key) {
+            await loadArtwork()
+        }
+    }
+
+    private var urls: HeroArtwork.URLs {
+        HeroArtwork.urls(for: media, seriesItem: seriesItem, client: client, size: .detail)
+    }
+
+    private func loadArtwork() async {
+        let pair = await HeroArtwork.load(urls)
+        guard !Task.isCancelled else { return }
+        let colors: [Color]
+        if let backdrop = pair.backdrop {
+            colors = await ArtworkCorners.colors(of: backdrop)
+        } else {
+            colors = []
+        }
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            displayed = DisplayedSummary(
+                backdrop: pair.backdrop,
+                logo: pair.logo,
+                colors: colors
+            )
+        }
     }
 }

@@ -45,6 +45,8 @@ struct AppStateTests {
         #expect(state.watchStateVersion == initial + 1)
         state.notifyWatchStateChanged()
         #expect(state.watchStateVersion == initial + 2)
+        state.notifyFavoriteChanged()
+        #expect(state.watchStateVersion == initial + 3)
     }
 
     @Test func testResolveServerRejectsBlankInput() async {

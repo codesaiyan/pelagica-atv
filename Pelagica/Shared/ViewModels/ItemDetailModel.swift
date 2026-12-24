@@ -391,7 +391,7 @@ extension ItemDetailModel {
                 episodes[id: id]?.userData?.isFavorite = newValue
             }
             await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
-            appState?.notifyWatchStateChanged()
+            appState?.notifyFavoriteChanged()
         } catch {
             favoriteActionErrorMessage = "Couldn’t save the favorite."
         }

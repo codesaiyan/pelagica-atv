@@ -7,6 +7,69 @@ import Foundation
 import GRDB
 import JellyfinAPI
 
+private nonisolated enum MergedUserDataSQL {
+    static let update = """
+    UPDATE items SET
+        played = COALESCE(
+            (SELECT u.played FROM incoming_user_data u WHERE u.id = items.id), played
+        ),
+        playback_position_ticks = COALESCE(
+            (SELECT u.playback_position_ticks
+             FROM incoming_user_data u WHERE u.id = items.id),
+            playback_position_ticks
+        ),
+        play_count = COALESCE(
+            (SELECT u.play_count FROM incoming_user_data u WHERE u.id = items.id),
+            play_count
+        ),
+        is_favorite = COALESCE(
+            (SELECT u.is_favorite FROM incoming_user_data u WHERE u.id = items.id),
+            is_favorite
+        ),
+        unplayed_item_count = COALESCE(
+            (SELECT u.unplayed_item_count
+             FROM incoming_user_data u WHERE u.id = items.id),
+            unplayed_item_count
+        ),
+        last_played_date = COALESCE(
+            (SELECT u.last_played_date
+             FROM incoming_user_data u WHERE u.id = items.id),
+            last_played_date
+        ),
+        updated_at = ?
+    WHERE items.id IN (SELECT id FROM incoming_user_data)
+      AND (
+        items.played IS NOT COALESCE(
+            (SELECT u.played FROM incoming_user_data u WHERE u.id = items.id), items.played
+        )
+        OR items.playback_position_ticks IS NOT COALESCE(
+            (SELECT u.playback_position_ticks
+             FROM incoming_user_data u WHERE u.id = items.id),
+            items.playback_position_ticks
+        )
+        OR items.play_count IS NOT COALESCE(
+            (SELECT u.play_count FROM incoming_user_data u WHERE u.id = items.id),
+            items.play_count
+        )
+        OR items.is_favorite IS NOT COALESCE(
+            (SELECT u.is_favorite FROM incoming_user_data u WHERE u.id = items.id),
+            items.is_favorite
+        )
+        OR items.unplayed_item_count IS NOT COALESCE(
+            (SELECT u.unplayed_item_count
+             FROM incoming_user_data u WHERE u.id = items.id),
+            items.unplayed_item_count
+        )
+        OR items.last_played_date IS NOT COALESCE(
+            (SELECT u.last_played_date
+             FROM incoming_user_data u WHERE u.id = items.id),
+            items.last_played_date
+        )
+      )
+    RETURNING id
+    """
+}
+
 nonisolated enum AcceptedUserStateEntry: Sendable {
     case update(id: String, before: MirrorUserDataColumns, after: MirrorUserDataColumns)
     case insert(MirrorItemRecord)
@@ -27,10 +90,12 @@ nonisolated func acceptedUserStateRecords(
         if let state = existing[id] {
             if state.updatedAt >= request.sinceMillis { continue }
             guard let dto = candidates.firstDTO[id] else { continue }
+            let after = MirrorUserDataColumns(dto: dto)
+            guard state.columns != after else { continue }
             entries.append(.update(
                 id: id,
                 before: state.columns,
-                after: MirrorUserDataColumns(dto: dto)
+                after: after
             ))
         } else {
             guard let dto = candidates.insertDTO[id] else { continue }
@@ -158,11 +223,21 @@ extension MirrorDatabase {
     /// Patches user data from a WebSocket `UserDataChanged` message without touching DTO blobs.
     func applyUserData(_ updates: [UserItemDataDto]) async -> [String] {
         guard !updates.isEmpty else { return [] }
-        let merged = Self.mergeUserDataUpdates(updates)
+        var merged = Self.mergeUserDataUpdates(updates)
+        let now = Date()
+        pendingLocalWrites = pendingLocalWrites.filter { $0.value > now }
+        if !pendingLocalWrites.isEmpty {
+            let pending = Set(pendingLocalWrites.keys)
+            merged = MergedUserData(
+                order: merged.order.filter { !pending.contains($0) },
+                patches: merged.patches.filter { !pending.contains($0.key) }
+            )
+        }
         guard !merged.order.isEmpty else { return [] }
+        let updatesToWrite = merged
         let nowMillis = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
         let result = await writeResult { database -> [String] in
-            try Self.writeMergedUserData(merged, nowMillis: nowMillis, in: database)
+            try Self.writeMergedUserData(updatesToWrite, nowMillis: nowMillis, in: database)
         }
         let touched = result ?? []
         if !touched.isEmpty { emit(.continueWatching) }
@@ -247,38 +322,7 @@ extension MirrorDatabase {
     ) throws -> Set<String> {
         let rows = try Row.fetchAll(
             database,
-            sql: """
-                UPDATE items SET
-                    played = COALESCE(
-                        (SELECT u.played FROM incoming_user_data u WHERE u.id = items.id), played
-                    ),
-                    playback_position_ticks = COALESCE(
-                        (SELECT u.playback_position_ticks
-                         FROM incoming_user_data u WHERE u.id = items.id),
-                        playback_position_ticks
-                    ),
-                    play_count = COALESCE(
-                        (SELECT u.play_count FROM incoming_user_data u WHERE u.id = items.id),
-                        play_count
-                    ),
-                    is_favorite = COALESCE(
-                        (SELECT u.is_favorite FROM incoming_user_data u WHERE u.id = items.id),
-                        is_favorite
-                    ),
-                    unplayed_item_count = COALESCE(
-                        (SELECT u.unplayed_item_count
-                         FROM incoming_user_data u WHERE u.id = items.id),
-                        unplayed_item_count
-                    ),
-                    last_played_date = COALESCE(
-                        (SELECT u.last_played_date
-                         FROM incoming_user_data u WHERE u.id = items.id),
-                        last_played_date
-                    ),
-                    updated_at = ?
-                WHERE id IN (SELECT id FROM incoming_user_data)
-                RETURNING id
-                """,
+            sql: MergedUserDataSQL.update,
             arguments: [nowMillis]
         )
         var touchedIDs = Set<String>()

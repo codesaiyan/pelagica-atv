@@ -20,6 +20,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
     let client: JellyfinClient
     let userID: String
     let isPlaying: @Sendable () async -> Bool
+    let isSocketConnected: @Sendable () async -> Bool
     let onNextUpRefresh: @Sendable () async -> Void
     let onError: @Sendable (String) async -> Void
     let clock: any Clock<Duration>
@@ -31,15 +32,17 @@ nonisolated final class MirrorSyncEngine: Sendable {
     static let coldPagesPerSlice = 2
     static let coldPagePause = Duration.milliseconds(250)
     static let deltaCooldown: TimeInterval = 900
+    static let connectedDeltaCooldown: TimeInterval = 3600
     static let progressCooldown: TimeInterval = 900
     static let progressLimit = 20
     static let viewsCooldown: TimeInterval = 300
     static let reconcileCooldown: TimeInterval = 900
+    static let connectedReconcileCooldown: TimeInterval = 3600
     static let favoritesCooldown: TimeInterval = 600
     static let userStateCooldown: TimeInterval = 900
 
     static let mirrorFields: [ItemFields] = [
-        .overview, .originalTitle, .parentID, .sortName, .genres, .dateCreated, .people
+        .overview, .originalTitle, .parentID, .sortName, .genres, .taglines, .dateCreated, .people
     ]
 
     static let mirrorImageTypes: [ImageType] = [.primary, .backdrop, .thumb, .logo]
@@ -51,12 +54,14 @@ nonisolated final class MirrorSyncEngine: Sendable {
         isPlaying: @escaping @Sendable () async -> Bool,
         onNextUpRefresh: @escaping @Sendable () async -> Void,
         onError: @escaping @Sendable (String) async -> Void,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        isSocketConnected: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.database = database
         self.client = client
         self.userID = userID
         self.isPlaying = isPlaying
+        self.isSocketConnected = isSocketConnected
         self.onNextUpRefresh = onNextUpRefresh
         self.onError = onError
         self.clock = clock
@@ -84,64 +89,14 @@ extension MirrorSyncEngine {
         return await runColdSlice(views: views, now: now)
     }
 
-    func runWarmSync(now: TimeInterval) async -> Bool {
-        if !(await recent("last_progress_sync", within: Self.progressCooldown, now: now)) {
-            await syncProgress()
-        }
-        var views = await loadViewsForSync(now: now)
-        if views == nil {
-            views = await database.views()
-        }
-        if !(await recent("last_delta_sync", within: Self.deltaCooldown, now: now)) {
-            await syncDelta()
-        }
-        guard await reconcileLibrariesIfNeeded(views ?? [], now: now) else { return false }
-        if !(await recent("last_favorites_sync", within: Self.favoritesCooldown, now: now)) {
-            await syncFavorites()
-        }
-        if !(await recent("last_user_state_sync", within: Self.userStateCooldown, now: now)) {
-            await refreshUserState()
-        }
-        await database.ensureDeferredIndexes()
-        return false
-    }
-
-    func reconcileLibrariesIfNeeded(_ views: [MirrorView], now: TimeInterval) async -> Bool {
-        if await recent("last_reconcile_sync", within: Self.reconcileCooldown, now: now) {
-            return true
-        }
-        for view in views where view.isSupportedLibrary {
-            guard !Task.isCancelled, await waitWhilePlaying() else { return false }
-            let matched = await reconcileLibrary(view: view)
-            if matched { continue }
-            if await database.meta("library_home_ready_\(view.id)") == nil {
-                _ = await syncHomeQuick(view: view)
-            }
-            let synced = await syncLibrary(view: view)
-            if synced && view.collection == .boxsets {
-                await syncBoxSetsMembership(viewID: view.id)
-            }
-        }
-        await database.setMeta("last_reconcile_sync", String(Date().timeIntervalSince1970))
-        return true
-    }
-
-    func loadViewsForSync(now: TimeInterval) async -> [MirrorView]? {
-        if await recent("last_views_sync", within: Self.viewsCooldown, now: now) {
-            return await database.views()
-        }
-        guard let fetched = await fetchViews() else { return nil }
-        let changed = await database.replaceViews(fetched)
-        await database.setMeta("last_views_sync", String(now))
-        if changed {
-            await database.clearMeta("last_reconcile_sync")
-        }
-        return fetched
-    }
-
-    func recent(_ key: String, within interval: TimeInterval, now: TimeInterval) async -> Bool {
-        guard let raw = await database.meta(key), let stamp = Double(raw) else { return false }
-        return now - stamp < interval
+    func shouldSyncWarm(
+        _ key: String,
+        connected: Bool,
+        interval: TimeInterval,
+        now: TimeInterval
+    ) async -> Bool {
+        if connected { return await database.meta(key) == nil }
+        return !(await recent(key, within: interval, now: now))
     }
 
     /// Runs one small cold-start slice: Home rows first, then throttled library pages.

@@ -8,8 +8,6 @@
 
 import IdentifiedCollections
 import JellyfinAPI
-import Nuke
-import NukeUI
 import SwiftUI
 
 struct HomeRowsView: View {
@@ -18,8 +16,6 @@ struct HomeRowsView: View {
     @Environment(HomeFocusModel.self) private var focusModel
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusPrefetcher = ImagePrefetcher(destination: .memoryCache, maxConcurrentRequestCount: 8)
-    @State private var focusPrefetchedRequests: [String: ImageRequest] = [:]
     @FocusState private var focusedCard: HomeCardFocus?
     @FocusState private var guardFocusedRow: String?
     @State private var lastFocusedCard: HomeCardFocus?
@@ -68,18 +64,8 @@ struct HomeRowsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
             screenOrigin = $0
         }
-        .task(id: rows.map(\.id)) {
-            focusPrefetcher.isPaused = appState.remoteControl.isPlaying
-            prefetchFirstRowArtwork()
-        }
         .task(id: focusedCard) {
             await updateGuardRelease()
-        }
-        .onChange(of: appState.remoteControl.isPlaying) { _, isPlaying in
-            focusPrefetcher.isPaused = isPlaying
-        }
-        .onDisappear {
-            focusPrefetcher.stopPrefetching()
         }
     }
 
@@ -173,7 +159,6 @@ struct HomeRowsView: View {
             }
             return
         }
-        prefetchHeroNeighborhood(around: newCard)
         guard let previous = lastFocusedCard else {
             lastFocusedCard = newCard
             scrollToRow(newCard.rowID)
@@ -197,7 +182,6 @@ struct HomeRowsView: View {
         lastFocusedCard = target
         if target != newCard {
             focusedCard = target
-            prefetchHeroNeighborhood(around: target)
         }
         scrollToRow(target.rowID)
     }
@@ -234,6 +218,7 @@ struct HomeRowsView: View {
 
     private func handleFocus(_ item: BaseItemDto) {
         focusModel.focus(item)
+        HeroArtwork.warm(for: item, client: appState.client, size: .home)
     }
 
     /// The last card needs this extra trailing room in its focus frame so its
@@ -324,76 +309,5 @@ extension HomeRowsView {
             spacing: railSpacing,
             guardWidth: LayoutSpacing.hairline
         )
-    }
-}
-
-// MARK: - Hero artwork prefetch
-
-extension HomeRowsView {
-    private func prefetchFirstRowArtwork() {
-        guard let row = rows.first else { return }
-        prefetchHeroArtwork(for: Array(rowItems(row).prefix(3)))
-    }
-
-    /// Prefetches the focused card, its nearest horizontal neighbors, and the
-    /// nearest card in the rows above and below so hero artwork is ready.
-    private func prefetchHeroNeighborhood(around card: HomeCardFocus) {
-        guard let row = rows[id: card.rowID] else { return }
-        let items = rowItems(row)
-        guard !items.isEmpty else { return }
-        let center = min(max(card.index, 0), items.count - 1)
-        var indices = [center]
-        for offset in 1...2 {
-            if center + offset < items.count { indices.append(center + offset) }
-            if center - offset >= 0 { indices.append(center - offset) }
-        }
-        var prefetchedItems = indices.map { items[$0] }
-        if let rowIndex = rows.index(id: card.rowID) {
-            for neighborIndex in [rowIndex - 1, rowIndex + 1] where rows.indices.contains(neighborIndex) {
-                let neighborRow = rows[neighborIndex]
-                let neighborItems = rowItems(neighborRow)
-                guard !neighborItems.isEmpty else { continue }
-                let target = nearestCard(
-                    in: neighborRow.id,
-                    count: neighborItems.count,
-                    to: cardCenters.center(for: card),
-                    fallbackIndex: card.index
-                )
-                if neighborItems.indices.contains(target.index) {
-                    prefetchedItems.append(neighborItems[target.index])
-                }
-            }
-        }
-        prefetchHeroArtwork(for: prefetchedItems)
-    }
-
-    private func rowItems(_ row: HomeRow) -> [BaseItemDto] {
-        switch row.kind {
-        case .poster:
-            Array(row.items.prefix(rowDisplayLimit))
-        case .continueStyle:
-            Array(row.items)
-        }
-    }
-
-    private func prefetchHeroArtwork(for items: [BaseItemDto]) {
-        let requests = HomeHeroArtwork.prefetchRequests(for: items, client: appState.client)
-        var next: [String: ImageRequest] = [:]
-        var added: [ImageRequest] = []
-        for request in requests {
-            guard let key = request.url?.absoluteString, next[key] == nil else { continue }
-            next[key] = request
-            if focusPrefetchedRequests[key] == nil {
-                added.append(request)
-            }
-        }
-        let stale = focusPrefetchedRequests.filter { next[$0.key] == nil }.map(\.value)
-        if !stale.isEmpty {
-            focusPrefetcher.stopPrefetching(with: stale)
-        }
-        focusPrefetchedRequests = next
-        guard !added.isEmpty else { return }
-        focusPrefetcher.priority = .high
-        focusPrefetcher.startPrefetching(with: added)
     }
 }
