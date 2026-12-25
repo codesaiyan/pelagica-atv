@@ -33,7 +33,7 @@ struct DetailSummaryView: View {
                 MediaHeroBackgroundView(backdrop: displayed.backdrop, colors: displayed.colors)
                     .transition(.opacity)
             } else {
-                Color.black
+                HomeBackdropView(backdrop: nil, isLoading: true)
                     .ignoresSafeArea()
             }
             Color.black.opacity(0.6)

@@ -9,11 +9,11 @@ import SwiftUI
 
 struct PosterSkeletonCard: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous)
-            .fill(Color.white.opacity(0.06))
+        SkeletonView()
             .frame(
                 width: PelagicaTheme.posterWidth,
                 height: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
             )
+            .clipShape(RoundedRectangle(cornerRadius: PelagicaTheme.cardCornerRadius, style: .continuous))
     }
 }

@@ -58,12 +58,15 @@ struct ItemDetailBody: View {
             let hasSecondPage = showsEpisodes || !model.cast.isEmpty || !model.similarItems.isEmpty
 
             ZStack(alignment: .topLeading) {
-                HomeBackdropView(backdrop: displayedHero?.backdrop)
+                HomeBackdropView(backdrop: displayedHero?.backdrop, isLoading: displayedHero == nil)
                     .frame(width: screenWidth, height: screenHeight)
                     .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
-                HomeHeroScrim()
-                    .frame(width: screenWidth, height: screenHeight)
-                    .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+                if displayedHero != nil {
+                    HomeHeroScrim()
+                        .transition(.opacity)
+                        .frame(width: screenWidth, height: screenHeight)
+                        .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+                }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: LayoutSpacing.large) {

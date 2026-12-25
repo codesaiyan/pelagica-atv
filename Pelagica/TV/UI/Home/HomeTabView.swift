@@ -46,9 +46,10 @@ struct HomeTabView: View {
             ? HomeShowcaseNavigation.nextSlide(in: slides, after: currentIndex)
             : nil
         let browsingItem = browsingItem(in: rows)
+        let isLoadingHome = model.isLoadingConfig || (rows.isEmpty && model.slots.contains { $0.isLoading })
         let heroAutoAdvanceKey = autoAdvanceKey(slides: slides, currentSlide: currentSlide)
         let stage = HomeStageVisibility.contentStage(
-            isLoadingConfig: model.isLoadingConfig,
+            isLoadingConfig: isLoadingHome,
             hasRows: !rows.isEmpty,
             hasSlides: !slides.isEmpty,
             hasCurrentSlide: currentSlide != nil,
@@ -60,9 +61,7 @@ struct HomeTabView: View {
 
                 switch stage {
                 case .loading:
-                    ProgressView()
-                        .tint(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    HomeLoadingView()
                 case .rows:
                     HomeRowsView(
                         rows: rows,

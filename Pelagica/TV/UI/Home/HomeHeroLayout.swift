@@ -65,13 +65,14 @@ struct HomeHeroLayout: View {
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
 
             ZStack(alignment: .topLeading) {
-                if let shown {
-                    HomeBackdropView(backdrop: shown.backdrop)
-                        .id(shown.artworkKey)
-                        .transition(.opacity)
-                        .frame(width: screenWidth, height: screenHeight)
-                        .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+                HomeBackdropView(backdrop: shown?.backdrop, isLoading: shown == nil)
+                    .id(shown?.artworkKey ?? "hero-loading")
+                    .transition(.opacity)
+                    .frame(width: screenWidth, height: screenHeight)
+                    .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+                if shown != nil {
                     HomeHeroScrim()
+                        .transition(.opacity)
                         .frame(width: screenWidth, height: screenHeight)
                         .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                 }

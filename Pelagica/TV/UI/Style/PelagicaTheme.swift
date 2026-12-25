@@ -122,6 +122,11 @@ enum PelagicaTheme {
     static let cardFocusRingMidGlowRadius: CGFloat = 8
     static let cardFocusRingMidGlowOpacity: Double = 0.65
 
+    // MARK: - Skeleton
+
+    /// Green highlight that sweeps across loading placeholders.
+    static let skeletonShimmer = Color(red: 0.19, green: 0.78, blue: 0.35)
+
     // MARK: - Watched badge
 
     static let watchedBadgeSize: CGFloat = 36

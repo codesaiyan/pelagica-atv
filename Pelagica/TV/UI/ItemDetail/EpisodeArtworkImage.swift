@@ -23,8 +23,10 @@ struct EpisodeArtworkImage: View {
                 LazyImage(request: request) { state in
                     if let image = state.image {
                         image.resizable().scaledToFill()
-                    } else {
+                    } else if state.error != nil {
                         Color.clear
+                    } else {
+                        SkeletonView()
                     }
                 }
             } else {
