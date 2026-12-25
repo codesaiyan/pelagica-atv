@@ -4,7 +4,7 @@ Date: 2026-12-23
 Source: `aiometadata` repository, `addon/lib/jellyfin/` (main router `index.ts`, 5,335 lines)
 Spec: `jellyfin-openapi-stable.json` (Jellyfin API 12.4.0)
 Scope: Every route the AIOMetadata Jellyfin-compatible server exposes, the logic behind it, and how Pelagica calls it.
-Status: audit and documentation only. No app code changed.
+Status: route reference and audit. The app uses AIOMetadata routes through `Paths+AIOMetadata.swift`; the call audit below describes the call sites before that migration and the follow-up network-load reductions.
 
 Pelagica targets the AIOMetadata Jellyfin server. Prefer these endpoints when they help the app. Standard Jellyfin servers are not a target. Use an AIOMetadata route in place of a standard route wherever one exists.
 
@@ -55,7 +55,7 @@ Auth note: the web routes and user avatar image routes are public. Most other Je
 
 `JellyfinClient.send` accepts any Get `Request`. The SDK's `Paths` helpers are typed `Request` builders. A custom helper adds an AIOMetadata route and keeps the typed query.
 
-The app already does this in `Pelagica/Shared/ViewModels/ItemDetailModel+Tracks.swift`:
+The app does this in `Pelagica/Shared/Services/Paths+AIOMetadata.swift`:
 
 ```swift
 nonisolated extension Paths {
@@ -69,11 +69,11 @@ Add AIOMetadata helpers in one file, `Paths+AIOMetadata.swift`. Example:
 
 ```swift
 nonisolated extension Paths {
-    static func items(userID: String, parameters: GetItemsParameters? = nil) -> Request<BaseItemDtoQueryResult> {
+    static func userItems(userID: String, parameters: GetItemsParameters? = nil) -> Request<BaseItemDtoQueryResult> {
         Request(path: "/Users/\(userID)/Items", method: "GET", query: parameters?.asQuery, id: "GetItemsByUser")
     }
 
-    static func item(itemID: String, userID: String) -> Request<BaseItemDto> {
+    static func userItem(itemID: String, userID: String) -> Request<BaseItemDto> {
         Request(path: "/Users/\(userID)/Items/\(itemID)", method: "GET", id: "GetItemByUser")
     }
 }
@@ -420,6 +420,8 @@ These exist so stock clients probing them stay quiet. Unknown paths never get a 
 ## Pelagica call audit
 
 Method: Static read of every `Paths.*` call and the JellyfinSDK 3.4.0 checkout. No request was sent to a server.
+
+Follow-up implemented in the working tree: the watched-state refresh uses a one-item played probe (`Limit=1`, no images) to compare the total count and newest played date before paging history. Drift checks request only `userData` (no fields, no images). The resume sweep uses the app's 20-item progress limit, Home quick sync requests 11 rows and See All seeds them before requesting `StartIndex=11&Limit=37` when the full mirror walk is not ready, mirror sync pages request 48 rows to match the grid batch size and stay under AIOMetadata's default `JELLYFIN_LIST_PAGE_MAX` catalog cap, mirror image types dropped unused `.thumb`, and trickplay loads only when scrub preview uses server trickplay.
 
 ### Endpoint map
 

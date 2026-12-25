@@ -239,7 +239,7 @@ enum HeroArtwork {
             return local
         }
         guard let fetched = try? await client.send(
-            Paths.getItem(itemID: seriesID, userID: userID)
+            Paths.userItem(itemID: seriesID, userID: userID)
         ).value, !Task.isCancelled else { return nil }
         HeroSeriesCache.store(fetched, for: key)
         await mirror?.enrichItem(fetched)

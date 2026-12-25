@@ -15,8 +15,8 @@ extension ItemDetailModel {
 
     /// Only the user's data changed, so ask for that small object, not the whole item.
     func refreshUserData() async {
-        guard let client, let id = item.id else { return }
-        let request = Paths.getItemUserData(itemID: id, userID: userID)
+        guard let client, let id = item.id, let userID else { return }
+        let request = Paths.userItemData(itemID: id, userID: userID)
         guard let userData = try? await client.send(request).value else { return }
         item.userData = userData
         isFavorite = userData.isFavorite ?? isFavorite
@@ -42,9 +42,9 @@ extension ItemDetailModel {
             item = cached
             isFavorite = cached.userData?.isFavorite ?? false
         }
-        guard let client else { return }
+        guard let client, let userID else { return }
         do {
-            let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
+            let full = try await client.send(Paths.userItem(itemID: id, userID: userID)).value
             item = full
             isFavorite = full.userData?.isFavorite ?? false
             if let identity = shelfIdentity, !appliedLocal {
@@ -258,7 +258,7 @@ extension ItemDetailModel {
             lastBoxSetPageWasFull = page.hasMore
             return
         }
-        guard let client else { return }
+        guard let client, let userID else { return }
         do {
             var parameters = Paths.GetItemsParameters(
                 userID: userID,
@@ -270,7 +270,7 @@ extension ItemDetailModel {
             parameters.enableTotalRecordCount = false
             parameters.imageTypeLimit = 1
             parameters.enableImageTypes = [.primary]
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             let page = result.items ?? []
             appendBoxSetPage(page)
             lastBoxSetPageWasFull = page.count >= Self.boxSetPageSize

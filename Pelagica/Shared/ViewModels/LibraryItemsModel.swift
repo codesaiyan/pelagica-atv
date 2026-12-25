@@ -108,6 +108,8 @@ final class LibraryItemsModel {
             }
         }
         guard generation == loadGeneration else { return }
+        if await seedHomeQuickIfNeeded(generation: generation) { return }
+        guard generation == loadGeneration else { return }
         // The page from the last visit draws at once; the server answer replaces it below.
         if !force, let cached = await cachedPage() {
             guard generation == loadGeneration else { return }
@@ -116,15 +118,6 @@ final class LibraryItemsModel {
         }
         guard generation == loadGeneration else { return }
         await loadMore(generation: generation)
-    }
-
-    /// Cancels the current load. Called when the query changes or the view goes away.
-    func cancelLoading() {
-        loadGeneration += 1
-        loadTask?.cancel()
-        loadTask = nil
-        isLoadingMore = false
-        artworkPrefetcher.stopPrefetching()
     }
 
     nonisolated private struct CachedPage: Codable {
@@ -176,12 +169,12 @@ final class LibraryItemsModel {
         }
     }
 
-    private func loadMore(generation: Int) async {
+    private func loadMore(generation: Int, limit: Int? = nil) async {
         let requestedQueryKey = queryKey
-        defer {
-            if generation == loadGeneration { isLoadingMore = false }
-        }
-        guard generation == loadGeneration, let client = appState?.client else { return }
+        let requestLimit = limit ?? batchSize
+        defer { if generation == loadGeneration { isLoadingMore = false } }
+        guard generation == loadGeneration, let client = appState?.client,
+              let userID = appState?.currentUser?.id else { return }
         if usesMirror {
             await loadMoreFromMirror(
                 client: client,
@@ -193,8 +186,8 @@ final class LibraryItemsModel {
         guard var parameters = LibraryItemsPolicy.requestParameters(
             for: .init(query: query, watchFilter: watchFilter, locationTypes: locationTypes),
             startIndex: items.count,
-            userID: appState?.currentUser?.id,
-            limit: batchSize
+            userID: userID,
+            limit: requestLimit
         ) else { return }
         do {
             guard try await applyWatchFilter(
@@ -203,9 +196,15 @@ final class LibraryItemsModel {
                 requestedQueryKey: requestedQueryKey,
                 generation: generation
             ) else { return }
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             guard generation == loadGeneration, requestedQueryKey == queryKey else { return }
-            applyPage(result, startIndex: parameters.startIndex, queryKey: requestedQueryKey, client: client)
+            applyPage(
+                result,
+                startIndex: parameters.startIndex,
+                queryKey: requestedQueryKey,
+                client: client,
+                pageLimit: requestLimit
+            )
         } catch {
             guard generation == loadGeneration else { return }
             handleLoadError(error)
@@ -273,7 +272,8 @@ final class LibraryItemsModel {
         _ result: BaseItemDtoQueryResult,
         startIndex: Int?,
         queryKey requestedQueryKey: String,
-        client: JellyfinClient
+        client: JellyfinClient,
+        pageLimit: Int
     ) {
         let page = result.items ?? []
         items.append(validItems: page)
@@ -281,7 +281,7 @@ final class LibraryItemsModel {
             items: items,
             pageCount: page.count,
             totalRecordCount: result.totalRecordCount,
-            batchSize: batchSize
+            batchSize: pageLimit
         )
         lastPageWasFull = outcome.lastPageWasFull
         loadedQueryKey = requestedQueryKey
@@ -290,13 +290,6 @@ final class LibraryItemsModel {
             savePage()
             warmFirstScreen(client: client)
         }
-    }
-
-    private func handleLoadError(_ error: Error) {
-        guard !Task.isCancelled else { return }
-        if error is CancellationError { return }
-        if let urlError = error as? URLError, urlError.code == .cancelled { return }
-        errorMessage = Strings.Library.loadItemsError
     }
 
     /// The grid opens on the first cards, so their artwork is worth fetching at once. Card width
@@ -310,6 +303,43 @@ extension LibraryItemsModel {
     /// Pauses prefetching while the player is open so playback gets the network and CPU.
     func setPlayerActive(_ isPlaying: Bool) {
         artworkPrefetcher.isPaused = isPlaying
+    }
+
+    private func handleLoadError(_ error: Error) {
+        guard !Task.isCancelled else { return }
+        if error is CancellationError { return }
+        if let urlError = error as? URLError, urlError.code == .cancelled { return }
+        errorMessage = Strings.Library.loadItemsError
+    }
+
+    /// Cancels the current load. Called when the query changes or the view goes away.
+    func cancelLoading() {
+        loadGeneration += 1
+        loadTask?.cancel()
+        loadTask = nil
+        isLoadingMore = false
+        artworkPrefetcher.stopPrefetching()
+    }
+
+    /// Reuses Home's 11 quick items until the full mirror walk has the library.
+    private func seedHomeQuickIfNeeded(generation: Int) async -> Bool {
+        guard generation == loadGeneration,
+              watchFilter == .all,
+              locationTypes == nil,
+              case .library(let id, let collectionType) = query,
+              let id,
+              let collectionType,
+              collectionType == .movies || collectionType == .tvshows,
+              let database = appState?.mirror.database else { return false }
+        guard let quick = await database.homeQuickItems(
+            libraryID: id,
+            collectionType: collectionType.rawValue
+        ), quick.count == MirrorSyncEngine.homeQuickLimit,
+              generation == loadGeneration else { return false }
+        items = IdentifiedArray(validItems: quick)
+        warmFirstScreen(client: appState?.client)
+        await loadMore(generation: generation, limit: batchSize - quick.count)
+        return true
     }
 
     private func applyLocalPage(
@@ -352,8 +382,8 @@ extension LibraryItemsModel {
     /// Series with a resumable episode. Only the episode ids are needed, so the request
     /// skips images, user data and the total count.
     private func fetchInProgressSeriesIDs(client: JellyfinClient) async throws -> [String] {
-        guard case .library(let id, _) = query else { return [] }
-        var parameters = Paths.GetItemsParameters(userID: appState?.currentUser?.id)
+        guard case .library(let id, _) = query, let userID = appState?.currentUser?.id else { return [] }
+        var parameters = Paths.GetItemsParameters(userID: userID)
         parameters.isRecursive = true
         parameters.includeItemTypes = [.episode]
         parameters.filters = [.isResumable]
@@ -361,7 +391,7 @@ extension LibraryItemsModel {
         parameters.enableImages = false
         parameters.enableTotalRecordCount = false
         parameters.parentID = id
-        let items = try await client.send(Paths.getItems(parameters: parameters)).value.items ?? []
+        let items = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value.items ?? []
         return Array(Set(items.compactMap(\.seriesID)))
     }
 }

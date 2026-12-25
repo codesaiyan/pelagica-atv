@@ -10,15 +10,15 @@ import os
 private let log = Logger(subsystem: "app.pelagica.atv.Pelagica", category: "items")
 
 enum ItemActions {
-    static func setFavorite(_ isFavorite: Bool, itemID: String, client: JellyfinClient, userID: String?) async throws {
+    static func setFavorite(_ isFavorite: Bool, itemID: String, client: JellyfinClient, userID: String) async throws {
         do {
             _ = try await client.send(isFavorite
-                ? Paths.markFavoriteItem(itemID: itemID, userID: userID)
-                : Paths.unmarkFavoriteItem(itemID: itemID, userID: userID)
+                ? Paths.markUserFavorite(itemID: itemID, userID: userID)
+                : Paths.unmarkUserFavorite(itemID: itemID, userID: userID)
             )
         } catch {
             let message = "setFavorite item=\(itemID) "
-                + "user=\(userID ?? "nil") "
+                + "user=\(userID) "
                 + "error=\(String(describing: error))"
             log.error("\(message, privacy: .public)")
             throw error
@@ -29,11 +29,11 @@ enum ItemActions {
         _ isPlayed: Bool,
         itemID: String,
         client: JellyfinClient,
-        userID: String?
+        userID: String
     ) async throws -> UserItemDataDto {
         try await client.send(isPlayed
-            ? Paths.markPlayedItem(itemID: itemID, userID: userID)
-            : Paths.markUnplayedItem(itemID: itemID, userID: userID)
+            ? Paths.markUserPlayed(itemID: itemID, userID: userID)
+            : Paths.unmarkUserPlayed(itemID: itemID, userID: userID)
         ).value
     }
 

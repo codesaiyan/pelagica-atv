@@ -129,6 +129,21 @@ struct TrickplayScrubSourceTests {
         #expect(!PlaybackSession.shouldUseServerTrickplay(preferServer: false, tileSet: nil))
     }
 
+    @Test func fetchOnlyWhenScrubUsesMissingServerTrickplay() {
+        #expect(PlaybackSession.shouldFetchTrickplay(
+            showScrubPreview: true, preferServer: true, hasTrickplay: false
+        ))
+        #expect(!PlaybackSession.shouldFetchTrickplay(
+            showScrubPreview: false, preferServer: true, hasTrickplay: false
+        ))
+        #expect(!PlaybackSession.shouldFetchTrickplay(
+            showScrubPreview: true, preferServer: false, hasTrickplay: false
+        ))
+        #expect(!PlaybackSession.shouldFetchTrickplay(
+            showScrubPreview: true, preferServer: true, hasTrickplay: true
+        ))
+    }
+
     @Test func tileURLUsesBothTokenNames() throws {
         let base = try #require(URL(string: "https://jf.example/jellyfin"))
         let client = JellyfinClient(

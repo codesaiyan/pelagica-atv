@@ -37,6 +37,35 @@ extension MirrorDatabase {
         }, fallback: nil)
     }
 
+    /// First Home quick rows for a library whose full walk has not finished yet.
+    func homeQuickItems(libraryID: String, collectionType: String) async -> [BaseItemDto]? {
+        await read({ database -> [BaseItemDto]? in
+            guard try MirrorSQL.meta("library_home_ready_\(libraryID)", in: database) != nil,
+                  try MirrorSQL.meta("library_synced_\(libraryID)", in: database) == nil,
+                  let view = try MirrorSQL.views(in: database).first(where: { $0.id == libraryID }),
+                  let collection = view.collection,
+                  collection.rawValue == collectionType,
+                  view.isSupportedLibrary else { return nil }
+            let types = MirrorSQL.itemTypes(for: collection)
+            let marks = types.map { _ in "?" }.joined(separator: ", ")
+            var bindings: [(any DatabaseValueConvertible)?] = [libraryID]
+            for type in types {
+                bindings.append(type)
+            }
+            bindings.append(MirrorSyncEngine.homeQuickLimit)
+            let items = try MirrorSQL.queryItemSQL(
+                database,
+                """
+                \(MirrorSQL.itemSelect)
+                WHERE library_id = ? AND item_type IN (\(marks))
+                ORDER BY date_created DESC, id ASC LIMIT ?
+                """,
+                StatementArguments(bindings)
+            )
+            return items.isEmpty ? nil : items
+        }, fallback: nil)
+    }
+
     private static func homeLibraryRow(
         for view: MirrorView,
         hiddenLibraryIDs: Set<String>,

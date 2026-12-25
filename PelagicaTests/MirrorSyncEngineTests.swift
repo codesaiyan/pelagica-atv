@@ -104,6 +104,25 @@ struct MirrorSyncEngineTests {
         #expect(movieComplete)
     }
 
+    @Test func testPlayedStateMatchesCountAndLatestPlayedDate() {
+        let date = Date(timeIntervalSince1970: 1_000)
+        #expect(MirrorSyncEngine.playedStateMatches(
+            localCount: 2, localLatestPlayed: 1_000, serverCount: 2, serverLatestPlayed: date
+        ))
+        #expect(!MirrorSyncEngine.playedStateMatches(
+            localCount: 2, localLatestPlayed: 1_000, serverCount: 3, serverLatestPlayed: date
+        ))
+        #expect(!MirrorSyncEngine.playedStateMatches(
+            localCount: 2, localLatestPlayed: 999, serverCount: 2, serverLatestPlayed: date
+        ))
+        #expect(MirrorSyncEngine.playedStateMatches(
+            localCount: 0, localLatestPlayed: nil, serverCount: 0, serverLatestPlayed: nil
+        ))
+        #expect(!MirrorSyncEngine.playedStateMatches(
+            localCount: 0, localLatestPlayed: nil, serverCount: 0, serverLatestPlayed: date
+        ))
+    }
+
     @Test func testSliceParametersUseColdPageSizeAndCursor() async throws {
         let fixture = try makeFixture()
         defer { MirrorDatabase.removeFiles(profileID: fixture.profileID) }

@@ -15,7 +15,7 @@ extension AppState {
 
     func profileImageURL(for profile: Profile) -> URL? {
         guard let tag = profile.imageTag else { return nil }
-        let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(userID: profile.userID, tag: tag))
+        let request = Paths.userPrimaryImage(userID: profile.userID, tag: tag)
         return makeClient(url: profile.serverURL).url(with: request)
     }
 
@@ -55,7 +55,7 @@ extension AppState {
     /// Refreshes the user object without blocking startup or restarting the mirror.
     func refreshUserDetails(for profile: Profile, client restoredClient: JellyfinClient) async {
         do {
-            let user = try await restoredClient.send(Paths.getCurrentUser).value
+            let user = try await restoredClient.send(Paths.user(userID: profile.userID)).value
             guard activeProfile?.id == profile.id else { return }
             currentUser = user
             var updated = profile

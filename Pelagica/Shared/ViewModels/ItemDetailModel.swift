@@ -318,7 +318,7 @@ extension ItemDetailModel {
     }
 
     func setPlayed(_ target: BaseItemDto, played: Bool) async {
-        guard let client, let id = target.id, !updatingPlayedIDs.contains(id) else { return }
+        guard let client, let id = target.id, let userID, !updatingPlayedIDs.contains(id) else { return }
         updatingPlayedIDs.insert(id)
         watchActionErrorMessage = nil
         defer { updatingPlayedIDs.remove(id) }
@@ -375,7 +375,7 @@ extension ItemDetailModel {
     }
 
     func toggleFavorite(for target: BaseItemDto) async {
-        guard let client, let id = target.id, !updatingFavoriteIDs.contains(id) else { return }
+        guard let client, let id = target.id, let userID, !updatingFavoriteIDs.contains(id) else { return }
         updatingFavoriteIDs.insert(id)
         favoriteActionErrorMessage = nil
         defer { updatingFavoriteIDs.remove(id) }

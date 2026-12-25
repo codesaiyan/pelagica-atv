@@ -143,7 +143,7 @@ extension MirrorSyncEngine {
 
     func fetchViews() async -> [MirrorView]? {
         do {
-            let result = try await client.send(Paths.getUserViews(parameters: .init(
+            let result = try await client.send(Paths.userViews(userID: userID, parameters: .init(
                 userID: userID,
                 isIncludeExternalContent: true,
                 isIncludeHidden: true
@@ -183,7 +183,7 @@ extension MirrorSyncEngine {
 
             let result: BaseItemDtoQueryResult
             do {
-                result = try await client.send(Paths.getItems(parameters: parameters)).value
+                result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             } catch {
                 await onError(String(describing: error))
                 return false
@@ -255,7 +255,7 @@ extension MirrorSyncEngine {
             parameters.enableUserData = false
             parameters.enableImages = false
             parameters.enableTotalRecordCount = true
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             guard let serverCount = result.totalRecordCount else { return false }
             let local = await database.libraryStats(libraryID: view.id, itemTypes: kinds.map(\.rawValue))
             if serverCount != local.count { return false }
@@ -295,7 +295,7 @@ extension MirrorSyncEngine {
             parameters.enableTotalRecordCount = false
             parameters.enableImages = true
             do {
-                let result = try await client.send(Paths.getItems(parameters: parameters)).value
+                let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
                 let items = result.items ?? []
                 let encoder = MirrorJSON.makeEncoder()
                 let records = items.compactMap { MirrorItemRecord(dto: $0, encoder: encoder) }
@@ -339,7 +339,7 @@ extension MirrorSyncEngine {
             parameters.enableTotalRecordCount = false
             parameters.enableImages = true
             do {
-                let result = try await client.send(Paths.getItems(parameters: parameters)).value
+                let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
                 let items = result.items ?? []
                 let records = await recordsForLive(items)
                 guard let didChange = await database.upsertChanges(

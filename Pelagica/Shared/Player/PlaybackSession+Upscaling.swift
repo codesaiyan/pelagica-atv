@@ -64,8 +64,9 @@ extension PlaybackSession {
                 genres = series.genres ?? []
                 fetched = true
             } else if let client,
+                      let userID,
                       let series = try? await client.send(
-                          Paths.getItem(itemID: seriesID, userID: userID)
+                          Paths.userItem(itemID: seriesID, userID: userID)
                       ).value {
                 genres = series.genres ?? []
                 fetched = true

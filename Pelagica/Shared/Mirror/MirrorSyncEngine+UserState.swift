@@ -21,9 +21,9 @@ extension MirrorSyncEngine {
     @concurrent func refreshUserState() async {
         guard await waitWhilePlaying() else { return }
         let since = Date()
-        guard let serverPlayed = await fetchPlayedLeafIDs() else { return }
         let local = await database.localLeafState()
         let pending = await database.pendingLocalWriteIDs()
+        guard let serverPlayed = await fetchPlayedLeafIDs(local: local) else { return }
         let resume = await fetchResumeForSweep()
         let resumeUnknown = resume?.unknown ?? true
         let serverResume = resume?.ids ?? []
@@ -40,7 +40,7 @@ extension MirrorSyncEngine {
         let drift: [BaseItemDto]
         if fetchIDs.isEmpty {
             drift = []
-        } else if let fetched = await fetchDTOs(ids: Array(fetchIDs)) {
+        } else if let fetched = await fetchUserStateDTOs(ids: Array(fetchIDs)) {
             drift = fetched
         } else {
             drift = []
@@ -57,7 +57,59 @@ extension MirrorSyncEngine {
         await database.setMeta("last_user_state_sync", String(Date().timeIntervalSince1970))
     }
 
-    private func fetchPlayedLeafIDs() async -> Set<String>? {
+    /// True when the newest-played probe matches the local leaf state.
+    static func playedStateMatches(
+        localCount: Int,
+        localLatestPlayed: TimeInterval?,
+        serverCount: Int,
+        serverLatestPlayed: Date?
+    ) -> Bool {
+        guard localCount == serverCount else { return false }
+        let serverLatest = serverLatestPlayed?.timeIntervalSince1970
+        switch (localLatestPlayed, serverLatest) {
+        case (nil, nil):
+            return true
+        case let (local?, server?):
+            return abs(local - server) < 1
+        default:
+            return false
+        }
+    }
+
+    private func fetchPlayedLeafIDs(local: MirrorLocalLeafState) async -> Set<String>? {
+        guard let probe = await fetchPlayedProbe() else { return nil }
+        if let total = probe.total,
+           Self.playedStateMatches(
+               localCount: local.played.count,
+               localLatestPlayed: local.latestPlayed,
+               serverCount: total,
+               serverLatestPlayed: probe.latestPlayed
+           ) {
+            return local.played
+        }
+        return await fetchPlayedLeafPages()
+    }
+
+    /// One-item played probe. AIOMetadata returns the newest played item first plus the total count,
+    /// so a matching count and latest watch date avoid paging the whole history.
+    private func fetchPlayedProbe() async -> (total: Int?, latestPlayed: Date?)? {
+        var parameters = Paths.GetItemsParameters(userID: userID, startIndex: 0, limit: 1)
+        parameters.isRecursive = true
+        parameters.includeItemTypes = [.movie, .episode]
+        parameters.isPlayed = true
+        parameters.enableImages = false
+        parameters.enableUserData = true
+        parameters.enableTotalRecordCount = true
+        do {
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
+            return (result.totalRecordCount, result.items?.first?.userData?.lastPlayedDate)
+        } catch {
+            await onError(String(describing: error))
+            return nil
+        }
+    }
+
+    private func fetchPlayedLeafPages() async -> Set<String>? {
         var startIndex = 0
         var pages = 0
         var ids = Set<String>()
@@ -74,7 +126,7 @@ extension MirrorSyncEngine {
             parameters.enableUserData = false
             parameters.enableTotalRecordCount = true
             do {
-                let result = try await client.send(Paths.getItems(parameters: parameters)).value
+                let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
                 let items = result.items ?? []
                 for item in items {
                     if let id = item.id { ids.insert(id) }
@@ -102,9 +154,9 @@ extension MirrorSyncEngine {
 
     private func fetchResumeForSweep() async -> ResumeFetch? {
         do {
-            let result = try await client.send(Paths.getResumeItems(parameters: .init(
+            let result = try await client.send(Paths.userResumeItems(userID: userID, parameters: .init(
                 userID: userID,
-                limit: 100,
+                limit: Self.progressLimit,
                 fields: Self.mirrorFields,
                 enableUserData: true,
                 imageTypeLimit: 2,
@@ -120,6 +172,29 @@ extension MirrorSyncEngine {
             await onError(String(describing: error))
             return nil
         }
+    }
+
+    /// Drift rows only update stored user data, so skip fields and images.
+    private func fetchUserStateDTOs(ids: [String]) async -> [BaseItemDto]? {
+        guard !ids.isEmpty else { return [] }
+        var dtos: [BaseItemDto] = []
+        for start in stride(from: 0, to: ids.count, by: 200) {
+            guard !Task.isCancelled, await waitWhilePlaying() else { return nil }
+            let chunk = Array(ids[start..<min(start + 200, ids.count)])
+            var parameters = Paths.GetItemsParameters(userID: userID, startIndex: 0, limit: chunk.count)
+            parameters.ids = chunk
+            parameters.enableImages = false
+            parameters.enableUserData = true
+            parameters.enableTotalRecordCount = false
+            do {
+                let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
+                dtos.append(contentsOf: result.items ?? [])
+            } catch {
+                await onError(String(describing: error))
+                return nil
+            }
+        }
+        return dtos
     }
 
     func fetchDTOs(ids: [String]) async -> [BaseItemDto]? {
@@ -138,7 +213,7 @@ extension MirrorSyncEngine {
             parameters.enableImages = true
             parameters.enableTotalRecordCount = false
             do {
-                let result = try await client.send(Paths.getItems(parameters: parameters)).value
+                let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
                 dtos.append(contentsOf: result.items ?? [])
             } catch {
                 await onError(String(describing: error))
@@ -244,7 +319,7 @@ extension MirrorSyncEngine {
                 parameters.enableImages = false
                 parameters.enableUserData = false
                 parameters.enableTotalRecordCount = false
-                if let result = try? await client.send(Paths.getItems(parameters: parameters)).value {
+                if let result = try? await client.send(Paths.userItems(userID: userID, parameters: parameters)).value {
                     let foundIDs = Set((result.items ?? []).compactMap(\.id))
                     for id in foundIDs where resolved[id] != nil {
                         resolved[id] = view.id

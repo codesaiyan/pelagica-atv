@@ -52,8 +52,8 @@ final class FavoritesModel {
     }
 
     private func fetch(type: BaseItemKind, client: JellyfinClient) async -> [BaseItemDto] {
-        let result = try? await client.send(Paths.getItems(parameters: .init(
-            userID: appState?.currentUser?.id,
+        guard let userID = appState?.currentUser?.id else { return [] }
+        let result = try? await client.send(Paths.userItems(userID: userID, parameters: .init(
             limit: Self.rowLimit + 1,
             isRecursive: true,
             includeItemTypes: [type],

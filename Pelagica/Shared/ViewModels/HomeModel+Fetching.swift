@@ -36,7 +36,7 @@ extension HomeModel {
     func fetchMediaBarItems(client: JellyfinClient) async -> [BaseItemDto] {
         guard let userID = appState?.currentUser?.id else { return [] }
         do {
-            let result = try await client.send(Paths.getItems(parameters: .init(
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: .init(
                 userID: userID,
                 locationTypes: [.fileSystem],
                 limit: Self.mediaBarLimit,
@@ -62,7 +62,7 @@ extension HomeModel {
         async let resume: [BaseItemDto] = {
             do {
                 // The Continue Watching card draws a backdrop only.
-                let result = try await client.send(Paths.getResumeItems(parameters: .init(
+                let result = try await client.send(Paths.userResumeItems(userID: userID, parameters: .init(
                     userID: userID,
                     limit: limit,
                     fields: [.taglines, .genres],
@@ -191,7 +191,7 @@ extension HomeModel {
                     do {
                         // Read the library itself instead of its "latest" list, so the
                         // row holds the library's own items, newest first.
-                        let result = try await client.send(Paths.getItems(parameters:
+                        let result = try await client.send(Paths.userItems(userID: userID, parameters:
                             Self.libraryRowParameters(
                                 userID: userID,
                                 libraryID: libraryID,
@@ -237,10 +237,8 @@ extension HomeModel {
             userID: userID,
             limit: rowLimit + 1,
             isRecursive: true,
-            sortOrder: [.descending],
             parentID: libraryID,
             includeItemTypes: types,
-            sortBy: [.dateCreated],
             enableUserData: true,
             imageTypeLimit: 3,
             enableImageTypes: [.primary, .backdrop, .logo],

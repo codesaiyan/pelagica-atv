@@ -14,10 +14,7 @@ nonisolated enum ProfileArtwork {
               let id = user.id,
               let tag = user.primaryImageTag,
               let client else { return nil }
-        let request = Paths.getUserImage(parameters: Paths.GetUserImageParameters(
-            userID: id,
-            tag: tag
-        ))
+        let request = Paths.userPrimaryImage(userID: id, tag: tag)
         return client.url(with: request, queryAPIKey: true)
     }
 }

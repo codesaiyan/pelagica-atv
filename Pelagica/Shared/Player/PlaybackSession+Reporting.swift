@@ -125,12 +125,13 @@ extension PlaybackSession {
     private func send(_ report: PendingReport) async {
         switch report {
         case let .started(client, state):
-            _ = try? await client.send(Paths.reportPlaybackStart(state))
+            guard let itemID = state.itemID else { return }
+            _ = try? await client.send(Paths.reportPlaybackStart(itemID: itemID, body: state))
         case let .progress(client, appState, state, itemID, positionTicks):
             await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
-            _ = try? await client.send(Paths.reportPlaybackProgress(state))
+            _ = try? await client.send(Paths.reportPlaybackProgress(itemID: itemID, body: state))
         case let .stopped(client, appState, info, itemID, positionTicks):
-            _ = try? await client.send(Paths.reportPlaybackStopped(info))
+            _ = try? await client.send(Paths.reportPlaybackStopped(itemID: itemID, body: info))
             await appState?.mirror.markLocalUserData(itemID: itemID, playbackPositionTicks: positionTicks)
             appState?.notifyWatchStateChanged()
         }

@@ -88,8 +88,9 @@ struct ItemActionsTests {
         #expect(data.key == "item-1")
         #expect(data.isPlayed == true)
         let request = try #require(queue.requests.first)
-        #expect(request.url?.path.contains("item-1") == true)
-        #expect(request.url?.query?.contains("user-1") == true)
+        #expect(request.url?.path == "/Users/user-1/PlayedItems/item-1")
+        #expect(request.httpMethod == "POST")
+        #expect(request.url?.query == nil)
     }
 
     @Test func testSetFavoriteHitsFavoriteEndpoint() async throws {
@@ -100,8 +101,9 @@ struct ItemActionsTests {
 
         try await ItemActions.setFavorite(true, itemID: "item-1", client: makeClient(), userID: "user-1")
         let request = try #require(queue.requests.first)
-        #expect(request.url?.path.contains("UserFavoriteItems/item-1") == true)
-        #expect(request.url?.query?.contains("user-1") == true)
+        #expect(request.url?.path == "/Users/user-1/FavoriteItems/item-1")
+        #expect(request.httpMethod == "POST")
+        #expect(request.url?.query == nil)
     }
 
     @Test func testNextEpisodePrefersNextUp() async throws {

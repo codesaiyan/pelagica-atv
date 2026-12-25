@@ -71,9 +71,9 @@ final class PersonDetailModel {
     // MARK: - Data loading
 
     private func loadPerson() async {
-        guard let client = appState?.client else { return }
+        guard let client = appState?.client, let userID = appState?.currentUser?.id else { return }
         do {
-            person = try await client.send(Paths.getItem(itemID: route.id, userID: appState?.currentUser?.id)).value
+            person = try await client.send(Paths.userItem(itemID: route.id, userID: userID)).value
         } catch {
             // The name from the route is enough to render the page.
         }
@@ -81,11 +81,10 @@ final class PersonDetailModel {
 
     private func loadFilmography() async {
         defer { isLoadingFilmography = false }
-        guard let client = appState?.client else { return }
+        guard let client = appState?.client, let userID = appState?.currentUser?.id else { return }
         do {
             // The cards draw the poster only, and none of them shows watched state.
-            let result = try await client.send(Paths.getItems(parameters: .init(
-                userID: appState?.currentUser?.id,
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: .init(
                 isRecursive: true,
                 includeItemTypes: [.movie, .series],
                 enableUserData: false,

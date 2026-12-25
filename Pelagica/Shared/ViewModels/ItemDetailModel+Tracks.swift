@@ -91,14 +91,14 @@ extension ItemDetailModel {
         }
 
         do {
-            guard let client else { return }
+            guard let client, let userID else { return }
             let sources: [MediaSourceInfo]
             do {
                 sources = try await client.send(Paths.getItemMediaSources(itemID: id)).value
             } catch {
                 guard !Task.isCancelled else { return }
-                // Stock Jellyfin lacks the lightweight route; fall back to the full item.
-                let full = try await client.send(Paths.getItem(itemID: id, userID: userID)).value
+                // Fall back to the full item when the lightweight route fails.
+                let full = try await client.send(Paths.userItem(itemID: id, userID: userID)).value
                 guard requestedTrackItemID == id, !Task.isCancelled else { return }
                 applyTracks(from: full)
                 return
@@ -220,13 +220,5 @@ extension ItemDetailModel {
             item.mediaSources?.flatMap { $0.mediaStreams ?? [] }.first(where: { $0.index == track.id })
         }
         TrackPreferences(userID: userID)?.rememberSubtitle(stream, for: item)
-    }
-
-}
-
-nonisolated extension Paths {
-    /// Lightweight route exposed by some Jellyfin gateways: returns only media sources.
-    static func getItemMediaSources(itemID: String) -> Request<[MediaSourceInfo]> {
-        Request(path: "/Items/\(itemID)/MediaSources", method: "GET", id: "GetItemMediaSources")
     }
 }

@@ -25,9 +25,12 @@ nonisolated final class MirrorSyncEngine: Sendable {
     let onError: @Sendable (String) async -> Void
     let clock: any Clock<Duration>
 
-    static let pageSize = 500
+    /// AIOMetadata caps catalog-view pages above `JELLYFIN_LIST_PAGE_MAX * 2`
+    /// (default 50) to 50 items. Match the grid batch size and stay under the cap.
+    static let pageSize = 48
+    static let homeQuickLimit = 11
     static let maxPages = 2000
-    static let coldPageSize = 200
+    static let coldPageSize = 48
     static let coldStartDelay = Duration.seconds(2)
     static let coldPagesPerSlice = 2
     static let coldPagePause = Duration.milliseconds(250)
@@ -41,7 +44,7 @@ nonisolated final class MirrorSyncEngine: Sendable {
         .overview, .originalTitle, .parentID, .sortName, .genres, .taglines, .dateCreated, .people
     ]
 
-    static let mirrorImageTypes: [ImageType] = [.primary, .backdrop, .thumb, .logo]
+    static let mirrorImageTypes: [ImageType] = [.primary, .backdrop, .logo]
 
     init(
         database: MirrorDatabase,
@@ -173,12 +176,15 @@ extension MirrorSyncEngine {
 
     func syncHomeQuick(view: MirrorView) async -> Bool {
         guard let collection = view.collection, let rootKind = Self.rootKind(for: collection) else { return false }
-        var parameters = Paths.GetItemsParameters(userID: userID, startIndex: 0, limit: 20)
+        var parameters = Paths.GetItemsParameters(
+            userID: userID,
+            startIndex: 0,
+            limit: Self.homeQuickLimit
+        )
         parameters.isRecursive = true
         parameters.parentID = view.id
         parameters.includeItemTypes = [rootKind]
-        parameters.sortBy = [.dateCreated]
-        parameters.sortOrder = [.descending]
+        // Match the See All query so these 11 items are its first page.
         parameters.fields = Self.mirrorFields
         parameters.enableUserData = true
         parameters.imageTypeLimit = 5
@@ -187,7 +193,7 @@ extension MirrorSyncEngine {
         parameters.enableImages = true
         let fetchStartedAt = Date()
         do {
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             let items = result.items ?? []
             let encoder = MirrorJSON.makeEncoder()
             let records = items.compactMap { item in
@@ -326,7 +332,7 @@ extension MirrorSyncEngine {
 
     func fetchSliceItems(_ parameters: Paths.GetItemsParameters) async -> [BaseItemDto]? {
         do {
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             return result.items ?? []
         } catch {
             await onError(String(describing: error))

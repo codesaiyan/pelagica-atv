@@ -1,14 +1,14 @@
 # Handover
 
 Date: 2026-12-24
-Last commit: `fbdc2fa feat(home): anchor row pages in the hero backdrop`
-Working tree: clean
+Last commit: `ee06457 docs: refresh handover commit state`
+Working tree: AIOMetadata endpoint migration and network-load reductions are uncommitted
 
 ## Current State
 
 ### Completed
 
-- Home row page redesign is uncommitted:
+- Home row page redesign is committed in `fbdc2fa`:
   - Showcase stays as is, with auto-advance and its action pills.
   - Each home row is one page in the lower control zone over the fixed backdrop.
   - Cards align to the bottom of the page, in the showcase action area, with room for the focus ring.
@@ -18,6 +18,20 @@ Working tree: clean
   - Hero logo images trim transparent edges after load, so logos with different source padding align to the copy column.
   - Row snapping moves one full row page per swipe.
   - The invisible focus guard uses the row artwork height, so moving between cards does not shift the row.
+- AIOMetadata endpoint migration is uncommitted:
+  - `Pelagica/Shared/Services/Paths+AIOMetadata.swift` holds the AIOMetadata request builders.
+  - Routes with a `userId` path variant use it: items, views, resume, user data, favorite and played writes, profile images, and known-user lookups.
+  - Playback reports use `PlayingItems` routes even without a `userId` variant.
+  - Existing spec routes remain only where AIOMetadata exposes no replacement.
+  - `AIOMetadataPathsTests` covers the new builders; `ItemActionsTests` and `ArtworkPolicyTests` check the updated paths.
+- Network-load reductions are uncommitted:
+  - User-state refresh reads local leaf state first and runs a one-item played probe (`GET /Users/{userId}/Items` with `IsPlayed=true`, `IncludeItemTypes=Movie,Episode`, `Limit=1`, `EnableImages=false`). Matching total count and newest played date skip paging the full watched history.
+  - Drift checks fetch only `userData` for known IDs: no fields, `EnableImages=false`, `EnableUserData=true`.
+  - The resume sweep limit is `progressLimit` (20), not 100. It keeps using the total count to detect more rows.
+  - Home quick seed requests 11 rows, matching the Home row limit of 10 plus one "more" row. Home and See All now use the same server query order. Before the full library mirror walk finishes, See All seeds those 11 cards and requests `StartIndex=11&Limit=37` for the default filter, so the first load has 48 items.
+  - Mirror sync pages request 48 items, matching the grid batch size and staying under AIOMetadata's default `JELLYFIN_LIST_PAGE_MAX` catalog cap, so short-page end checks stay correct.
+  - `mirrorImageTypes` drops the unused `.thumb` type.
+  - Trickplay loads only when scrub preview is on, server trickplay is preferred, and the item has no trickplay manifest.
 - Runtime performance work is committed:
   - Segment setup scans once and returns early on empty segments.
   - Playback info panel caches static rows and only updates engine rows when values change.
@@ -82,7 +96,7 @@ What changed:
   - For episodes and seasons, backdrop and logo always resolve to the series. Own episode or season art is ignored.
   - `HeroArtwork.load` loads both images and returns `{key, backdrop, logo}` only after both finish.
   - `HeroArtwork.warm` resolves the series and starts loading the same hero pair for one focused item. Its task cancels when focus moves.
-  - `HeroArtwork.resolveSeriesItem` checks `HeroSeriesCache`, then the mirror database, then sends `GET /Items/{seriesID}` as fallback. The API answer is saved to the cache and the mirror.
+  - `HeroArtwork.resolveSeriesItem` checks `HeroSeriesCache`, then the mirror database, then sends `GET /Users/{userId}/Items/{seriesID}` as fallback. The API answer is saved to the cache and the mirror.
 - `HomeBackdropView` and `TitleLogoView` are pure views that take `CGImage?`. Removed all body cache reads, `.task` loaders, `loaded`, `failedKey`, and the static logo dictionary.
 - `HomeHeroLayout` owns the Home hero state: item, series item, artwork key, backdrop, logo. It swaps them in one animation and keeps the old hero visible while the new pair loads.
 - `ItemDetailBody` owns the detail hero state. When the artwork key stays the same across episode or season focus, it keeps the current images and updates only text and facts.
@@ -115,7 +129,7 @@ Current state: Done (committed in `1c53e50`). The old `HomeHeroDetailsView.loadS
 
 1. `HeroSeriesCache`: a bounded FIFO session cache, limit 100, keyed by server, user, and series ID.
 2. Mirror database: `mirror.item(id:)` reads the stored series DTO.
-3. API fallback: `GET /Items/{seriesID}`. The answer is stored in the cache and written to the mirror with `mirror.enrichItem`.
+3. API fallback: `GET /Users/{userId}/Items/{seriesID}`. The answer is stored in the cache and written to the mirror with `mirror.enrichItem`.
 
 The chosen design is a session cache with lazy mirror lookup. The snapshot series-map option was dropped because the cache already gives one lookup path for Home and detail without new snapshot plumbing.
 
@@ -235,7 +249,7 @@ Ratings:
 
 - Ratings are `communityRating` and `criticRating` on `BaseItemDto`. They are base item fields, not `ItemFields`.
 - The mirror stores the whole returned DTO in `items.dto`. A synced series DTO should already carry both ratings if the server has them. This is not confirmed on a real mirror row; confirm it once on a synced series.
-- The current `Paths.getItem` call returns the full item, so ratings and taglines work there today.
+- The current `Paths.userItem` call returns the full item, so ratings and taglines work there today.
 - The session cache and mirror lookup keep ratings without a focus API call, as long as the series is in the mirror and the DTO has the ratings. A missing series gets one API fallback; that answer is written to the mirror.
 
 Series from a row:
@@ -243,7 +257,7 @@ Series from a row:
 | Data | Mirror row | ShelfCache or live API fallback |
 |---|---|---|
 | Title, id, type | Yes | Yes |
-| Backdrop and logo tags | Yes: mirror sync asks for primary, backdrop, thumb, logo | Yes now: `fetchLibraryRows` asks for primary, backdrop, logo |
+| Backdrop and logo tags | Yes: mirror sync asks for primary, backdrop, logo | Yes now: `fetchLibraryRows` asks for primary, backdrop, logo |
 | Year, official rating | Yes | Yes |
 | Genres | Yes: mirror asks for `.genres` | Yes now: fallback asks for `.genres` |
 | Community and critic ratings | Yes, as base fields (confirm) | Yes, as base fields (confirm) |
@@ -358,6 +372,9 @@ Findings 2, 6, 7, 10-14 need real library measurements or `EXPLAIN QUERY PLAN` r
 
 Verified in the latest work:
 
+- Network-load reductions: tvOS Simulator build succeeded; SwiftLint on changed files passed; focused `MirrorSyncEngineTests`, `MirrorWatchStateTests`, `TrickplayScrubSourceTests`, `TrickplayTileSetTests`, and `PlaybackPreferencesTests` passed (18 tests, 0 failures). No live server request test was done.
+- 48-row sync paging: build succeeded; SwiftLint passed; focused `MirrorSyncEngineTests` and `MirrorSyncEngineClockTests` passed (11 tests, 0 failures).
+- See All quick seed: build succeeded; SwiftLint passed; focused `LibraryItemsModelTests`, `MirrorDatabaseTests`, and `MirrorSyncEngineTests` passed (19 tests, 0 failures).
 - Home focus warm follow-up: build, focused `HeroArtworkTests` (11 tests), SwiftLint, and simulator install and launch passed. On-screen check not done.
 - Build warning cleanup: clean build has no Swift code warnings, only the AppIntents metadata notice. `SearchResultMappingTests` (7 tests), SwiftLint, and simulator install and launch passed.
 - Showcase next-slide warm: build, focused `HeroArtworkTests` and `HomeFocusLogicTests`, SwiftLint, and simulator install and launch passed. On-screen check not done.

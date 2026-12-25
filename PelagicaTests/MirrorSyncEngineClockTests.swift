@@ -186,7 +186,7 @@ struct MirrorSyncEngineClockTests {
 
         let task = Task { await fixture.engine.syncLibrarySlice(view: view, maxPages: 2) }
         let cursorSet = await eventuallyAsync {
-            await fixture.database.meta("sync_cursor_movies-1_root") == "200"
+            await fixture.database.meta("sync_cursor_movies-1_root") == String(MirrorSyncEngine.coldPageSize)
         }
         #expect(cursorSet)
         #expect(queue.requests.count == 1)

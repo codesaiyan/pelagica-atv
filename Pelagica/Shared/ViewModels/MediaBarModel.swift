@@ -26,7 +26,8 @@ final class MediaBarModel {
     }
 
     func toggleFavorite() {
-        guard let client = appState?.client, let id = item?.id, !isTogglingFavorite else { return }
+        guard let client = appState?.client, let id = item?.id,
+              let userID = appState?.currentUser?.id, !isTogglingFavorite else { return }
         let newValue = !isFavorite
         isFavorite = newValue
         isTogglingFavorite = true
@@ -38,7 +39,7 @@ final class MediaBarModel {
                     newValue,
                     itemID: id,
                     client: client,
-                    userID: appState?.currentUser?.id
+                    userID: userID
                 )
                 await appState?.mirror.markLocalUserData(itemID: id, isFavorite: newValue)
                 appState?.notifyFavoriteChanged()

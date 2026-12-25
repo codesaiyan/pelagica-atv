@@ -11,7 +11,7 @@ extension MirrorSyncEngine {
     func syncResume() async -> Bool {
         let startedAt = Date()
         do {
-            let result = try await client.send(Paths.getResumeItems(parameters: .init(
+            let result = try await client.send(Paths.userResumeItems(userID: userID, parameters: .init(
                 userID: userID,
                 limit: Self.progressLimit,
                 fields: Self.mirrorFields,
@@ -147,7 +147,7 @@ extension MirrorSyncEngine {
         parameters.enableImages = true
         parameters.enableTotalRecordCount = true
         do {
-            let result = try await client.send(Paths.getItems(parameters: parameters)).value
+            let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             let items = result.items ?? []
             let encoder = MirrorJSON.makeEncoder()
             let records = items.compactMap {

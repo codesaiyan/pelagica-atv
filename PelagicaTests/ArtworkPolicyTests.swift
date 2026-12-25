@@ -157,8 +157,8 @@ struct ArtworkPolicyTests {
 
         let user = UserDto(id: "user-1", name: "User", primaryImageTag: "user-tag")
         let userURL = try #require(ProfileArtwork.userImageURL(user: user, client: client))
-        #expect(userURL.absoluteString.contains("/UserImage"))
-        #expect(userURL.absoluteString.contains("userId=user-1"))
+        #expect(userURL.absoluteString.contains("/Users/user-1/Images/Primary"))
+        #expect(userURL.absoluteString.contains("userId=") == false)
         #expect(userURL.absoluteString.contains("tag=user-tag"))
         #expect(ProfileArtwork.userImageURL(
             user: UserDto(id: "user-2", name: "No Image"), client: client

@@ -15,6 +15,14 @@ extension PlaybackSession {
         preferServer && tileSet != nil
     }
 
+    nonisolated static func shouldFetchTrickplay(
+        showScrubPreview: Bool,
+        preferServer: Bool,
+        hasTrickplay: Bool
+    ) -> Bool {
+        showScrubPreview && preferServer && !hasTrickplay
+    }
+
     /// Server trickplay tiles when the user prefers them and the item carries a manifest; the
     /// on-device extractor and cache stills otherwise. One owner, because a late trickplay fetch
     /// has to re-run the same decision.
@@ -77,10 +85,15 @@ extension PlaybackSession {
     /// Call from `.task(id: currentMediaSourceID)`. A slim launch item carries no trickplay
     /// manifest, so ask the server for the field when playback starts.
     func loadTrickplay() async {
-        guard let client, let itemID = currentItem.id, let mediaSourceID = currentMediaSourceID else { return }
-        guard currentItem.trickplay == nil else { return }
-        let request = Paths.getItems(parameters: .init(
-            userID: userID,
+        let preferences = appState?.playbackPreferences
+        guard Self.shouldFetchTrickplay(
+            showScrubPreview: preferences?.showScrubPreview ?? true,
+            preferServer: preferences?.preferServerTrickplay ?? true,
+            hasTrickplay: currentItem.trickplay != nil
+        ) else { return }
+        guard let client, let itemID = currentItem.id, let mediaSourceID = currentMediaSourceID,
+              let userID else { return }
+        let request = Paths.userItems(userID: userID, parameters: .init(
             fields: [.trickplay],
             ids: [itemID]
         ))

@@ -194,24 +194,37 @@ extension MirrorDatabase {
         await read({ database in
             let rows = try Row.fetchCursor(
                 database,
-                sql: "SELECT id, played, playback_position_ticks FROM items WHERE item_type IN ('Movie', 'Episode')"
+                sql: """
+                    SELECT id, played, playback_position_ticks, last_played_date
+                    FROM items WHERE item_type IN ('Movie', 'Episode')
+                    """
             )
             var played = Set<String>()
             var inProgress = Set<String>()
             var known = Set<String>()
+            var latestPlayed: TimeInterval?
             while let row = try rows.next() {
                 let id: String = row["id"]
                 let isPlayed: Int = row["played"]
                 let position: Int = row["playback_position_ticks"]
+                let lastPlayed: Double? = row["last_played_date"]
                 known.insert(id)
                 if isPlayed != 0 {
                     played.insert(id)
+                    if let lastPlayed {
+                        latestPlayed = max(latestPlayed ?? lastPlayed, lastPlayed)
+                    }
                 } else if position > 0 {
                     inProgress.insert(id)
                 }
             }
-            return MirrorLocalLeafState(played: played, inProgress: inProgress, known: known)
-        }, fallback: MirrorLocalLeafState(played: [], inProgress: [], known: []))
+            return MirrorLocalLeafState(
+                played: played,
+                inProgress: inProgress,
+                known: known,
+                latestPlayed: latestPlayed
+            )
+        }, fallback: MirrorLocalLeafState(played: [], inProgress: [], known: [], latestPlayed: nil))
     }
 
     func parentIDs(for ids: [String]) async -> [String] {
