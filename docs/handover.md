@@ -1,13 +1,23 @@
 # Handover
 
 Date: 2026-12-24
-Last commit: `29a43d8 perf(home): warm hero art and clear build warnings`
-Working tree: clean
+Last commit: `b18503f docs: remove obsolete audit documents`
+Working tree: home row page redesign is uncommitted
 
 ## Current State
 
 ### Completed
 
+- Home row page redesign is uncommitted:
+  - Showcase stays as is, with auto-advance and its action pills.
+  - Each home row is one page in the lower control zone over the fixed backdrop.
+  - Cards align to the bottom of the page, in the showcase action area, with room for the focus ring.
+  - The backdrop and hero details follow the focused card in the visible row.
+  - Hero details sit 32 pt above the active row title, so the metadata line keeps the showcase four-line gap above the title.
+  - When the tagline is empty, the details block shifts down one body line (32 pt).
+  - Hero logo images trim transparent edges after load, so logos with different source padding align to the copy column.
+  - Row snapping moves one full row page per swipe.
+  - The invisible focus guard uses the row artwork height, so moving between cards does not shift the row.
 - Runtime performance work is committed:
   - Segment setup scans once and returns early on empty segments.
   - Playback info panel caches static rows and only updates engine rows when values change.

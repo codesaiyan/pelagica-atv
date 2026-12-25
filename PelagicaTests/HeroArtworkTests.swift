@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import JellyfinAPI
 import Testing
@@ -53,6 +54,35 @@ struct HeroArtworkTests {
 
     @Test func detailAndHomeUseSameSizes() {
         #expect(HeroArtwork.Size.home == HeroArtwork.Size.detail)
+    }
+
+    @Test func logoTrimRemovesTransparentEdges() async throws {
+        let width = 10, height = 8
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        for pixelY in 2..<6 {
+            for pixelX in 3..<8 {
+                pixels[(pixelY * width + pixelX) * 4 + 3] = 255
+            }
+        }
+        let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
+        let image = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+
+        let trimmed = await HeroArtwork.trimTransparentEdges(of: image)
+
+        #expect(trimmed.width == 5)
+        #expect(trimmed.height == 4)
     }
 
     @Test func episodeURLsUseSeriesArtworkFromParentFields() throws {

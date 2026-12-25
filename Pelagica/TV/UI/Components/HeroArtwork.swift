@@ -140,7 +140,7 @@ enum HeroArtwork {
     /// returns, so they can swap into the hero in one step.
     static func load(_ urls: URLs) async -> Pair {
         async let backdrop = image(for: urls.backdrop)
-        async let logo = image(for: urls.logo)
+        async let logo = logoImage(for: urls.logo)
         let (backdropImage, logoImage) = await (backdrop, logo)
         return Pair(key: urls.key, backdrop: backdropImage, logo: logoImage)
     }
@@ -168,11 +168,52 @@ enum HeroArtwork {
         _ = await load(urls)
     }
 
+    private static func logoImage(for url: URL?) async -> CGImage? {
+        guard let image = await image(for: url) else { return nil }
+        return await trimTransparentEdges(of: image)
+    }
+
     private static func image(for url: URL?) async -> CGImage? {
         guard var request = ArtworkImage.request(for: url) else { return nil }
         request.priority = .high
         guard let image = try? await ImagePipeline.shared.image(for: request) else { return nil }
         return image.cgImage
+    }
+
+    /// Jellyfin logo images can include different transparent margins, so trim
+    /// them to the visible artwork before aligning the logo with the copy.
+    @concurrent nonisolated static func trimTransparentEdges(of image: CGImage) async -> CGImage {
+        let width = image.width
+        let height = image.height
+        guard width > 0, height > 0 else { return image }
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+        guard let context = CGContext(
+            data: &pixels,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return image }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let threshold: UInt8 = 8
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        for pixelY in 0..<height {
+            let rowStart = pixelY * bytesPerRow
+            for pixelX in 0..<width where pixels[rowStart + pixelX * 4 + 3] > threshold {
+                if pixelX < minX { minX = pixelX }
+                if pixelX > maxX { maxX = pixelX }
+                if pixelY < minY { minY = pixelY }
+                if pixelY > maxY { maxY = pixelY }
+            }
+        }
+        guard minX <= maxX, minY <= maxY else { return image }
+        guard minX > 0 || minY > 0 || maxX < width - 1 || maxY < height - 1 else { return image }
+        let cropRect = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        return image.cropping(to: cropRect) ?? image
     }
 
     // MARK: - Series

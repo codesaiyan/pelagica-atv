@@ -12,6 +12,7 @@ struct HomeHeroLayout: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var displayed: DisplayedHero?
+    @State private var activeRowTitleOffset: CGFloat?
 
     let heroMode: HomeHeroMode
     let currentSlide: BaseItemDto?
@@ -56,6 +57,7 @@ struct HomeHeroLayout: View {
             )
             let shown = displayed
             let top = rowsTop(in: proxy, isShowcase: isShowcase)
+            let detailsBottom = detailsBottom(isShowcase: isShowcase, top: top, shown: shown)
             let screenWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
 
@@ -76,10 +78,7 @@ struct HomeHeroLayout: View {
                         .id(shown.item.id ?? shown.item.detailPrimaryLabel)
                         .transition(.opacity)
                         .frame(maxWidth: proxy.size.width * 0.60, alignment: .topLeading)
-                        .frame(
-                            maxHeight: top - (isShowcase ? Self.actionsHeight + LayoutSpacing.large : 24),
-                            alignment: .bottomLeading
-                        )
+                        .frame(maxHeight: detailsBottom, alignment: .bottomLeading)
                         .padding(.leading, contentLeading)
                 }
 
@@ -94,6 +93,7 @@ struct HomeHeroLayout: View {
                     leadingInset: contentLeading,
                     trailingInset: safeLeading,
                     rowSnapping: rowSnapping,
+                    activeRowTitleOffset: $activeRowTitleOffset,
                     focusFirstCardRequest: rowsFocusRequest
                 )
                 .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
@@ -231,11 +231,29 @@ struct HomeHeroLayout: View {
         .accessibilityHidden(!isShowcase)
     }
 
+    private func detailsBottom(isShowcase: Bool, top: CGFloat, shown: DisplayedHero?) -> CGFloat {
+        var bottom: CGFloat
+        if isShowcase {
+            bottom = top - (Self.actionsHeight + LayoutSpacing.large)
+        } else {
+            // Same gap as showcase: the metadata line sits four line breaks above the row title.
+            bottom = top + (activeRowTitleOffset ?? 0) - LayoutSpacing.large
+        }
+        guard let shown, !displayedHasTagline(shown) else { return bottom }
+        return bottom + LayoutSpacing.large
+    }
+
+    private func displayedHasTagline(_ shown: DisplayedHero) -> Bool {
+        let detailsItem = shown.item.type == .episode ? (shown.seriesItem ?? shown.item) : shown.item
+        return !HomeHeroText.taglines(for: detailsItem).isEmpty
+    }
+
     private func rowsTop(in proxy: GeometryProxy, isShowcase: Bool) -> CGFloat {
         if isShowcase {
             return proxy.size.height * Self.showcaseRowsTop
         }
-        // Rows of cards rise below the hero. Keep the top high enough for the hero copy.
-        return max(proxy.size.height * 0.40, 240)
+        // One row page sits in the lower control zone. Keep room for the hero copy
+        // above and the row's focus ring below.
+        return max(proxy.size.height * 0.35, 240)
     }
 }
