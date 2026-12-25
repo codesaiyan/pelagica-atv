@@ -11,22 +11,15 @@ nonisolated enum ContinueWatchingMerge {
     /// including a Next Up episode. Sorts the remaining cards by recency.
     static func merge(resume: [BaseItemDto], nextUp: [BaseItemDto], limit: Int) -> [BaseItemDto] {
         guard limit > 0, !resume.isEmpty || !nextUp.isEmpty else { return [] }
-        let resumeCandidates = resume.enumerated().compactMap { index, item in
-            candidate(for: item, isResume: true, order: index)
-        }
-        let nextUpCandidates = nextUp.enumerated().compactMap { index, item in
-            candidate(for: item, isResume: false, order: resume.count + index)
-        }
-        let candidates = resumeCandidates + nextUpCandidates
         var chosen: [String: Candidate] = [:]
-        for candidate in candidates {
-            guard let existing = chosen[candidate.key] else {
-                chosen[candidate.key] = candidate
-                continue
-            }
-            if isPreferred(candidate, over: existing) {
-                chosen[candidate.key] = candidate
-            }
+        var order = 0
+        for item in resume {
+            consider(item, isResume: true, order: order, chosen: &chosen)
+            order += 1
+        }
+        for item in nextUp {
+            consider(item, isResume: false, order: order, chosen: &chosen)
+            order += 1
         }
         let sorted = chosen.values.sorted { lhs, rhs in
             if lhs.recency != rhs.recency {
@@ -34,7 +27,7 @@ nonisolated enum ContinueWatchingMerge {
             }
             return lhs.order < rhs.order
         }
-        return Array(sorted.prefix(limit)).map(\.item)
+        return sorted.prefix(limit).map(\.item)
     }
 
     private struct Candidate {
@@ -52,6 +45,22 @@ nonisolated enum ContinueWatchingMerge {
 
         static func < (lhs: EpisodePosition, rhs: EpisodePosition) -> Bool {
             lhs.season == rhs.season ? lhs.episode < rhs.episode : lhs.season < rhs.season
+        }
+    }
+
+    private static func consider(
+        _ item: BaseItemDto,
+        isResume: Bool,
+        order: Int,
+        chosen: inout [String: Candidate]
+    ) {
+        guard let candidate = candidate(for: item, isResume: isResume, order: order) else { return }
+        guard let existing = chosen[candidate.key] else {
+            chosen[candidate.key] = candidate
+            return
+        }
+        if isPreferred(candidate, over: existing) {
+            chosen[candidate.key] = candidate
         }
     }
 
