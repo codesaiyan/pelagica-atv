@@ -28,6 +28,66 @@ struct ContinueWatchingMergeTests {
         #expect(merged.compactMap(\.id) == ["next", "resume"])
     }
 
+    @Test func testLatestEpisodeWinsOverNewerRewatchOfEarlierEpisode() {
+        let latest = episode(
+            id: "s2e11", seriesID: "series-a", season: 2, episode: 11,
+            playedAt: Date(timeIntervalSince1970: 10)
+        )
+        let rewatch = episode(
+            id: "s2e9", seriesID: "series-a", season: 2, episode: 9,
+            playedAt: Date(timeIntervalSince1970: 30)
+        )
+
+        let merged = ContinueWatchingMerge.merge(resume: [rewatch, latest], nextUp: [], limit: 10)
+
+        #expect(merged.compactMap(\.id) == ["s2e11"])
+    }
+
+    @Test func testLatestEpisodeWinsAcrossSeasons() {
+        let earlier = episode(
+            id: "s2e11", seriesID: "series-a", season: 2, episode: 11,
+            playedAt: Date(timeIntervalSince1970: 30)
+        )
+        let later = episode(
+            id: "s3e1", seriesID: "series-a", season: 3, episode: 1,
+            playedAt: Date(timeIntervalSince1970: 10)
+        )
+
+        let merged = ContinueWatchingMerge.merge(resume: [earlier, later], nextUp: [], limit: 10)
+
+        #expect(merged.compactMap(\.id) == ["s3e1"])
+    }
+
+    @Test func testNextUpLaterEpisodeWinsOverResumedEarlierEpisode() {
+        let rewatch = episode(
+            id: "s2e9", seriesID: "series-a", season: 2, episode: 9,
+            playedAt: Date(timeIntervalSince1970: 30)
+        )
+        let next = episode(
+            id: "s2e11", seriesID: "series-a", season: 2, episode: 11,
+            playedAt: Date(timeIntervalSince1970: 10)
+        )
+
+        let merged = ContinueWatchingMerge.merge(resume: [rewatch], nextUp: [next], limit: 10)
+
+        #expect(merged.compactMap(\.id) == ["s2e11"])
+    }
+
+    @Test func testSameEpisodePrefersResumeOverNextUp() {
+        let progress = episode(
+            id: "progress", seriesID: "series-a", season: 2, episode: 11,
+            playedAt: Date(timeIntervalSince1970: 10)
+        )
+        let next = episode(
+            id: "next", seriesID: "series-a", season: 2, episode: 11,
+            playedAt: Date(timeIntervalSince1970: 30)
+        )
+
+        let merged = ContinueWatchingMerge.merge(resume: [progress], nextUp: [next], limit: 10)
+
+        #expect(merged.compactMap(\.id) == ["progress"])
+    }
+
     @Test func testSortsByRecencyAndAppliesLimit() {
         let items = [
             BaseItemDto(
@@ -155,9 +215,17 @@ struct ContinueWatchingMergeTests {
         #expect(merged.compactMap(\.id) == ["dated", "undated"])
     }
 
-    private func episode(id: String, seriesID: String, playedAt: Date) -> BaseItemDto {
+    private func episode(
+        id: String,
+        seriesID: String,
+        season: Int? = nil,
+        episode: Int? = nil,
+        playedAt: Date
+    ) -> BaseItemDto {
         BaseItemDto(
             id: id,
+            indexNumber: episode,
+            parentIndexNumber: season,
             seriesID: seriesID,
             type: .episode,
             userData: UserItemDataDto(key: id, lastPlayedDate: playedAt)

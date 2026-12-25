@@ -7,55 +7,91 @@ import Foundation
 import JellyfinAPI
 
 nonisolated enum ContinueWatchingMerge {
-    /// Merges Resume before Next Up, keeps one card per movie or show, and sorts by recency.
+    /// Keeps one card per movie or show. For a show, the highest season and episode wins,
+    /// including a Next Up episode. Sorts the remaining cards by recency.
     static func merge(resume: [BaseItemDto], nextUp: [BaseItemDto], limit: Int) -> [BaseItemDto] {
         guard limit > 0, !resume.isEmpty || !nextUp.isEmpty else { return [] }
-        let resumeItems = resume.compactMap(keyedItem)
-        let chosenResume = resumeItems.reduce(into: [String: BaseItemDto]()) { chosen, entry in
-            guard let existing = chosen[entry.key] else {
-                chosen[entry.key] = entry.item
-                return
+        let resumeCandidates = resume.enumerated().compactMap { index, item in
+            candidate(for: item, isResume: true, order: index)
+        }
+        let nextUpCandidates = nextUp.enumerated().compactMap { index, item in
+            candidate(for: item, isResume: false, order: resume.count + index)
+        }
+        let candidates = resumeCandidates + nextUpCandidates
+        var chosen: [String: Candidate] = [:]
+        for candidate in candidates {
+            guard let existing = chosen[candidate.key] else {
+                chosen[candidate.key] = candidate
+                continue
             }
-            if recencyDate(for: entry.item) > recencyDate(for: existing) {
-                chosen[entry.key] = entry.item
+            if isPreferred(candidate, over: existing) {
+                chosen[candidate.key] = candidate
             }
         }
-        let resumeOrder = orderedUniqueKeys(resumeItems.map(\.key))
-        let nextItems = nextUp.compactMap(keyedItem).filter { chosenResume[$0.key] == nil }
-        let chosenNext = firstItemByKey(nextItems)
-        let nextOrder = orderedUniqueKeys(nextItems.map(\.key))
-        let merged = resumeOrder.compactMap { chosenResume[$0] }
-            + nextOrder.compactMap { chosenNext[$0] }
-        let sorted = merged.sorted {
-            recencyDate(for: $0) > recencyDate(for: $1)
+        let sorted = chosen.values.sorted { lhs, rhs in
+            if lhs.recency != rhs.recency {
+                return lhs.recency > rhs.recency
+            }
+            return lhs.order < rhs.order
         }
-        return Array(sorted.prefix(limit))
+        return Array(sorted.prefix(limit)).map(\.item)
     }
 
-    private struct KeyedItem {
+    private struct Candidate {
         let key: String
         let item: BaseItemDto
+        let isResume: Bool
+        let order: Int
+        let recency: Date
+        let episode: EpisodePosition?
     }
 
-    private static func keyedItem(_ item: BaseItemDto) -> KeyedItem? {
-        guard let key = groupKey(for: item) else { return nil }
-        return KeyedItem(key: key, item: item)
-    }
+    private struct EpisodePosition: Comparable {
+        let season: Int
+        let episode: Int
 
-    private static func firstItemByKey(_ entries: [KeyedItem]) -> [String: BaseItemDto] {
-        entries.reduce(into: [String: BaseItemDto]()) { chosen, entry in
-            if chosen[entry.key] == nil {
-                chosen[entry.key] = entry.item
-            }
+        static func < (lhs: EpisodePosition, rhs: EpisodePosition) -> Bool {
+            lhs.season == rhs.season ? lhs.episode < rhs.episode : lhs.season < rhs.season
         }
     }
 
-    private static func orderedUniqueKeys(_ keys: [String]) -> [String] {
-        keys.reduce(into: (seen: Set<String>(), order: [String]())) { result, key in
-            if result.seen.insert(key).inserted {
-                result.order.append(key)
-            }
-        }.order
+    private static func candidate(for item: BaseItemDto, isResume: Bool, order: Int) -> Candidate? {
+        guard let key = groupKey(for: item) else { return nil }
+        return Candidate(
+            key: key,
+            item: item,
+            isResume: isResume,
+            order: order,
+            recency: recencyDate(for: item),
+            episode: episodePosition(for: item)
+        )
+    }
+
+    /// Higher season and episode first. Ties prefer Resume, then the newest watched date
+    /// for Resume and the server order for Next Up.
+    private static func isPreferred(_ candidate: Candidate, over existing: Candidate) -> Bool {
+        switch (candidate.episode, existing.episode) {
+        case let (new?, old?):
+            if new != old { return new > old }
+        case (.some, .none):
+            return true
+        case (.none, .some):
+            return false
+        case (.none, .none):
+            break
+        }
+        if candidate.isResume != existing.isResume {
+            return candidate.isResume
+        }
+        if candidate.isResume && candidate.recency != existing.recency {
+            return candidate.recency > existing.recency
+        }
+        return false
+    }
+
+    private static func episodePosition(for item: BaseItemDto) -> EpisodePosition? {
+        guard let episode = item.indexNumber else { return nil }
+        return EpisodePosition(season: item.parentIndexNumber ?? 0, episode: episode)
     }
 
     private static func groupKey(for item: BaseItemDto) -> String? {
