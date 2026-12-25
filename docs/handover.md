@@ -2,7 +2,7 @@
 
 Date: 2026-12-24
 Last commit: `29a43d8 perf(home): warm hero art and clear build warnings`
-Working tree: five deleted audit docs are unstaged
+Working tree: clean
 
 ## Current State
 
