@@ -89,8 +89,12 @@ final class LibraryItemsModel {
         localCursor = nil
         usesMirror = false
         isLoadingMore = true
-        // The mirror answers at once when this library is synced.
-        if let mirror = appState?.mirror,
+        // Library grids and See All always read server pages from index 0 in server order.
+        let usesServerOnly: Bool
+        if case .library = query { usesServerOnly = true } else { usesServerOnly = false }
+        // The mirror answers favorites at once when it is synced.
+        if !usesServerOnly,
+           let mirror = appState?.mirror,
            let firstQuery = LibraryItemsPolicy.mirrorQuery(
                query: query,
                watchFilter: watchFilter,
@@ -108,10 +112,8 @@ final class LibraryItemsModel {
             }
         }
         guard generation == loadGeneration else { return }
-        if await seedHomeQuickIfNeeded(generation: generation) { return }
-        guard generation == loadGeneration else { return }
         // The page from the last visit draws at once; the server answer replaces it below.
-        if !force, let cached = await cachedPage() {
+        if !usesServerOnly, !force, let cached = await cachedPage() {
             guard generation == loadGeneration else { return }
             items = IdentifiedArray(validItems: cached.items)
             totalCount = cached.totalCount
@@ -169,9 +171,8 @@ final class LibraryItemsModel {
         }
     }
 
-    private func loadMore(generation: Int, limit: Int? = nil) async {
+    private func loadMore(generation: Int) async {
         let requestedQueryKey = queryKey
-        let requestLimit = limit ?? batchSize
         defer { if generation == loadGeneration { isLoadingMore = false } }
         guard generation == loadGeneration, let client = appState?.client,
               let userID = appState?.currentUser?.id else { return }
@@ -187,7 +188,7 @@ final class LibraryItemsModel {
             for: .init(query: query, watchFilter: watchFilter, locationTypes: locationTypes),
             startIndex: items.count,
             userID: userID,
-            limit: requestLimit
+            limit: batchSize
         ) else { return }
         do {
             guard try await applyWatchFilter(
@@ -198,13 +199,7 @@ final class LibraryItemsModel {
             ) else { return }
             let result = try await client.send(Paths.userItems(userID: userID, parameters: parameters)).value
             guard generation == loadGeneration, requestedQueryKey == queryKey else { return }
-            applyPage(
-                result,
-                startIndex: parameters.startIndex,
-                queryKey: requestedQueryKey,
-                client: client,
-                pageLimit: requestLimit
-            )
+            applyPage(result, startIndex: parameters.startIndex, queryKey: requestedQueryKey, client: client)
         } catch {
             guard generation == loadGeneration else { return }
             handleLoadError(error)
@@ -272,8 +267,7 @@ final class LibraryItemsModel {
         _ result: BaseItemDtoQueryResult,
         startIndex: Int?,
         queryKey requestedQueryKey: String,
-        client: JellyfinClient,
-        pageLimit: Int
+        client: JellyfinClient
     ) {
         let page = result.items ?? []
         items.append(validItems: page)
@@ -281,7 +275,7 @@ final class LibraryItemsModel {
             items: items,
             pageCount: page.count,
             totalRecordCount: result.totalRecordCount,
-            batchSize: pageLimit
+            batchSize: batchSize
         )
         lastPageWasFull = outcome.lastPageWasFull
         loadedQueryKey = requestedQueryKey
@@ -319,27 +313,6 @@ extension LibraryItemsModel {
         loadTask = nil
         isLoadingMore = false
         artworkPrefetcher.stopPrefetching()
-    }
-
-    /// Reuses Home's 11 quick items until the full mirror walk has the library.
-    private func seedHomeQuickIfNeeded(generation: Int) async -> Bool {
-        guard generation == loadGeneration,
-              watchFilter == .all,
-              locationTypes == nil,
-              case .library(let id, let collectionType) = query,
-              let id,
-              let collectionType,
-              collectionType == .movies || collectionType == .tvshows,
-              let database = appState?.mirror.database else { return false }
-        guard let quick = await database.homeQuickItems(
-            libraryID: id,
-            collectionType: collectionType.rawValue
-        ), quick.count == MirrorSyncEngine.homeQuickLimit,
-              generation == loadGeneration else { return false }
-        items = IdentifiedArray(validItems: quick)
-        warmFirstScreen(client: appState?.client)
-        await loadMore(generation: generation, limit: batchSize - quick.count)
-        return true
     }
 
     private func applyLocalPage(

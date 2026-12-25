@@ -134,7 +134,15 @@ extension HomeModel {
         return Set(configuration.myMediaExcludes ?? [])
     }
 
-    /// One row per library, holding that library's own items, newest first.
+    /// Loads Home library rows from the server on each launch.
+    func loadLibraryRows(_ sections: [HomeScreenSection], client: JellyfinClient) async {
+        guard let index = sections.firstIndex(where: { if case .libraryRows = $0 { return true }; return false }),
+              index < slots.count else { return }
+        let rows = await fetchLibraryRows(client: client)
+        mergeRows(into: index, rows: rows)
+    }
+
+    /// One row per library, holding that library's own items in server order.
     func fetchLibraryRows(client: JellyfinClient) async -> [HomeRow] {
         guard let userID = appState?.currentUser?.id else { return [] }
         let views = await homeVisibleViews(client: client)
@@ -190,7 +198,7 @@ extension HomeModel {
 
                     do {
                         // Read the library itself instead of its "latest" list, so the
-                        // row holds the library's own items, newest first.
+                        // row holds the library's own items in the same order as See All.
                         let result = try await client.send(Paths.userItems(userID: userID, parameters:
                             Self.libraryRowParameters(
                                 userID: userID,

@@ -48,7 +48,7 @@ struct LibraryItemsModelTests {
         #expect(model.errorMessage == nil)
     }
 
-    @Test func testSeeAllSeedsHomeQuickItemsAndRequestsNextPage() async throws {
+    @Test func testSeeAllFetchesFirstServerPageFromZero() async throws {
         let profileID = UUID()
         let database = try MirrorDatabase(profileID: profileID)
         defer { MirrorDatabase.removeFiles(profileID: profileID) }
@@ -61,17 +61,15 @@ struct LibraryItemsModelTests {
             sortIndex: 0
         )
         _ = await database.replaceViews([view])
-        var records: [MirrorItemRecord] = []
-        for index in 1...11 {
-            var dto = BaseItemDto(id: "movie-\(index)", name: "Movie \(index)", type: .movie)
-            dto.dateCreated = Date(timeIntervalSince1970: Double(1_000 - index))
-            records.append(try #require(MirrorItemRecord(dto: dto, libraryID: "lib-1")))
-        }
-        _ = await database.upsert(records, fetchStartedAt: Date())
-        await database.setMeta("library_home_ready_lib-1", "1")
+        let mirrored = try #require(MirrorItemRecord(
+            dto: BaseItemDto(id: "movie-mirror", name: "Mirrored", type: .movie),
+            libraryID: "lib-1"
+        ))
+        _ = await database.upsert([mirrored], fetchStartedAt: Date())
+        await database.setMeta("library_synced_lib-1", "1")
 
         let queue = LibraryMockQueue()
-        queue.enqueue(json: #"{"Items":[{"Id":"movie-12","Name":"Movie 12","Type":"Movie"}],"TotalRecordCount":12}"#)
+        queue.enqueue(json: #"{"Items":[{"Id":"movie-1","Name":"Movie 1","Type":"Movie"}],"TotalRecordCount":1}"#)
         LibraryMockURLProtocol.queue = queue
         defer { LibraryMockURLProtocol.queue = nil }
 
@@ -94,11 +92,11 @@ struct LibraryItemsModelTests {
         model.bind(appState: state)
         await model.reload(force: true)
 
-        #expect(model.items.compactMap(\.id) == (1...12).map { "movie-\($0)" })
+        #expect(model.items.compactMap(\.id) == ["movie-1"])
         let request = try #require(queue.requests.first)
         let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        #expect(query.first(where: { $0.name == "startIndex" })?.value == "11")
-        #expect(query.first(where: { $0.name == "limit" })?.value == "37")
+        #expect(query.first(where: { $0.name == "startIndex" })?.value == "0")
+        #expect(query.first(where: { $0.name == "limit" })?.value == "48")
     }
 }
 

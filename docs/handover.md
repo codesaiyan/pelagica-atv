@@ -28,7 +28,7 @@ Working tree: AIOMetadata endpoint migration and network-load reductions are unc
   - User-state refresh reads local leaf state first and runs a one-item played probe (`GET /Users/{userId}/Items` with `IsPlayed=true`, `IncludeItemTypes=Movie,Episode`, `Limit=1`, `EnableImages=false`). Matching total count and newest played date skip paging the full watched history.
   - Drift checks fetch only `userData` for known IDs: no fields, `EnableImages=false`, `EnableUserData=true`.
   - The resume sweep limit is `progressLimit` (20), not 100. It keeps using the total count to detect more rows.
-  - Home quick seed requests 11 rows, matching the Home row limit of 10 plus one "more" row. Home and See All now use the same server query order. Before the full library mirror walk finishes, See All seeds those 11 cards and requests `StartIndex=11&Limit=37` for the default filter, so the first load has 48 items.
+  - Home loads library rows from the server on each launch: 11 rows per library in server order, matching the Home row limit of 10 plus one "more" row. See All and library grids load server pages of 48 from `StartIndex=0`. Library grids no longer read the mirror or seed Home items. Favorites still use the synced mirror.
   - Mirror sync pages request 48 items, matching the grid batch size and staying under AIOMetadata's default `JELLYFIN_LIST_PAGE_MAX` catalog cap, so short-page end checks stay correct.
   - `mirrorImageTypes` drops the unused `.thumb` type.
   - Trickplay loads only when scrub preview is on, server trickplay is preferred, and the item has no trickplay manifest.
@@ -374,7 +374,7 @@ Verified in the latest work:
 
 - Network-load reductions: tvOS Simulator build succeeded; SwiftLint on changed files passed; focused `MirrorSyncEngineTests`, `MirrorWatchStateTests`, `TrickplayScrubSourceTests`, `TrickplayTileSetTests`, and `PlaybackPreferencesTests` passed (18 tests, 0 failures). No live server request test was done.
 - 48-row sync paging: build succeeded; SwiftLint passed; focused `MirrorSyncEngineTests` and `MirrorSyncEngineClockTests` passed (11 tests, 0 failures).
-- See All quick seed: build succeeded; SwiftLint passed; focused `LibraryItemsModelTests`, `MirrorDatabaseTests`, and `MirrorSyncEngineTests` passed (19 tests, 0 failures).
+- Server-backed Home rows and See All: build succeeded; SwiftLint passed; focused `LibraryItemsModelTests`, `MirrorDatabaseTests`, `HomeModelTests`, `HomeRowsTransformTests`, and `MirrorSyncEngineTests` passed (38 tests, 0 failures).
 - Home focus warm follow-up: build, focused `HeroArtworkTests` (11 tests), SwiftLint, and simulator install and launch passed. On-screen check not done.
 - Build warning cleanup: clean build has no Swift code warnings, only the AppIntents metadata notice. `SearchResultMappingTests` (7 tests), SwiftLint, and simulator install and launch passed.
 - Showcase next-slide warm: build, focused `HeroArtworkTests` and `HomeFocusLogicTests`, SwiftLint, and simulator install and launch passed. On-screen check not done.

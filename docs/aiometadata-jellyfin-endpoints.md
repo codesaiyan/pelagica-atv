@@ -421,7 +421,7 @@ These exist so stock clients probing them stay quiet. Unknown paths never get a 
 
 Method: Static read of every `Paths.*` call and the JellyfinSDK 3.4.0 checkout. No request was sent to a server.
 
-Follow-up implemented in the working tree: the watched-state refresh uses a one-item played probe (`Limit=1`, no images) to compare the total count and newest played date before paging history. Drift checks request only `userData` (no fields, no images). The resume sweep uses the app's 20-item progress limit, Home quick sync requests 11 rows and See All seeds them before requesting `StartIndex=11&Limit=37` when the full mirror walk is not ready, mirror sync pages request 48 rows to match the grid batch size and stay under AIOMetadata's default `JELLYFIN_LIST_PAGE_MAX` catalog cap, mirror image types dropped unused `.thumb`, and trickplay loads only when scrub preview uses server trickplay.
+Follow-up implemented in the working tree: the watched-state refresh uses a one-item played probe (`Limit=1`, no images) to compare the total count and newest played date before paging history. Drift checks request only `userData` (no fields, no images). The resume sweep uses the app's 20-item progress limit, Home loads library rows from the server each launch (11 rows per library in server order), See All loads server pages of 48 from `StartIndex=0`, mirror sync pages request 48 rows to stay under AIOMetadata's default `JELLYFIN_LIST_PAGE_MAX` catalog cap, mirror image types dropped unused `.thumb`, and trickplay loads only when scrub preview uses server trickplay.
 
 ### Endpoint map
 

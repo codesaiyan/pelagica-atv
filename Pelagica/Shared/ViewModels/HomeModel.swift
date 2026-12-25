@@ -63,6 +63,8 @@ final class HomeModel {
         await appState?.mirror.waitForDatabase()
         if await applyMirrorHome(sections) {
             await loadMediaBarIfNeeded(mediaBarSection, client: client)
+            await loadLibraryRows(sections, client: client)
+            saveShelf(sections)
             return
         }
         await applyCachedShelf(sections)
@@ -153,7 +155,7 @@ final class HomeModel {
               ) else { return }
         // A newer refresh already started; this snapshot is stale.
         guard generation == mirrorRefreshGeneration else { return }
-        applyMirrorSnapshot(snapshot, sections: HomeSectionPolicy.contentSections)
+        applyContinueWatching(snapshot, sections: HomeSectionPolicy.contentSections)
     }
 
     func applyMirrorSnapshot(_ snapshot: MirrorHomeSnapshot, sections: [HomeScreenSection]) {

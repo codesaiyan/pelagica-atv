@@ -99,35 +99,6 @@ struct MirrorDatabaseTests {
         #expect(!favoritesSynced)
     }
 
-    @Test func testHomeQuickItemsOnlyBeforeFullSync() async throws {
-        let (database, id) = try makeDatabase()
-        defer { MirrorDatabase.removeFiles(profileID: id) }
-
-        let view = MirrorView(
-            id: "lib-movies",
-            name: "Movies",
-            collectionType: "movies",
-            itemType: "CollectionFolder",
-            sortIndex: 0
-        )
-        _ = await database.replaceViews([view])
-        var records: [MirrorItemRecord] = []
-        for index in 1...12 {
-            var dto = BaseItemDto(id: "movie-\(index)", name: "Movie \(index)", type: .movie)
-            dto.dateCreated = Date(timeIntervalSince1970: Double(100 - index))
-            records.append(try #require(MirrorItemRecord(dto: dto, libraryID: "lib-movies")))
-        }
-        _ = await database.upsert(records, fetchStartedAt: Date())
-        await database.setMeta("library_home_ready_lib-movies", "1")
-
-        let quick = await database.homeQuickItems(libraryID: "lib-movies", collectionType: "movies")
-        #expect(quick?.compactMap(\.id) == (1...11).map { "movie-\($0)" })
-
-        await database.setMeta("library_synced_lib-movies", "1")
-        let synced = await database.homeQuickItems(libraryID: "lib-movies", collectionType: "movies")
-        #expect(synced == nil)
-    }
-
     @Test func testDeferredIndexesBuildOnce() async throws {
         let (database, id) = try makeDatabase()
         defer { MirrorDatabase.removeFiles(profileID: id) }
