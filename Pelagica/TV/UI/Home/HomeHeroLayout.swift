@@ -38,6 +38,9 @@ struct HomeHeroLayout: View {
 
     private static let actionsHeight: CGFloat = 150
     private static let showcaseRowsTop: CGFloat = 1.0
+    private static let browsingRowsTopFraction: CGFloat = 0.35
+    private static let browsingRowsMinTop: CGFloat = 240
+    private static let browsingLineBreak: CGFloat = LayoutSpacing.large + LayoutSpacing.regular
 
     private struct DisplayedHero {
         let item: BaseItemDto
@@ -96,7 +99,7 @@ struct HomeHeroLayout: View {
                     activeRowTitleOffset: $activeRowTitleOffset,
                     focusFirstCardRequest: rowsFocusRequest
                 )
-                .frame(height: proxy.size.height - rowsTop(in: proxy, isShowcase: false))
+                .frame(height: proxy.size.height - baseRowsTop(in: proxy))
                 .focusSection()
                 .padding(.top, top + (isShowcase ? proxy.safeAreaInsets.bottom : 0))
 
@@ -236,8 +239,8 @@ struct HomeHeroLayout: View {
         if isShowcase {
             bottom = top - (Self.actionsHeight + LayoutSpacing.large)
         } else {
-            // Same gap as showcase: the metadata line sits four line breaks above the row title.
-            bottom = top + (activeRowTitleOffset ?? 0) - LayoutSpacing.large
+            // The reserved blank summary line keeps one line break above the row title.
+            bottom = top + (activeRowTitleOffset ?? 0)
         }
         guard let shown, !displayedHasTagline(shown) else { return bottom }
         return bottom + LayoutSpacing.large
@@ -252,8 +255,12 @@ struct HomeHeroLayout: View {
         if isShowcase {
             return proxy.size.height * Self.showcaseRowsTop
         }
-        // One row page sits in the lower control zone. Keep room for the hero copy
-        // above and the row's focus ring below.
-        return max(proxy.size.height * 0.35, 240)
+        return baseRowsTop(in: proxy) + Self.browsingLineBreak
+    }
+
+    /// One row page sits in the lower control zone. Keep room for the hero copy
+    /// above and the row's focus ring below.
+    private func baseRowsTop(in proxy: GeometryProxy) -> CGFloat {
+        max(proxy.size.height * Self.browsingRowsTopFraction, Self.browsingRowsMinTop)
     }
 }

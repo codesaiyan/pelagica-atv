@@ -216,7 +216,7 @@ extension HomeRowsView {
     @ViewBuilder
     private func rowView(_ row: HomeRow) -> some View {
         // Each row fills one page in the lower control zone, anchored to the bottom.
-        VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
+        VStack(alignment: .leading, spacing: rowTitleSpacing(for: row.kind)) {
             if !row.title.isEmpty {
                 Text(row.title)
                     .font(.rowHeading)
@@ -240,6 +240,20 @@ extension HomeRowsView {
         .frame(maxWidth: .infinity, alignment: .leading)
         .containerRelativeFrame(.vertical, alignment: .bottom)
         .coordinateSpace(.named(HomeRowPageSpace.name(for: row.id)))
+    }
+
+    private func rowTitleSpacing(for kind: HomeRowKind) -> CGFloat {
+        switch kind {
+        case .poster:
+            return HomeRowLayoutPolicy.posterTitleSpacing(
+                baseSpacing: LayoutSpacing.snug,
+                posterHeight: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio,
+                continueHeight: PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio,
+                focusScale: PelagicaTheme.cardFocusScale
+            )
+        case .continueStyle:
+            return LayoutSpacing.snug
+        }
     }
 
     private func posterRow(_ row: HomeRow) -> some View {

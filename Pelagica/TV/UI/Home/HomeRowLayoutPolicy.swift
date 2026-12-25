@@ -40,6 +40,17 @@ nonisolated enum HomeRowLayoutPolicy {
         screenOrigin + leadingInset
     }
 
+    /// Adds the extra title gap that taller poster artwork needs when focus
+    /// scaling lifts it above the shorter Continue Watching artwork.
+    static func posterTitleSpacing(
+        baseSpacing: CGFloat,
+        posterHeight: CGFloat,
+        continueHeight: CGFloat,
+        focusScale: CGFloat
+    ) -> CGFloat {
+        baseSpacing + max(0, (posterHeight - continueHeight) * (focusScale - 1) / 2)
+    }
+
     /// The last poster gets the extra trailing room only when there is no See All card.
     static func posterEndInset(index: Int, shownCount: Int, hasSeeAll: Bool, edgeInset: CGFloat) -> CGFloat {
         guard !hasSeeAll, shownCount > 0, index == shownCount - 1 else { return 0 }

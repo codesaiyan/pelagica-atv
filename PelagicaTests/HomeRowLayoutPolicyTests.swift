@@ -53,6 +53,17 @@ struct HomeRowLayoutPolicyTests {
         #expect(HomeRowLayoutPolicy.rowEdgeInset(screenOrigin: 0, leadingInset: 80) == 80)
     }
 
+    @Test("poster title gap compensates for focus scaling height")
+    func posterTitleGapCompensatesForFocusScaling() {
+        let spacing = HomeRowLayoutPolicy.posterTitleSpacing(
+            baseSpacing: 8,
+            posterHeight: 320,
+            continueHeight: 180,
+            focusScale: 1.07
+        )
+        #expect(abs(spacing - 12.9) < 0.001)
+    }
+
     @Test("last poster gets trailing room when there is no See All card")
     func posterEndInsetWithoutSeeAll() {
         #expect(
