@@ -1,8 +1,8 @@
 # Handover
 
 Date: 2026-12-24
-Last commit: `b18503f docs: remove obsolete audit documents`
-Working tree: home row page redesign is uncommitted
+Last commit: `fbdc2fa feat(home): anchor row pages in the hero backdrop`
+Working tree: clean
 
 ## Current State
 
