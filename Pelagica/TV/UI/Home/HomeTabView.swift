@@ -39,7 +39,7 @@ struct HomeTabView: View {
 
     var body: some View {
         @Bindable var navigationCoordinator = navigationCoordinator
-        let rows = self.rows
+        let rows = model.rows
         let slides = model.heroSlides()
         let currentSlide = currentSlide(in: slides)
         let nextSlide = isOnScreen && scenePhase == .active
@@ -173,10 +173,6 @@ struct HomeTabView: View {
 
     // MARK: - Data
 
-    private var rows: IdentifiedArrayOf<HomeRow> {
-        IdentifiedArray(deduplicating: model.slots.flatMap(\.rows).filter { !$0.isEmpty })
-    }
-
     private var currentSlide: BaseItemDto? {
         currentSlide(in: model.heroSlides())
     }
@@ -217,7 +213,7 @@ struct HomeTabView: View {
 
     /// Moves from the hero pills into the first card of the first row.
     private func enterRows() {
-        guard !rows.isEmpty else { return }
+        guard !model.rows.isEmpty else { return }
         setHeroMode(.browsing)
         rowsFocusRequest += 1
     }

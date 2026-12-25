@@ -23,6 +23,7 @@ struct HomeRowsView: View {
     @State private var cardCenters = HomeCardCenters()
     @State private var rowScrollPosition = ScrollPosition(edge: .top)
     @State private var screenOrigin: CGFloat = 0
+    @State private var viewportHeight: CGFloat = 0
 
     let rows: IdentifiedArrayOf<HomeRow>
     let leadingInset: CGFloat
@@ -35,7 +36,7 @@ struct HomeRowsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: LayoutSpacing.none) {
+            LazyVStack(alignment: .leading, spacing: LayoutSpacing.none) {
                 ForEach(rows) { row in
                     rowView(row)
                         .snappingRow(row.id, in: rowSnapping)
@@ -50,6 +51,9 @@ struct HomeRowsView: View {
         .scrollIndicators(.hidden)
         .scrollPosition($rowScrollPosition)
         .snapsToRows(rowSnapping)
+        .onAppear { rowSnapping.rowCount = rows.count }
+        .onChange(of: rows.count) { _, count in rowSnapping.rowCount = count }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .onChange(of: focusedCard) { _, newCard in handleFocusedCardChange(to: newCard) }
         .onChange(of: guardFocusedRow) { _, rowID in
             guard let rowID else { return }
@@ -61,101 +65,6 @@ struct HomeRowsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { screenOrigin = $0 }
         .task(id: focusedCard) { await updateGuardRelease() }
         .task(id: focusedCard) { await warmFocusedCard() }
-    }
-
-    @ViewBuilder
-    private func rowView(_ row: HomeRow) -> some View {
-        // Each row fills one page in the lower control zone, anchored to the bottom.
-        VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
-            if !row.title.isEmpty {
-                Text(row.title)
-                    .font(.rowHeading)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .padding(.leading, leadingInset)
-                    .padding(.trailing, trailingInset)
-                    .modifier(HomeRowTitleOffsetModifier(
-                        rowID: row.id, isActive: focusedCard?.rowID == row.id, titleOffset: activeRowTitleOffset
-                    ))
-            }
-
-            switch row.kind {
-            case .poster:
-                posterRow(row)
-            case .continueStyle:
-                continueRow(row)
-            }
-        }
-        .padding(.bottom, LayoutSpacing.snug)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .containerRelativeFrame(.vertical, alignment: .bottom)
-        .coordinateSpace(.named(HomeRowPageSpace.name(for: row.id)))
-    }
-
-    private func posterRow(_ row: HomeRow) -> some View {
-        let route = seeAllRoute(for: row)
-        let shownCount = min(row.items.count, rowDisplayLimit)
-        let guardRowID = HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil
-        return rail(guardRowID: guardRowID, guardHeight: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio) {
-            ForEach(row.items.prefix(rowDisplayLimit).enumerated(), id: \.element.id) { index, item in
-                let focusID = HomeCardFocus(rowID: row.id, index: index)
-                PosterCard(
-                    item: item,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onFocus: { handleFocus($0) },
-                    onSelect: { navigationCoordinator.openItem($0) },
-                    homeFocus: $focusedCard,
-                    homeFocusID: focusID,
-                    focusInset: LayoutSpacing.snug,
-                    focusEndInset: HomeRowLayoutPolicy.posterEndInset(
-                        index: index,
-                        shownCount: shownCount,
-                        hasSeeAll: route != nil,
-                        edgeInset: rowEdgeInset
-                    )
-                )
-                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
-            }
-            if let route {
-                let focusID = HomeCardFocus(rowID: row.id, index: shownCount)
-                SeeAllCard(
-                    action: { navigationCoordinator.homePath.append(route) },
-                    homeFocus: $focusedCard,
-                    homeFocusID: focusID,
-                    focusInset: LayoutSpacing.snug,
-                    focusEndInset: rowEdgeInset
-                )
-                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
-            }
-        }
-    }
-
-    private func continueRow(_ row: HomeRow) -> some View {
-        rail(
-            guardRowID: HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil,
-            guardHeight: PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
-        ) {
-            ForEach(row.items.enumerated(), id: \.element.id) { index, item in
-                let focusID = HomeCardFocus(rowID: row.id, index: index)
-                HomeLandscapeCard(
-                    item: item,
-                    client: appState.client,
-                    displayScale: displayScale,
-                    onFocus: { handleFocus($0) },
-                    onSelect: { navigationCoordinator.openItem($0) },
-                    homeFocus: $focusedCard,
-                    homeFocusID: focusID,
-                    focusInset: LayoutSpacing.snug,
-                    focusEndInset: HomeRowLayoutPolicy.continueEndInset(
-                        index: index,
-                        itemCount: row.items.count,
-                        edgeInset: rowEdgeInset
-                    )
-                )
-                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
-            }
-        }
     }
 
     private func handleFocusedCardChange(to newCard: HomeCardFocus?) {
@@ -194,7 +103,13 @@ struct HomeRowsView: View {
 
     /// Focus scrolling lands the focused row at the top, matching the row snapping.
     private func scrollToRow(_ rowID: String) {
-        guard let top = rowSnapping.rowTops[AnyHashable(rowID)] else { return }
+        let top: CGFloat?
+        if viewportHeight > 0, let index = rows.index(id: rowID) {
+            top = CGFloat(index) * viewportHeight
+        } else {
+            top = rowSnapping.rowTops[AnyHashable(rowID)]
+        }
+        guard let top else { return }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
             rowScrollPosition.scrollTo(y: top)
         }
@@ -203,12 +118,18 @@ struct HomeRowsView: View {
     private func nearestCard(in rowID: String, count: Int, to center: CGFloat?, fallbackIndex: Int) -> HomeCardFocus {
         let fallback = HomeCardFocus(rowID: rowID, index: min(fallbackIndex, count - 1))
         guard let center else { return fallback }
-        let candidates = (0..<count).compactMap { index -> (HomeCardFocus, CGFloat)? in
+        var best = fallback
+        var bestDistance = CGFloat.greatestFiniteMagnitude
+        for index in 0..<count {
             let id = HomeCardFocus(rowID: rowID, index: index)
-            guard let candidateCenter = cardCenters.center(for: id) else { return nil }
-            return (id, candidateCenter)
+            guard let candidateCenter = cardCenters.center(for: id) else { continue }
+            let distance = abs(candidateCenter - center)
+            if distance < bestDistance {
+                best = id
+                bestDistance = distance
+            }
         }
-        return candidates.min { abs($0.1 - center) < abs($1.1 - center) }?.0 ?? fallback
+        return best
     }
 
     private func focusableCount(for rowID: String) -> Int {
@@ -251,10 +172,14 @@ struct HomeRowsView: View {
     }
 
     private func rail<Content: View>(
-        guardRowID: String?, guardHeight: CGFloat, @ViewBuilder content: () -> Content
+        rowID: String,
+        guardRowID: String?,
+        guardHeight: CGFloat,
+        @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         let activeGuardRowID = releasedGuardRowID == guardRowID ? nil : guardRowID
-        return ScrollView(.horizontal) {
+        let isFirstCardFocused = focusedCard == HomeCardFocus(rowID: rowID, index: 0)
+        return HomeRowRail(isFirstCardFocused: isFirstCardFocused, reduceMotion: reduceMotion) {
             HStack(alignment: .top, spacing: railSpacing) {
                 // The guard scrolls with the row, so it only catches a left swipe from
                 // the first card and never steals focus while the row is scrolled.
@@ -267,9 +192,6 @@ struct HomeRowsView: View {
             .padding(.trailing, trailingInset)
             .padding(.vertical, LayoutSpacing.medium)
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .focusSection()
     }
 
     private var railSpacing: CGFloat { PelagicaTheme.cardSpacing - 2 * LayoutSpacing.snug }
@@ -285,6 +207,110 @@ struct HomeRowsView: View {
             libraryID: libraryID,
             collectionType: collectionType.rawValue
         )
+    }
+}
+
+// MARK: - Row views
+
+extension HomeRowsView {
+    @ViewBuilder
+    private func rowView(_ row: HomeRow) -> some View {
+        // Each row fills one page in the lower control zone, anchored to the bottom.
+        VStack(alignment: .leading, spacing: LayoutSpacing.snug) {
+            if !row.title.isEmpty {
+                Text(row.title)
+                    .font(.rowHeading)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.leading, leadingInset)
+                    .padding(.trailing, trailingInset)
+                    .modifier(HomeRowTitleOffsetModifier(
+                        rowID: row.id, isActive: focusedCard?.rowID == row.id, titleOffset: activeRowTitleOffset
+                    ))
+            }
+
+            switch row.kind {
+            case .poster:
+                posterRow(row)
+            case .continueStyle:
+                continueRow(row)
+            }
+        }
+        .padding(.bottom, LayoutSpacing.snug)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .containerRelativeFrame(.vertical, alignment: .bottom)
+        .coordinateSpace(.named(HomeRowPageSpace.name(for: row.id)))
+    }
+
+    private func posterRow(_ row: HomeRow) -> some View {
+        let route = seeAllRoute(for: row)
+        let shownCount = min(row.items.count, rowDisplayLimit)
+        let guardRowID = HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil
+        return rail(
+            rowID: row.id,
+            guardRowID: guardRowID,
+            guardHeight: PelagicaTheme.posterWidth / PelagicaTheme.posterAspectRatio
+        ) {
+            ForEach(row.items.prefix(rowDisplayLimit).enumerated(), id: \.element.id) { index, item in
+                let focusID = HomeCardFocus(rowID: row.id, index: index)
+                PosterCard(
+                    item: item,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onFocus: { handleFocus($0) },
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: HomeRowLayoutPolicy.posterEndInset(
+                        index: index,
+                        shownCount: shownCount,
+                        hasSeeAll: route != nil,
+                        edgeInset: rowEdgeInset
+                    )
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+            if let route {
+                let focusID = HomeCardFocus(rowID: row.id, index: shownCount)
+                SeeAllCard(
+                    action: { navigationCoordinator.homePath.append(route) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: rowEdgeInset
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+        }
+    }
+
+    private func continueRow(_ row: HomeRow) -> some View {
+        rail(
+            rowID: row.id,
+            guardRowID: HomeRowLayoutPolicy.usesLeadingFocusGuard(for: row.kind) ? row.id : nil,
+            guardHeight: PelagicaTheme.continueWatchingWidth / PelagicaTheme.landscapeAspectRatio
+        ) {
+            ForEach(row.items.enumerated(), id: \.element.id) { index, item in
+                let focusID = HomeCardFocus(rowID: row.id, index: index)
+                HomeLandscapeCard(
+                    item: item,
+                    client: appState.client,
+                    displayScale: displayScale,
+                    onFocus: { handleFocus($0) },
+                    onSelect: { navigationCoordinator.openItem($0) },
+                    homeFocus: $focusedCard,
+                    homeFocusID: focusID,
+                    focusInset: LayoutSpacing.snug,
+                    focusEndInset: HomeRowLayoutPolicy.continueEndInset(
+                        index: index,
+                        itemCount: row.items.count,
+                        edgeInset: rowEdgeInset
+                    )
+                )
+                .modifier(HomeCardCenterRecorder(id: focusID, centers: cardCenters))
+            }
+        }
     }
 }
 

@@ -107,6 +107,41 @@ struct HomeRowsTransformTests {
         #expect(duplicate.first?.items.first?.id == "final")
     }
 
+    @Test func mergeReportsShelfContentChanges() {
+        let first = row(title: "First", ids: ["first"])
+        let existing = IdentifiedArray(uniqueElements: [first])
+        #expect(!HomeRowMerge.mergeResult(existing: existing, newRows: [first]).shelfChanged)
+
+        let changed = HomeRowMerge.mergeResult(
+            existing: existing,
+            newRows: [row(title: "First", ids: ["replacement"])]
+        )
+        #expect(changed.shelfChanged)
+
+        var mirrorMovie = BaseItemDto(id: "first", type: .movie)
+        mirrorMovie.overview = "Mirror only"
+        let mirrorRow = HomeRow(
+            title: "First",
+            items: [mirrorMovie],
+            kind: .poster(detailText: { _ in "" })
+        )
+        let liveRow = row(title: "First", ids: ["first"])
+        #expect(!HomeRowMerge.mergeResult(
+            existing: IdentifiedArray(uniqueElements: [mirrorRow]),
+            newRows: [liveRow]
+        ).shelfChanged)
+    }
+
+    @Test @MainActor func rowSnappingTargetsUniformRows() {
+        let snapping = RowSnapping()
+        snapping.rowCount = 4
+        snapping.offset = 0
+        #expect(snapping.target(toward: 120, viewportHeight: 100) == 100)
+
+        snapping.offset = 100
+        #expect(snapping.target(toward: 20, viewportHeight: 100) == 0)
+    }
+
     @Test func rowIdentityAndEmptyStateUseStableFields() {
         let row = HomeRow(
             title: "Continue Watching",

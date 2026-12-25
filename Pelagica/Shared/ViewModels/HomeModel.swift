@@ -12,7 +12,11 @@ import Observation
 @MainActor
 @Observable
 final class HomeModel {
-    var slots: [HomeSlot] = []
+    var slots: [HomeSlot] = [] {
+        didSet { rows = Self.flattenedRows(slots) }
+    }
+    /// The non-empty rows shown on Home, kept in sync when slot rows change.
+    private(set) var rows: IdentifiedArrayOf<HomeRow> = []
     var isLoadingConfig = true
     var mediaBarItems: [BaseItemDto] = []
     var mediaBarShowFavoriteButton = false
@@ -28,6 +32,7 @@ final class HomeModel {
     @ObservationIgnored private var mirrorRefreshTask: Task<Void, Never>?
     @ObservationIgnored private(set) var mirrorRefreshGeneration = 0
     @ObservationIgnored private var excludedContinueWatchingIDsCache: Set<String>?
+    @ObservationIgnored private var shelfNeedsSave = false
     private let clock: any Clock<Duration>
 
     init(clock: any Clock<Duration> = ContinuousClock()) {
@@ -185,9 +190,24 @@ final class HomeModel {
     /// Replaces rows by stable row id, so a refresh keeps the same slot and row identity.
     func mergeRows(into index: Int, rows newRows: [HomeRow]) {
         guard index < slots.count else { return }
-        slots[index].rows = HomeRowMerge.merge(existing: slots[index].rows, newRows: newRows)
-        slots[index].isLoading = false
+        var slot = slots[index]
+        let merged = HomeRowMerge.mergeResult(existing: slot.rows, newRows: newRows)
+        slot.rows = merged.rows
+        slot.isLoading = false
+        slots[index] = slot
+        if merged.shelfChanged { shelfNeedsSave = true }
         excludedContinueWatchingIDsCache = nil
+    }
+
+    /// Flattens slot rows in one pass. Empty rows stay hidden from the screen.
+    private static func flattenedRows(_ slots: [HomeSlot]) -> IdentifiedArrayOf<HomeRow> {
+        var rows = IdentifiedArrayOf<HomeRow>()
+        for slot in slots {
+            for row in slot.rows where !row.isEmpty {
+                rows.updateOrAppend(row)
+            }
+        }
+        return rows
     }
 
     // MARK: - Hero slides
@@ -241,7 +261,7 @@ final class HomeModel {
     }
 
     func saveShelf(_ sections: [HomeScreenSection]) {
-        guard let identity = shelfIdentity else { return }
+        guard shelfNeedsSave, let identity = shelfIdentity else { return }
         var rows: [CachedHomeRow] = []
         for (index, slot) in slots.enumerated() where index < sections.count {
             for row in slot.rows {
@@ -255,6 +275,7 @@ final class HomeModel {
             }
         }
         ShelfCache.save(rows, server: identity.server, user: identity.user)
+        shelfNeedsSave = false
     }
 
     func refreshProgressRows() async {

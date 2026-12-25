@@ -10,6 +10,8 @@ import JellyfinAPI
 import Observation
 
 nonisolated struct HomeRow: Identifiable {
+    /// Stable across cache and network refreshes, so focus stays on the same row.
+    let id: String
     let title: String
     let items: [BaseItemDto]
     let kind: HomeRowKind
@@ -24,17 +26,12 @@ nonisolated struct HomeRow: Identifiable {
         libraryID: String? = nil,
         collectionType: CollectionType? = nil
     ) {
+        self.id = libraryID.map { "library-\($0)" } ?? "row-\(title)"
         self.title = title
         self.items = items
         self.kind = kind
         self.libraryID = libraryID
         self.collectionType = collectionType
-    }
-
-    /// Stable across cache and network refreshes, so focus stays on the same row.
-    var id: String {
-        if let libraryID { return "library-\(libraryID)" }
-        return "row-\(title)"
     }
 
     var isEmpty: Bool { items.isEmpty }

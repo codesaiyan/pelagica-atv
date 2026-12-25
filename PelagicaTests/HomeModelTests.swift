@@ -30,6 +30,8 @@ struct HomeModelTests {
         #expect(model.slots[0].rows.map(\.title) == ["Second", "Third"])
         #expect(model.slots[0].rows[id: "row-Second"]?.items.first?.id == "new")
         #expect(!model.slots[0].isLoading)
+        #expect(model.rows.map(\.title) == ["Second", "Third"])
+        #expect(model.rows[id: "row-Second"]?.items.first?.id == "new")
         model.mergeRows(into: 5, rows: [first])
         #expect(model.slots.count == 1)
     }
@@ -57,6 +59,7 @@ struct HomeModelTests {
 
         #expect(model.slots[1].rows.isEmpty)
         #expect(!model.slots[1].isLoading)
+        #expect(model.rows.isEmpty)
     }
 
     @Test func testApplyMirrorSnapshotFillsContentSlots() {
@@ -85,6 +88,7 @@ struct HomeModelTests {
         #expect(model.slots[1].rows.first?.libraryID == "lib-1")
         #expect(model.slots[1].rows.first?.collectionType == .movies)
         #expect(!model.slots[1].isLoading)
+        #expect(model.rows.map(\.id) == ["row-Continue Watching", "library-lib-1"])
     }
 
     @Test func testApplyContinueWatchingLeavesOtherSlots() {

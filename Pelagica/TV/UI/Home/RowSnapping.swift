@@ -13,9 +13,13 @@ final class RowSnapping {
     nonisolated static let contentSpace = "RowSnapping.content"
 
     var rowTops: [AnyHashable: CGFloat] = [:]
+    var rowCount = 0
     var offset: CGFloat = 0
 
     func target(toward proposed: CGFloat, viewportHeight: CGFloat) -> CGFloat? {
+        if rowCount > 0, viewportHeight > 0 {
+            return uniformTarget(toward: proposed, viewportHeight: viewportHeight)
+        }
         let tops = rowTops.values.sorted()
         guard let current = tops.indices.min(by: { abs(tops[$0] - offset) < abs(tops[$1] - offset) }) else {
             return nil
@@ -32,6 +36,44 @@ final class RowSnapping {
             return index.map { tops[$0] }
         }
         return tops[...current].min { abs($0 - proposed) < abs($1 - proposed) }
+    }
+
+    /// Lazy rows are not all measured. Every row is one viewport tall, so tops follow
+    /// from the row count and height without measuring off-screen rows.
+    private func uniformTarget(toward proposed: CGFloat, viewportHeight: CGFloat) -> CGFloat {
+        let rawCurrent = Int((offset / viewportHeight).rounded())
+        let current = min(max(rawCurrent, 0), rowCount - 1)
+        let currentTop = CGFloat(current) * viewportHeight
+        if abs(proposed - offset) < 1, abs(currentTop - offset) < 1 {
+            return currentTop
+        }
+        if proposed >= offset {
+            let proposedBottom = proposed + viewportHeight
+            var best = current
+            var bestDistance = abs(CGFloat(current + 1) * viewportHeight - proposedBottom)
+            if current + 1 < rowCount {
+                for index in (current + 1)..<rowCount {
+                    let distance = abs(CGFloat(index + 1) * viewportHeight - proposedBottom)
+                    if distance < bestDistance {
+                        best = index
+                        bestDistance = distance
+                    }
+                }
+            }
+            return CGFloat(best) * viewportHeight
+        }
+        var best = 0
+        var bestDistance = abs(proposed)
+        if current > 0 {
+            for index in 1...current {
+                let distance = abs(CGFloat(index) * viewportHeight - proposed)
+                if distance < bestDistance {
+                    best = index
+                    bestDistance = distance
+                }
+            }
+        }
+        return CGFloat(best) * viewportHeight
     }
 
     private func bottom(of index: Int, in tops: [CGFloat], viewportHeight: CGFloat) -> CGFloat {
