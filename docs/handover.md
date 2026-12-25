@@ -1,8 +1,8 @@
 # Handover
 
 Date: 2026-12-24
-Last commit: `05b8a30 perf(sync): cut live library polling`
-Working tree: Home focus warm follow-up, showcase next-slide warm, build warning fixes, and handover update are uncommitted
+Last commit: `29a43d8 perf(home): warm hero art and clear build warnings`
+Working tree: five deleted audit docs are unstaged
 
 ## Current State
 
