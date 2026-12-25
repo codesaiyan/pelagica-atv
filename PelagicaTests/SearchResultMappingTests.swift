@@ -69,28 +69,27 @@ struct SearchResultMappingTests {
 
     @Test func cardItemsPreserveHintOrderAndDuplicates() {
         let first = SearchHint(id: "first", name: "First")
-        let second = SearchHint(id: "second", itemID: "hint-item", name: "Second")
+        let second = SearchHint(id: "second", name: "Second")
         let cards = SearchResultMapping.cardItems(from: [first, second, first])
         #expect(cards.count == 3)
         #expect(cards[0].id == "first")
-        #expect(cards[1].id == "hint-item")
+        #expect(cards[1].id == "second")
         #expect(cards[2].id == "first")
     }
 
-    @Test func hintMappingPrefersItemIDAndMapsFields() {
-        let preferred = SearchResultMapping.cardItem(for: SearchHint(
-            id: "fallback",
-            itemID: "item-id",
+    @Test func hintMappingMapsFields() {
+        let mapped = SearchResultMapping.cardItem(for: SearchHint(
+            id: "item-id",
             name: "Movie",
             primaryImageTag: "tag",
             productionYear: 2020,
             type: .movie
         ))
-        #expect(preferred.id == "item-id")
-        #expect(preferred.name == "Movie")
-        #expect(preferred.imageTags?["Primary"] == "tag")
-        #expect(preferred.productionYear == 2020)
-        #expect(preferred.type == .movie)
+        #expect(mapped.id == "item-id")
+        #expect(mapped.name == "Movie")
+        #expect(mapped.imageTags?["Primary"] == "tag")
+        #expect(mapped.productionYear == 2020)
+        #expect(mapped.type == .movie)
 
         let fallback = SearchResultMapping.cardItem(for: SearchHint(id: "fallback", name: "Hint"))
         #expect(fallback.id == "fallback")

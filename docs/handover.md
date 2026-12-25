@@ -1,8 +1,8 @@
 # Handover
 
 Date: 2026-12-24
-Last commit: `72beafe docs: merge AIOMetadata Jellyfin server docs`
-Working tree: hero artwork, focus task 1, and handover changes are uncommitted
+Last commit: `05b8a30 perf(sync): cut live library polling`
+Working tree: Home focus warm follow-up, showcase next-slide warm, build warning fixes, and handover update are uncommitted
 
 ## Current State
 
@@ -31,10 +31,14 @@ Working tree: hero artwork, focus task 1, and handover changes are uncommitted
   - Hold/touch instants in `SeekScan` and `PlayerControlsOverlay` remain on `ContinuousClock`.
 - `swift-tagged` evaluation is rejected. See `docs/swift-tagged.md`.
 - English-only audio and subtitle selection remains from `1e90e82`; upscaling and forced Dolby Vision settings remain from `602d190`.
-- Hero artwork and focus path change is implemented but uncommitted. It replaces the old preload and body cache peeks with one pair loader, pure hero views, and single owners. See `## Hero Artwork and Focus Path Design` below.
+- Hero artwork and focus path change is committed in `1c53e50`. It replaces the old preload and body cache peeks with one pair loader, pure hero views, and single owners. See `## Hero Artwork and Focus Path Design` below.
+- Live sync reduction is committed in `05b8a30`. Libraries and rows sync once per launch. Progress, favorites, and watch state update from the mirror and WebSocket events during the session. See `## Live Sync Reduction` below.
+- Build warning cleanup is uncommitted. Search hint mapping uses `id`, unused deferred index results are discarded, and the detail scroll space is nonisolated. A clean build has no Swift code warnings.
 
 ### Recent Commits
 
+- `05b8a30` perf(sync): cut live library polling
+- `1c53e50` perf: cut repeat hero artwork and sync requests
 - refactor(timers): inject clock into remote control service
 - `5d33fe9` refactor(timers): inject clocks into playback timers
 - `e7b436c` refactor(timers): inject clock into player controls
@@ -46,7 +50,7 @@ Working tree: hero artwork, focus task 1, and handover changes are uncommitted
 
 ## Hero Artwork and Focus Path Design
 
-Status: implemented but uncommitted. Task 1 (series resolution) is also implemented. The focus-path follow-up plan is documented below. No focus-time profiling or on-screen review has been done.
+Status: implemented and committed in `1c53e50`, with an uncommitted follow-up to the Home focus warm. Task 1 (series resolution) is also implemented. The focus-path follow-up plan is documented below. No focus-time profiling or on-screen review has been done.
 
 ### Implemented design
 
@@ -67,14 +71,14 @@ What changed:
   - `HeroArtwork.urls(for:seriesItem:client:size:)` builds backdrop and logo URLs.
   - For episodes and seasons, backdrop and logo always resolve to the series. Own episode or season art is ignored.
   - `HeroArtwork.load` loads both images and returns `{key, backdrop, logo}` only after both finish.
-  - `HeroArtwork.warm` uses the same loader for one focused item.
+  - `HeroArtwork.warm` resolves the series and starts loading the same hero pair for one focused item. Its task cancels when focus moves.
   - `HeroArtwork.resolveSeriesItem` checks `HeroSeriesCache`, then the mirror database, then sends `GET /Items/{seriesID}` as fallback. The API answer is saved to the cache and the mirror.
 - `HomeBackdropView` and `TitleLogoView` are pure views that take `CGImage?`. Removed all body cache reads, `.task` loaders, `loaded`, `failedKey`, and the static logo dictionary.
 - `HomeHeroLayout` owns the Home hero state: item, series item, artwork key, backdrop, logo. It swaps them in one animation and keeps the old hero visible while the new pair loads.
 - `ItemDetailBody` owns the detail hero state. When the artwork key stays the same across episode or season focus, it keeps the current images and updates only text and facts.
 - `DetailSummaryView` uses the same pair loader and shows backdrop and logo together.
-- Removed Home focus prefetch: prefetcher, request map, first-row warm, and neighborhood warm. Kept one focused-card warm in `HomeRowsView.handleFocus` through `HeroArtwork.warm`.
-- Removed showcase prefetch of all slides in `HomeTabView`.
+- Removed Home focus prefetch: prefetcher, request map, first-row warm, neighborhood warm, and showcase prefetch. An uncommitted follow-up restores one focused-card warm in `HomeRowsView`. It starts on focus, uses the same resolved series pair as the hero, and cancels when focus moves.
+- Removed showcase prefetch of all slides in `HomeTabView`. A single next-slide warm runs in showcase after the current pair is on screen. It cancels on slide change or when leaving showcase.
 - Deleted `HomeHeroArtworkViews.swift`, `HomeHeroSeriesCache.swift`, `ItemDetailBackdrop.swift`, and `HeroBackdrop.swift`. Removed old hero URL functions from `DetailArtwork`; `DetailArtwork.cardBackdropURL` remains for landscape cards.
 - Renamed `HomeHeroSeriesCache` to `HeroSeriesCache` in `Pelagica/TV/UI/Components/HeroSeriesCache.swift`.
 - `PelagicaTests/HeroArtworkTests.swift` covers backdrop fallback, sizes, series art for episodes and seasons, stable URLs across episodes, and series-primary fallback.
@@ -97,7 +101,7 @@ This is the full plan from the focus-path review, updated after the change above
 
 #### 1. Remove the only API call on focus
 
-Current state: Done (uncommitted). The old `HomeHeroDetailsView.loadSeriesIfNeeded` is gone. `HomeHeroLayout.updateDisplayedItem` and `ItemDetailBody.resolveSeriesItem` call `HeroArtwork.resolveSeriesItem` after the focus settle. The lookup order is:
+Current state: Done (committed in `1c53e50`). The old `HomeHeroDetailsView.loadSeriesIfNeeded` is gone. `HomeHeroLayout.updateDisplayedItem` and `ItemDetailBody.resolveSeriesItem` call `HeroArtwork.resolveSeriesItem` after the focus settle. The lookup order is:
 
 1. `HeroSeriesCache`: a bounded FIFO session cache, limit 100, keyed by server, user, and series ID.
 2. Mirror database: `mirror.item(id:)` reads the stored series DTO.
@@ -132,7 +136,7 @@ Options considered:
 
 #### 2. Remove or shrink the Home focus prefetch
 
-Current state: Neighborhood prefetch, first-row warm, request map, prefetcher, and showcase prefetch are removed. One focused-card warm remains in `HomeRowsView.handleFocus` through `HeroArtwork.warm`. It is not debounced. It starts up to two image requests per focus move. It uses item-only URLs, so an episode without parent tags can warm fewer or different URLs than the final hero load after series resolution.
+Current state: Done (uncommitted, B plus C chosen after trying A). Option A removed the warm, but side-swipe transitions felt slow. `HomeRowsView` now runs one warm task keyed to the focused card. `HeroArtwork.warm` resolves the series and loads the same pair as the hero. SwiftUI cancels the task when focus moves. Neighborhood, first-row, and all-slide showcase prefetch stay removed. Showcase warms only the next slide after the current pair appears, and cancels on slide change or leaving showcase.
 
 Options:
 
@@ -140,7 +144,7 @@ Options:
 - B. Keep one warm, tied to the settle task or cancelled on the next focus move.
 - C. Build the warm URLs from the cached or mirror series item, so they match the final pair.
 
-Current recommendation: user decided not to measure. Choose A, B, or C by code review.
+Choice: B plus C. A was tried and reverted because side-swipe transitions felt slow. User decided not to measure.
 
 #### 3. Remove image cache lookups from view bodies
 
@@ -190,10 +194,9 @@ Options: trigger pagination after scroll settles or after a short debounce from 
 
 User decided not to measure. Choose the next steps by code review.
 
-1. Heading 2: remove, debounce, or keep the focused-item warm.
-2. Heading 4 option B: move detail hero state into a child view.
-3. Heading 5: reduce focus-driven redraws. Test focus handoff and restoration.
-4. Heading 6: trigger grid pagination after scroll settles or debounce it.
+1. Heading 4 option B: move detail hero state into a child view.
+2. Heading 5: reduce focus-driven redraws. Test focus handoff and restoration.
+3. Heading 6: trigger grid pagination after scroll settles or debounce it.
 
 ### What not to remove
 
@@ -277,6 +280,44 @@ Not verified:
 - No check that the new sync fields populate real mirror rows after resync.
 - No full test suite run.
 
+## Live Sync Reduction
+
+Status: committed in `05b8a30`.
+
+- Libraries and library rows sync once per app launch. Launch clears progress, favorites, user-state, views, and reconcile markers. It keeps `last_delta_sync`.
+- Reconnect clears only progress, favorites, and user-state markers. It keeps library markers.
+- While the socket is connected, warm sync does not run library views, delta, or reconcile unless `last_views_sync` is missing. There is no periodic library polling.
+- A real watch change schedules one debounced progress refresh after 1.5 s. A favorite-only change schedules no progress refresh.
+- Local playback reports write the mirror and call `notifyWatchStateChanged()`. Local favorite actions update the mirror and bump the mirror revision.
+- `UserDataChanged` patches the mirror. Watch changes emit `.continueWatching`. Favorite changes emit `.favorites`.
+- `LibraryChanged` fetches added and updated IDs, removes deleted IDs, updates box-set membership, refreshes views on folder changes, and schedules Next Up refresh only when a row changed.
+- `FavoritesView` reloads rows when `mirror.revision` changes while the Favorites tab is visible.
+- Unchanged patches do not write to the mirror and do not trigger refreshes.
+
+Key files:
+
+- `Pelagica/Shared/Mirror/MirrorCoordinator+Lifecycle.swift`: launch and reconnect marker resets.
+- `Pelagica/Shared/Mirror/MirrorCoordinator.swift`: request debouncing and event handlers.
+- `Pelagica/Shared/Mirror/MirrorSyncEngine+Sync.swift`: launch and warm sync rules.
+- `Pelagica/Shared/Mirror/MirrorSyncEngine+Live.swift`: live event handling and `LibraryChanged`.
+- `Pelagica/Shared/Mirror/MirrorUserDataBatch.swift`: guarded user-data patches.
+- `Pelagica/TV/UI/Favorites/FavoritesView.swift`: reload on mirror revision.
+
+Verified:
+
+- Focused suites passed earlier: 59 tests, 0 failures.
+- `MirrorSyncEngineClockTests` passed after the `LibraryChanged` changes: 7 tests, 0 failures.
+- `FavoritesModelTests` passed: 1 test, 0 failures.
+- SwiftLint reports only the existing `Pelagica/Shared/Services/Strings.swift:10` `type_body_length` warning.
+- App built, installed, and launched on the booted tvOS simulator.
+
+Not verified:
+
+- Live server `LibraryChanged` and `UserDataChanged` events.
+- On-screen Favorites reload.
+- Real watch-state updates from another device.
+- No measurements or profiling done.
+
 ## Open Work
 
 ### 1. Remaining clock migration
@@ -301,12 +342,15 @@ Findings 2, 6, 7, 10-14 need real library measurements or `EXPLAIN QUERY PLAN` r
 - `docs/runtime-audit.md` marks all six findings resolved; runtime profiling is still not done.
 - `docs/swift-clocks.md` records current clock scope and remaining work.
 - `docs/mirror-database-audit.md` and `docs/concurrency-audit.md` remain reference audits.
-- `docs/handover.md` records the implemented hero artwork design, the full focus-path plan, and the ratings and cache/DB findings.
+- `docs/handover.md` records the committed hero artwork design, the live sync reduction, the full focus-path plan, and the ratings and cache/DB findings.
 
 ## Verification
 
 Verified in the latest work:
 
+- Home focus warm follow-up: build, focused `HeroArtworkTests` (11 tests), SwiftLint, and simulator install and launch passed. On-screen check not done.
+- Build warning cleanup: clean build has no Swift code warnings, only the AppIntents metadata notice. `SearchResultMappingTests` (7 tests), SwiftLint, and simulator install and launch passed.
+- Showcase next-slide warm: build, focused `HeroArtworkTests` and `HomeFocusLogicTests`, SwiftLint, and simulator install and launch passed. On-screen check not done.
 - Mirror audit fixes and clock migrations passed their focused tests, including `MirrorCoordinatorTimerTests`, `MirrorSyncEngineClockTests`, `MirrorSyncEngineTests`, and `PlaybackInfoPanelTests`.
 - Player control timer migration passed `PlayerControlTimerTests`, `PlayerControlsTests`, `SecondarySubtitleTests`, and `SeekScanTests`.
 - Playback timer migration passed `PlaybackSessionTests`, `SubtitleSearchTests`, and `SubtitleSearchTimerTests`.

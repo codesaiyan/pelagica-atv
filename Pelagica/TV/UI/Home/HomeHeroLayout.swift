@@ -15,6 +15,7 @@ struct HomeHeroLayout: View {
 
     let heroMode: HomeHeroMode
     let currentSlide: BaseItemDto?
+    let nextSlide: BaseItemDto?
     let browsingItem: BaseItemDto?
     let rows: IdentifiedArrayOf<HomeRow>
     let contentLeading: CGFloat
@@ -114,6 +115,21 @@ struct HomeHeroLayout: View {
         .task(id: targetKey) {
             await updateDisplayedItem()
         }
+        .task(id: showcaseWarmItem(currentSlide: currentSlide, displayed: displayed, nextSlide: nextSlide)
+            .map { $0.id ?? $0.detailPrimaryLabel }) {
+            guard let item = showcaseWarmItem(
+                currentSlide: currentSlide,
+                displayed: displayed,
+                nextSlide: nextSlide
+            ) else { return }
+            await HeroArtwork.warm(
+                for: item,
+                client: appState.client,
+                userID: appState.currentUser?.id,
+                serverKey: appState.activeProfile?.serverURL.absoluteString ?? "",
+                mirror: appState.mirror
+            )
+        }
         .task(id: autoAdvanceKey) {
             await onAutoAdvance()
         }
@@ -122,6 +138,22 @@ struct HomeHeroLayout: View {
     private var targetItem: BaseItemDto? {
         let isShowcase = heroMode == .showcase && currentSlide != nil
         return isShowcase ? currentSlide : browsingItem ?? currentSlide
+    }
+
+    /// The next slide to warm, only once the current showcase pair is on screen.
+    private func showcaseWarmItem(
+        currentSlide: BaseItemDto?,
+        displayed: DisplayedHero?,
+        nextSlide: BaseItemDto?
+    ) -> BaseItemDto? {
+        guard heroMode == .showcase,
+              let currentSlide,
+              let displayed,
+              let nextSlide,
+              let currentID = currentSlide.id,
+              let displayedID = displayed.item.id,
+              displayedID == currentID else { return nil }
+        return nextSlide
     }
 
     private var targetKey: String? {

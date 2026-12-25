@@ -103,7 +103,7 @@ final class RemoteControlService {
         isConnected = false
         socket = nil
         listenTask = nil
-        guard shouldReconnect, let client = currentClient else { return }
+        guard shouldReconnect, currentClient != nil else { return }
         scheduleReconnect(generation: generation)
     }
 

@@ -207,7 +207,7 @@ extension ItemDetailModel {
         guard selectedAudioStreamIndex != track.id else { return }
         selectedAudioStreamIndex = track.id
         if let item = trackMediaItem,
-           let stream = item.mediaSources?.flatMap { $0.mediaStreams ?? [] }.first(where: { $0.index == track.id }) {
+           let stream = item.mediaSources?.flatMap({ $0.mediaStreams ?? [] }).first(where: { $0.index == track.id }) {
             TrackPreferences(userID: userID)?.rememberAudio(stream, for: item)
         }
     }

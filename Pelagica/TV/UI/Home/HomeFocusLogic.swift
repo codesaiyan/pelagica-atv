@@ -8,6 +8,7 @@
 //
 
 import CoreGraphics
+import JellyfinAPI
 
 nonisolated extension HomeFocusBoundaryState {
     func decision(
@@ -28,6 +29,15 @@ nonisolated extension HomeFocusBoundaryState {
             return .handoff(rowsActive: false)
         }
         return .allow
+    }
+}
+
+nonisolated enum HomeShowcaseNavigation {
+    /// The slide after the current one, wrapping at the end. A single slide has no next slide.
+    static func nextSlide(in slides: [BaseItemDto], after index: Int) -> BaseItemDto? {
+        guard slides.count > 1 else { return nil }
+        let current = slides.indices.contains(index) ? index : 0
+        return slides[(current + 1) % slides.count]
     }
 }
 

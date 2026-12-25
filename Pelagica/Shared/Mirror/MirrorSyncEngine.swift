@@ -149,7 +149,7 @@ extension MirrorSyncEngine {
         await database.setMeta("last_delta_sync", finishedAt)
         await database.setMeta("last_reconcile_sync", finishedAt)
         await database.setMeta("last_user_state_sync", finishedAt)
-        await database.ensureDeferredIndexes()
+        _ = await database.ensureDeferredIndexes()
         return true
     }
 

@@ -67,6 +67,9 @@ struct HomeRowsView: View {
         .task(id: focusedCard) {
             await updateGuardRelease()
         }
+        .task(id: focusedCard) {
+            await warmFocusedCard()
+        }
     }
 
     @ViewBuilder
@@ -218,7 +221,24 @@ struct HomeRowsView: View {
 
     private func handleFocus(_ item: BaseItemDto) {
         focusModel.focus(item)
-        HeroArtwork.warm(for: item, client: appState.client, size: .home)
+    }
+
+    /// Warms the focused card's hero pair. The task cancels when focus moves.
+    private func warmFocusedCard() async {
+        guard let focusedCard, let row = rows[id: focusedCard.rowID] else { return }
+        switch row.kind {
+        case .poster:
+            guard focusedCard.index < min(row.items.count, rowDisplayLimit) else { return }
+        case .continueStyle:
+            guard focusedCard.index < row.items.count else { return }
+        }
+        await HeroArtwork.warm(
+            for: row.items[focusedCard.index],
+            client: appState.client,
+            userID: appState.currentUser?.id,
+            serverKey: appState.activeProfile?.serverURL.absoluteString ?? "",
+            mirror: appState.mirror
+        )
     }
 
     /// The last card needs this extra trailing room in its focus frame so its

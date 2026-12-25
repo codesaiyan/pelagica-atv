@@ -145,13 +145,27 @@ enum HeroArtwork {
         return Pair(key: urls.key, backdrop: backdropImage, logo: logoImage)
     }
 
-    /// Warms the same pair for one focused item. Results stay in the shared image cache.
-    static func warm(for item: BaseItemDto?, client: JellyfinClient?, size: Size) {
-        let urls = urls(for: item, client: client, size: size)
+    /// Starts loading the same pair the hero will use. Callers cancel the task
+    /// when focus moves, so fast swipes do not pile up downloads.
+    static func warm(
+        for item: BaseItemDto?,
+        client: JellyfinClient?,
+        userID: String?,
+        serverKey: String,
+        mirror: MirrorCoordinator?
+    ) async {
+        guard let item, let client else { return }
+        let seriesItem = await resolveSeriesItem(
+            for: item,
+            client: client,
+            userID: userID,
+            serverKey: serverKey,
+            mirror: mirror
+        )
+        guard !Task.isCancelled else { return }
+        let urls = urls(for: item, seriesItem: seriesItem, client: client, size: .home)
         guard urls.backdrop != nil || urls.logo != nil else { return }
-        Task {
-            _ = await load(urls)
-        }
+        _ = await load(urls)
     }
 
     private static func image(for url: URL?) async -> CGImage? {

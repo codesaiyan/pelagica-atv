@@ -213,6 +213,16 @@ struct HomeFocusLogicTests {
         #expect(!visibility.heroInteractive)
         #expect(visibility.rowsInteractive)
     }
+
+    @Test func testNextShowcaseSlideWrapsAndHandlesSingleSlide() {
+        let first = BaseItemDto(id: "first", type: .movie)
+        let second = BaseItemDto(id: "second", type: .movie)
+        #expect(HomeShowcaseNavigation.nextSlide(in: [first, second], after: 0)?.id == "second")
+        #expect(HomeShowcaseNavigation.nextSlide(in: [first, second], after: 1)?.id == "first")
+        #expect(HomeShowcaseNavigation.nextSlide(in: [first], after: 0) == nil)
+        #expect(HomeShowcaseNavigation.nextSlide(in: [], after: 0) == nil)
+        #expect(HomeShowcaseNavigation.nextSlide(in: [first, second], after: 5)?.id == "second")
+    }
 }
 
 @MainActor

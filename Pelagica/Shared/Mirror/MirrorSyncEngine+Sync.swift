@@ -39,7 +39,7 @@ extension MirrorSyncEngine {
         ) {
             await refreshUserState()
         }
-        await database.ensureDeferredIndexes()
+        _ = await database.ensureDeferredIndexes()
         return false
     }
 

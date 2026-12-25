@@ -35,7 +35,7 @@ struct ItemDetailBody: View {
         case similar(String)
     }
 
-    private static let scrollSpace = "itemDetailScroll"
+    private nonisolated static let scrollSpace = "itemDetailScroll"
     /// Same action-band room as the home hero banner.
     private static let actionsHeight: CGFloat = 150
     /// The home hero drops 24 pt and then draws 6 pt page dots under its pills.

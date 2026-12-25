@@ -42,6 +42,9 @@ struct HomeTabView: View {
         let rows = self.rows
         let slides = model.heroSlides()
         let currentSlide = currentSlide(in: slides)
+        let nextSlide = isOnScreen && scenePhase == .active
+            ? HomeShowcaseNavigation.nextSlide(in: slides, after: currentIndex)
+            : nil
         let browsingItem = browsingItem(in: rows)
         let heroAutoAdvanceKey = autoAdvanceKey(slides: slides, currentSlide: currentSlide)
         let stage = HomeStageVisibility.contentStage(
@@ -73,6 +76,7 @@ struct HomeTabView: View {
                     HomeHeroLayout(
                         heroMode: heroMode,
                         currentSlide: currentSlide,
+                        nextSlide: nextSlide,
                         browsingItem: browsingItem,
                         rows: rows,
                         contentLeading: contentLeading,

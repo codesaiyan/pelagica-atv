@@ -18,7 +18,7 @@ nonisolated enum SearchResultMapping {
 
     static func cardItem(for hint: SearchHint) -> BaseItemDto {
         cardItem(
-            id: hint.itemID ?? hint.id,
+            id: hint.id,
             imageTag: hint.primaryImageTag,
             name: hint.name,
             productionYear: hint.productionYear,
